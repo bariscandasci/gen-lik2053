@@ -1,5 +1,6 @@
 import { RISK_META, scoreBand } from "@/lib/climateEngine";
 import { PRESET_BY_ID } from "@/data/presetCities";
+import type { CostEstimate } from "@/lib/costModel";
 import type { CityAnalysis, CityHistory, TimelineSummary } from "@/lib/types";
 
 const n = (v: number, d = 0) => v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -146,4 +147,43 @@ export function buildQaPrompt(a: CityAnalysis, history: CityHistory, question: s
     { role: "system" as const, content: BILGE_SYSTEM },
     { role: "user" as const, content: user },
   ];
+}
+
+// ───────────────────────── Maliyet gerekçesi ─────────────────────────
+
+const fmtM = (v: number) => n(v, v < 10 ? 1 : 0);
+
+/** Maliyet motorunun hesapladığı satırlar: Bilge rakam üretmez, yalnızca gerekçelendirir. */
+export function buildCostPrompt(a: CityAnalysis, est: CostEstimate) {
+  const facts = est.lines.map(
+    (l) =>
+      `${l.title}: ayrılan ${fmtM(l.allocatedM)} M$; kapsam ${fmtM(l.scope)} ${l.item.unit}; maliyet aralığı ${fmtM(l.lowM)}–${fmtM(l.highM)} M$ (beklenen ${fmtM(l.baseM)} M$); dayanak: ${
+        l.item.basis === "kaynak" ? "doğrudan kaynak" : l.item.basis === "turetme" ? "kaynak rakamlarından türetme" : "ekip varsayımı"
+      }`,
+  );
+  const user =
+    "Aşağıdaki maliyet tahmin tablosu için kısa bir 'Maliyet Gerekçesi' yaz. 3–4 cümle; hangi kalemin en belirsiz olduğunu, aralığın neden geniş olduğunu ve " +
+    "bunun ön fizibilite tahmini olduğunu söyle. Tabloda olmayan hiçbir rakam yazma; rakamları aynen kullan.\n\n" +
+    `=== MALİYET TABLOSU (${a.name}, toplam ${fmtM(est.totalBaseM)} M$, aralık ${fmtM(est.totalLowM)}–${fmtM(est.totalHighM)} M$) ===\n${facts.map((x) => `- ${x}`).join("\n")}\n\n` +
+    "=== DOSYA ===\n[MALİYET GEREKÇESİ]\n";
+  return [
+    { role: "system" as const, content: BILGE_SYSTEM },
+    { role: "user" as const, content: user },
+  ];
+}
+
+const NUM = /\d[\d.,]*/g;
+const normNum = (t: string) => t.replace(/[.,]+$/, "");
+
+/** Yanıttaki 10 ve üzeri her sayı, istemdeki tablodan gelmiyorsa metin reddedilir (boş döner). */
+export function validateCostText(raw: string, prompt: { content: string }[]): string {
+  const text = tidyModelText(raw.replace(/^\s*\[MALİYET GEREKÇESİ\]\s*/i, ""));
+  if (text.length < 40) return "";
+  const allowed = new Set((prompt.map((m) => m.content).join("\n").match(NUM) ?? []).map(normNum));
+  for (const tok of text.match(NUM) ?? []) {
+    const t = normNum(tok);
+    const value = parseFloat(t.replace(/\./g, "").replace(",", "."));
+    if (value >= 10 && !allowed.has(t)) return "";
+  }
+  return text;
 }

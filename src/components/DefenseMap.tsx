@@ -46,10 +46,10 @@ const ESRI_IMAGERY = "https://server.arcgisonline.com/ArcGIS/rest/services/World
 const ESRI_LABELS = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
 const TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 
-// Anahtar gerektirmeyen CARTO raster altlıkları (eski "rastertiles" yolu): açık = Voyager, koyu = Dark All.
-const CARTO_SUBDOMAINS = ["a", "b", "c", "d"];
-const CARTO = (variant: "voyager" | "dark_all") => CARTO_SUBDOMAINS.map((n) => `https://${n}.basemaps.cartocdn.com/rastertiles/${variant}/{z}/{x}/{y}.png`);
-const CARTO_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a> · Veri: <a href="https://open-meteo.com">Open-Meteo</a>';
+// Anahtar gerektirmeyen Esri açık/koyu gri altlıkları (uydu katmanıyla aynı sağlayıcı).
+const ESRI_LIGHT = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}";
+const ESRI_DARK = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}";
+const BASE_ATTR = 'Basemap &copy; <a href="https://www.esri.com">Esri</a>, HERE, Garmin, OpenStreetMap contributors · Veri: <a href="https://open-meteo.com">Open-Meteo</a>';
 
 /** Hangi katmanın görüneceği: uydu seçiliyse uydu, değilse temaya uygun (açık/koyu) temiz harita. */
 type Basemap = "sat" | "light" | "dark";
@@ -96,8 +96,8 @@ function buildStyle(initial: Basemap): StyleSpecification {
         attribution: 'Imagery &copy; <a href="https://www.esri.com">Esri</a>, Maxar, Earthstar Geographics · Veri: <a href="https://open-meteo.com">Open-Meteo</a>',
       },
       labels: { type: "raster", tiles: [ESRI_LABELS], tileSize: 256, maxzoom: 15 },
-      light: { type: "raster", tiles: CARTO("voyager"), tileSize: 256, maxzoom: 19, attribution: CARTO_ATTR },
-      dark: { type: "raster", tiles: CARTO("dark_all"), tileSize: 256, maxzoom: 19, attribution: CARTO_ATTR },
+      light: { type: "raster", tiles: [ESRI_LIGHT], tileSize: 256, maxzoom: 16, attribution: BASE_ATTR },
+      dark: { type: "raster", tiles: [ESRI_DARK], tileSize: 256, maxzoom: 16, attribution: BASE_ATTR },
       // Arazi ve gölgelendirme aynı DEM'i ayrı kaynaklardan okur (MapLibre önerisi).
       dem: { type: "raster-dem", tiles: [TERRARIUM], tileSize: 256, maxzoom: 15, encoding: "terrarium", attribution: "Terrain: Mapzen / AWS" },
       "dem-hs": { type: "raster-dem", tiles: [TERRARIUM], tileSize: 256, maxzoom: 15, encoding: "terrarium" },
