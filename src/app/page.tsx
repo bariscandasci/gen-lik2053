@@ -2,15 +2,20 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Crosshair, Globe2, Loader2, MapPin, MousePointerClick, RefreshCw, Target } from "lucide-react";
+import { Crosshair, FileText, Globe2, Loader2, MapPin, MousePointerClick, RefreshCw, Target } from "lucide-react";
 import Header from "@/components/Header";
 import ResilienceScorePanel from "@/components/ResilienceScorePanel";
 import DefensePlanCard from "@/components/DefensePlanCard";
 import ComparisonArena from "@/components/ComparisonArena";
+import BudgetOptimizer from "@/components/BudgetOptimizer";
+import HotspotTargets from "@/components/HotspotTargets";
+import ClimateTimeline from "@/components/ClimateTimeline";
+import ProposalModal from "@/components/ProposalModal";
 import type { MapFocus } from "@/components/DefenseMap";
 import { DEFAULT_CITY_ID, DEFAULT_COMPARE, PRESET_BY_ID, PRESET_CITIES } from "@/data/presetCities";
-import { analyzeLocation, analyzePresetOffline, scoreBand } from "@/lib/climateEngine";
-import type { CityAnalysis, ScenarioKey } from "@/lib/types";
+import { DEFAULT_BUDGET_M, analyzeLocation, analyzePresetOffline, greenAISavings, scoreBand, withBudget } from "@/lib/climateEngine";
+import { buildTimeline, fetchObservedSeries, genericHistory, modelObservedSeries } from "@/lib/timeline";
+import type { CityAnalysis, ObservedSeries, ScenarioKey } from "@/lib/types";
 
 const DefenseMap = dynamic(() => import("@/components/DefenseMap"), {
   ssr: false,
@@ -48,7 +53,7 @@ const MISSION_CARDS = [
 
 export default function CommandCenter() {
   const [scenario, setScenario] = useState<ScenarioKey>("2026");
-  const [analyses, setAnalyses] = useState<Record<string, CityAnalysis>>(() =>
+  const [rawAnalyses, setAnalyses] = useState<Record<string, CityAnalysis>>(() =>
     Object.fromEntries(PRESET_CITIES.map((c) => [c.id, analyzePresetOffline(c)])),
   );
   const [selectedId, setSelectedId] = useState(DEFAULT_CITY_ID);
@@ -57,8 +62,31 @@ export default function CommandCenter() {
   const [analysisCount, setAnalysisCount] = useState(0);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [pendingPoint, setPendingPoint] = useState<{ lat: number; lon: number } | null>(null);
+  const [budgetM, setBudgetM] = useState(DEFAULT_BUDGET_M);
+  const [observed, setObserved] = useState<Record<string, ObservedSeries>>({});
+  const [observedLoading, setObservedLoading] = useState<Record<string, boolean>>({});
+  const [showProposal, setShowProposal] = useState(false);
   const bootstrapped = useRef(false);
   const focusKey = useRef(0);
+
+  const analyses = useMemo(
+    () => Object.fromEntries(Object.entries(rawAnalyses).map(([id, a]) => [id, withBudget(a, budgetM)])) as Record<string, CityAnalysis>,
+    [rawAnalyses, budgetM],
+  );
+
+  const budgetTouched = useRef(false);
+  useEffect(() => {
+    if (!budgetTouched.current) return;
+    const t = setTimeout(() => setAnalysisCount((n) => n + 1), 500);
+    return () => clearTimeout(t);
+  }, [budgetM]);
+
+  const closeProposal = useCallback(() => setShowProposal(false), []);
+
+  const handleBudget = (v: number) => {
+    budgetTouched.current = true;
+    setBudgetM(v);
+  };
 
   const flyTo = useCallback((lat: number, lon: number, zoom: number) => {
     focusKey.current += 1;
@@ -124,6 +152,25 @@ export default function CommandCenter() {
   const liveCount = PRESET_CITIES.filter((c) => analyses[c.id].source !== "fallback").length;
   const anyLoading = Object.values(loading).some(Boolean);
 
+  const preset = selected.isPreset ? PRESET_BY_ID[selected.id] : undefined;
+  const history = useMemo(() => preset?.history ?? genericHistory(selected.lat), [preset, selected.lat]);
+  const observedKey = preset ? preset.id : `custom@${selected.lat.toFixed(3)},${selected.lon.toFixed(3)}`;
+  const observedSeries = observed[observedKey];
+
+  useEffect(() => {
+    if (observed[observedKey] || observedLoading[observedKey]) return;
+    setObservedLoading((l) => ({ ...l, [observedKey]: true }));
+    fetchObservedSeries(selected.lat, selected.lon)
+      .catch(() => modelObservedSeries(history))
+      .then((series) => setObserved((o) => ({ ...o, [observedKey]: series })))
+      .finally(() => setObservedLoading((l) => ({ ...l, [observedKey]: false })));
+  }, [observedKey, observed, observedLoading, selected.lat, selected.lon, history]);
+
+  const timeline = useMemo(
+    () => buildTimeline(selected, history, observedSeries ?? modelObservedSeries(history)),
+    [selected, history, observedSeries],
+  );
+
   return (
     <main className="mx-auto flex max-w-[1680px] flex-col gap-4 p-3 sm:p-4">
       <Header scenario={scenario} onScenarioChange={handleScenario} analysisCount={analysisCount} />
@@ -186,6 +233,7 @@ export default function CommandCenter() {
                 scenario={scenario}
                 focus={focus}
                 pendingPoint={pendingPoint}
+                hotspots={selected.hotspots}
                 onSelect={handleSelect}
                 onMapClick={handleMapClick}
               />
@@ -235,9 +283,19 @@ export default function CommandCenter() {
 
         <div className="flex flex-col gap-4 lg:col-span-5">
           <ResilienceScorePanel analysis={selected} scenario={scenario} loading={Boolean(loading[selected.id])} />
+          <BudgetOptimizer analysis={selected} budgetM={budgetM} onBudgetChange={handleBudget} />
+          <HotspotTargets analysis={selected} onFocus={(lat, lon) => flyTo(lat, lon, 12)} />
           <DefensePlanCard analysis={selected} scenario={scenario} onActivatePlan={() => handleScenario("2053-resilient")} />
+          <button
+            onClick={() => setShowProposal(true)}
+            className="group flex items-center justify-center gap-2 rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-400/20 via-emerald-400/15 to-amber-400/20 px-4 py-3.5 text-sm font-black uppercase tracking-wider text-amber-100 shadow-gold transition hover:from-amber-400/30 hover:to-amber-400/30"
+          >
+            <FileText className="h-5 w-5 transition group-hover:scale-110" /> COP31 Uyum Fonu Teklif Özeti Oluştur
+          </button>
         </div>
       </div>
+
+      <ClimateTimeline analysis={selected} history={history} timeline={timeline} loadingObserved={!observedSeries} />
 
       <ComparisonArena options={cityList} pair={pair} onPairChange={setPair} scenario={scenario} />
 
@@ -246,8 +304,19 @@ export default function CommandCenter() {
         <a className="text-emerald-400 hover:underline" href="https://open-meteo.com" target="_blank" rel="noreferrer">
           Open-Meteo
         </a>{" "}
-        · Harita: CARTO Dark Matter (anahtar ile) / Esri Dark Gray · BM SKH 11 & 13 · COP31 Antalya
+        · Geçmiş iklim: ERA5 (Open-Meteo Historical) · Harita: CARTO Dark Matter (anahtar ile) / Esri Dark Gray · BM SKH 11 & 13 · COP31 Antalya
       </footer>
+
+      {showProposal && (
+        <ProposalModal
+          analysis={selected}
+          history={history}
+          summary={timeline.summary}
+          green={greenAISavings(analysisCount)}
+          perAnalysis={greenAISavings(1)}
+          onClose={closeProposal}
+        />
+      )}
     </main>
   );
 }
