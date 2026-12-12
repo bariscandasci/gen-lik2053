@@ -86,6 +86,43 @@ cp .env.example .env.local
 
 Anahtar yoksa uygulama otomatik olarak anahtarsız **Esri Dark Gray Canvas** karanlık katmanını kullanır; kurulum için ek adım gerekmez. Open-Meteo için anahtar gerekmez.
 
+### Yerel Bilge-9B (TÜBİTAK BİLGEM) — isteğe bağlı
+
+`local-ai/bilge-9b/` klasöründe, yerel Bilge-9B modelini OpenAI uyumlu bir uç noktayla (`http://localhost:8000/v1/chat/completions`) sunan bir FastAPI sunucusu (`server.py`) bulunur. 6 GB VRAM'li kartlar (ör. RTX 3050) için model **4-bit NF4** ile yüklenir. GPU'ya en fazla `4500MiB` verilir, sığmayan katmanlar CPU belleğine (`16GiB`) ve `./offload` klasörüne taşınır.
+
+Windows'ta tek komutla kurulum (repo klasöründe, PowerShell):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\local-ai\bilge-9b\setup-windows.ps1
+# Model başka bir yerdeyse: ... -ModelDir "D:\modeller\Bilge-9B-base"
+```
+
+Betik sırasıyla şunları yapar:
+
+1. `server.py` dosyasını model klasörüne kopyalar (varsayılan `%USERPROFILE%\Desktop\Bilge-9B-base`).
+2. Model klasöründe `.venv` oluşturur. CUDA destekli `torch` (cu121) ile `fastapi`, `uvicorn`, `transformers`, `accelerate` ve `bitsandbytes` paketlerini kurar, ardından GPU'nun görüldüğünü doğrular.
+3. Projenin `.env.local` dosyasına `BILGEM_AI_API_URL`, `BILGEM_AI_API_KEY` ve `BILGEM_AI_MODEL` değişkenlerini yazar. Dosyadaki diğer değişkenler korunur.
+4. Sunucuyu ayrı bir pencerede başlatır, `/health` uç noktası `ready` olana kadar bekler ve örnek bir sohbet isteğiyle doğrular.
+
+Sonraki açılışlarda sunucuyu elle başlatmak için:
+
+```powershell
+C:\Users\<kullanıcı>\Desktop\Bilge-9B-base\.venv\Scripts\python.exe C:\Users\<kullanıcı>\Desktop\Bilge-9B-base\server.py
+```
+
+Next.js tarafında `/api/bilge` rotası anahtarı tarayıcıya göstermeden yerel sunucuya bağlanır:
+
+- `GET /api/bilge`: sunucu durumu (`ready`, `offline`, `not-configured`).
+- `POST /api/bilge`: `{"messages":[{"role":"user","content":"..."}],"max_tokens":400}` gövdesiyle sohbet isteği. Yanıt `{content, finishReason, usage}` biçimindedir.
+
+`.env.local` değiştiğinde `npm run dev` yeniden başlatılmalıdır.
+
+Notlar:
+
+- 9B parametreli bir model 4-bit'te yaklaşık 5–6 GB tutar. 4500 MiB sınırında bazı katmanlar CPU'da çalışacağı için yanıt hızı saniyede birkaç token düzeyinde olabilir. İlk yükleme birkaç dakika sürer.
+- `Bilge-9B-base` bir **base** (talimatla ince ayar yapılmamış) model olabilir. Modelin sohbet şablonu varsa o kullanılır; yoksa sunucu `### Kullanıcı / ### Asistan` biçiminde bir istem kurar. Base modeller sohbette talimat modelleri kadar tutarlı yanıt vermeyebilir.
+- Ayarlar ortam değişkenleriyle değiştirilebilir: `BILGE_GPU_MAX_MEMORY`, `BILGE_CPU_MAX_MEMORY`, `BILGE_PORT`, `BILGE_API_KEY`, `BILGE_MODEL_PATH`.
+
 ---
 
 ## Mimari ve klasör yapısı
@@ -95,6 +132,7 @@ Anahtar yoksa uygulama otomatik olarak anahtarsız **Esri Dark Gray Canvas** kar
 ```
 src/
 ├── app/
+│   ├── api/bilge/route.ts      # Yerel Bilge-9B sunucusuna sunucu tarafı köprü (durum + sohbet)
 │   ├── layout.tsx              # Kök yerleşim, metadata
 │   ├── globals.css             # Cyber-Eco tema, Leaflet koyu stil, Sur Kalkanı animasyonları
 │   └── page.tsx                # Komuta Merkezi: tüm modülleri birleştirir, durum yönetimi
