@@ -89,7 +89,7 @@ Harita **MapLibre GL JS** ile çizilir; kendi `style` objesini (`DefenseMap.tsx`
 
 - **Altlık (temaya göre):** Açık modda Esri *World Light Gray*, koyu modda Esri *World Dark Gray*; **Uydu** düğmesi seçiliyse Esri World Imagery (+ ince etiket katmanı). Tema ya da Uydu değişince katman görünürlüğü sayfa yenilenmeden anında güncellenir. Atıf harita köşesinde görünür.
 - **3D arazi:** AWS Terrarium DEM (`raster-dem`) ile arazi yükseltisi ve hillshade.
-- **Türkiye odağı:** Açılış `center [35.2433, 38.9637]`, `zoom 5.6`; `minZoom 5.2` ve `maxBounds [[24.5,34.5],[46,43.5]]` ile kamera Türkiye ve yakın çevresine kilitlidir. Türkiye dışı, Natural Earth 1:50m sınırıyla kurulan bir maskeyle soluklaştırılır; sınır çizgisi vurgulanır.
+- **Türkiye odağı:** Açılış `center [35.2433, 38.9637]`, `zoom 5.6`; `minZoom 5.2` ve `maxBounds [[24.5,34.5],[46,43.5]]` ile kamera Türkiye ve yakın çevresine kilitlidir. Türkiye dışı, il sınırlarının birleşiminden kurulan bir maskeyle soluklaştırılır; sınır çizgisi vurgulanır.
 - **Savunma hattı:** Seçili şehrin etrafında skor rengiyle dolgulu bölge, kesikli dış sur halkası ve ince iç halka.
 
 Şehir seçildiğinde (listeden ya da haritadan) kamera GTA V tarzı **3 aşamalı Sky-Zoom** sekansı çalıştırır: *yükseliş* (pitch 0, stratosfere) → *bölgeler arası geçiş* (yay çizerek) → *kademeli dalış* (zoom 8, 11, 14; pitch 0°, 20°, 45°; her kademede kısa kilitlenme ve HUD çerçevesi). Sekans boyunca sağdaki analiz paneli gizlenir, kamera şehre kilitlenince geri gelir. Tüm süre, kademe ve irtifa değerleri tek bir yerden ayarlanır: `SKY_ZOOM` nesnesi, `src/lib/cameraSequence.ts`. Kullanıcı işletim sisteminde "hareketi azalt" seçtiyse sekans atlanır, kamera doğrudan hedefe konur. Haritadaki **SES** düğmesi telemetri seslerini açar (WebAudio ile sentezlenir, varsayılan kapalı).
@@ -98,7 +98,7 @@ Harita **MapLibre GL JS** ile çizilir; kendi `style` objesini (`DefenseMap.tsx`
 
 ### İl bazlı koroplet (81 il)
 
-`src/data/turkeyProvinces.ts` içindeki 81 il poligonu (cihadturhan/tr-geojson, Douglas-Peucker ile sadeleştirilmiş) dayanıklılık skoruna göre boyanır.
+81 il dayanıklılık skoruna göre boyanır. **Sınır doğruluğu:** harita, `public/data/tr-provinces.json` dosyasını (geoBoundaries gbOpen TUR ADM1, CC BY 4.0; ~5 m toleransla basitleştirilmiş, ~1 MB gzip) sayfa açıldıktan sonra yükler ve il dolguları, kıyı/sınır çizgisi ile Türkiye-dışı maskesini bu tek geometriden çizer; böylece üçü birbirine, kıyılar da altlık haritaya oturur (Boğaz, Marmara adaları, Edremit Körfezi dahil). Dosya gelene kadar `src/data/turkeyProvinces.ts` ve `turkeyBorder.ts` içindeki düşük çözünürlüklü yedek çizilir; indirme başarısız olursa yedekle çalışmaya devam eder. İl renkleri geometriden ayrıdır (`feature-state`): skor, yıl ya da katman değişince yalnızca renk güncellenir, geometri yeniden işlenmez. Dosyayı yeniden üretmek için: `python3 -I scripts/build_provinces.py <geoBoundaries-TUR-ADM1.geojson>` (kaynak adresi betiğin başında).
 
 - **Veri:** `src/lib/provinceScores.ts` 81 il merkezi için Open-Meteo *forecast* + *arşiv* normalini **toplu** sorgular (27'şerli 3 grup) ve sonucu 6 saat `localStorage`'da önbelleğe alır. İlin analizi, hazır şehir olmayan noktalarla aynı `estimateReference` modeliyle kurulur.
 - **Yedek:** Ağ yoksa ya da Demo modunda en yakın hazır şehrin yedek verisiyle tahmin edilir (aynı hazır şehre yakın iller aynı skoru alabilir; canlı veride ayrışır).
@@ -224,8 +224,8 @@ src/
 │   ├── ComparisonArena.tsx     # VS modu: radar + 2026→2053 projeksiyon
 │   └── AnimatedNumber.tsx      # Sayaç animasyonu
 ├── data/
-│   ├── turkeyBorder.ts         # Türkiye kara sınırı (Natural Earth 1:50m)
-│   ├── turkeyProvinces.ts      # 81 il poligonu (koroplet)
+│   ├── turkeyBorder.ts         # Geçici Türkiye sınırı (Natural Earth 1:50m); ayrıntılı sınır yüklenene kadar
+│   ├── turkeyProvinces.ts      # Düşük çözünürlüklü 81 il (nokta-il eşleştirme, ilk boyama)
 │   ├── pm25.ts                 # İl bazlı aylık PM2.5 (µg/m³), 2013–2026, 81 il × 12 ay
 │   ├── temperature.ts          # İl bazlı yıllık ortalama sıcaklık (°C, ERA5), 1980–2026, 81 il
 │   ├── drought.ts              # İl bazlı yıllık şiddetli kuraklık ayı sayısı (CHIRPS SPI-12), 1982–2025
@@ -621,4 +621,4 @@ Plan kartındaki her eylem, ilgili SKH hedefi ve Yeşil YZ bağlantısıyla etik
 
 ---
 
-**Veri ve atıflar:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0) · Esri World Imagery / Light Gray / Dark Gray altlıkları · Natural Earth (Türkiye sınırı) · cihadturhan/tr-geojson (il sınırları) · AWS / Mapzen arazi verisi · ERA5 (Copernicus / ECMWF) · WMO iklim normalleri · WRI Aqueduct · IPCC AR6 · PAGES 2k · GCA *Adapt Now*.
+**Veri ve atıflar:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0) · Esri World Imagery / Light Gray / Dark Gray altlıkları · geoBoundaries (il ve ülke sınırları, CC BY 4.0) · Natural Earth · cihadturhan/tr-geojson · AWS / Mapzen arazi verisi · ERA5 (Copernicus / ECMWF) · WMO iklim normalleri · WRI Aqueduct · IPCC AR6 · PAGES 2k · GCA *Adapt Now*.
