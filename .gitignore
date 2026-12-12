@@ -8,3 +8,9 @@ next-env.d.ts
 .DS_Store
 npm-debug.log*
 .vercel
+
+# Python / yerel model
+__pycache__/
+*.pyc
+.venv/
+offload/
