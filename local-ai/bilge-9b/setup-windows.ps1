@@ -46,15 +46,30 @@ function Find-Python {
 function Select-TorchIndex {
   $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
   if (-not $smi) { Fail "nvidia-smi bulunamadi. NVIDIA surucusunu kurun: https://www.nvidia.com/Download/index.aspx" }
-  $out = (& nvidia-smi) -join "`n"
-  if ($out -notmatch "CUDA Version:\s*([0-9]+)\.([0-9]+)") { Fail "nvidia-smi ciktisinda CUDA surumu okunamadi" }
-  $cuda = [int]$Matches[1] * 10 + [int]$Matches[2]
-  Write-Host "  Surucunun destekledigi CUDA: $($Matches[1]).$($Matches[2])"
-  # PyTorch tekerlekleri bu CUDA surumlerinin en az bu surucu destegini ister.
+  $out = ""
+  try { $out = (& nvidia-smi 2>&1 | Out-String) } catch { $out = "$_" }
+  $cuda = $null
+  if ($out -match "CUDA(?: Driver)? Version\s*:\s*([0-9]+)\.([0-9]+)") {
+    $cuda = [int]$Matches[1] * 10 + [int]$Matches[2]
+    Write-Host "  Surucunun destekledigi CUDA: $($Matches[1]).$($Matches[2])"
+  } else {
+    # CUDA satiri yoksa surucu surumunden esle (Windows surucu alt sinirlari: 13.0>=580, 12.6>=560, 12.4>=551, 12.1>=531).
+    $driver = ""
+    try { $driver = (& nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>$null | Select-Object -First 1) } catch {}
+    if ("$driver" -match "^\s*([0-9]+)\.") {
+      $major = [int]$Matches[1]
+      Write-Host "  NVIDIA surucu surumu: $($driver.Trim())"
+      $cuda = if ($major -ge 580) { 130 } elseif ($major -ge 560) { 126 } elseif ($major -ge 551) { 124 } elseif ($major -ge 531) { 121 } else { 0 }
+    } else {
+      Write-Host "  UYARI: nvidia-smi ciktisi okunamadi, cu126 deneniyor. nvidia-smi ciktisi:" -ForegroundColor Yellow
+      ($out -split "`n" | Select-Object -First 12) | ForEach-Object { Write-Host "    $_" }
+      return "https://download.pytorch.org/whl/cu126"
+    }
+  }
   foreach ($c in @(@{ min = 130; tag = "cu130" }, @{ min = 126; tag = "cu126" }, @{ min = 124; tag = "cu124" }, @{ min = 121; tag = "cu121" })) {
     if ($cuda -ge $c.min) { return "https://download.pytorch.org/whl/$($c.tag)" }
   }
-  Fail "Surucu cok eski (CUDA $($Matches[1]).$($Matches[2])). NVIDIA surucusunu guncelleyin."
+  Fail "NVIDIA surucusu cok eski. Surucuyu guncelleyin: https://www.nvidia.com/Download/index.aspx"
 }
 
 # ---------------------------------------------------------------- 1
