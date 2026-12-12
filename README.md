@@ -494,6 +494,8 @@ FMO değerleri, uyum yatırımları için literatürdeki aralıklarla (erken uya
 
 **Maliyet endeksi** (aynı işin yerel maliyeti, İstanbul = 1): Antalya 0,6 · Karabük 0,35 · Ankara 0,55 · İzmir 0,6 · Trabzon 0,4 · Konya 0,4 · Hatay 0,4 · haritada tıklanan nokta 0,6. Düşük maliyetli şehirlerde aynı bütçe daha hızlı doygunluğa ulaşır.
 
+Plandaki her kartın altında **keşif dökümü** vardır. Ayrılan fon, iş kalemlerine bölünür ve her kalem miktar × birim fiyat olarak yazılır. Toplam, karttaki COP31 fonuna eşittir. Sünger şehirde miktarlar 22 M$/km² referansının altı işe ayrılmasından gelir. Diğer önlemlerde paylar ekip varsayımıdır. Bütçe kaydırıcısı değişince adetler de değişir.
+
 **Canlı çıktılar:**
 
 - **2053'e kadar önlenen hasar** ve **ROI** (`1$ = önlenen_hasar / bütçe $`)
