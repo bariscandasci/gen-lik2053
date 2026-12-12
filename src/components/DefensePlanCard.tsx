@@ -306,7 +306,7 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
 
       <PlanChecksCard checks={checks} />
 
-      <CarbonCard cityName={analysis.name} people={parsePopulation(PRESET_BY_ID[analysis.id]?.population)} planLowT={planCarbon.lowT} planHighT={planCarbon.highT} />
+      <CarbonCard cityId={analysis.id} cityName={analysis.name} people={parsePopulation(PRESET_BY_ID[analysis.id]?.population)} planLowT={planCarbon.lowT} planHighT={planCarbon.highT} />
 
       <LongTermCostCard costs={costs} />
 

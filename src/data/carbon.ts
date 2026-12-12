@@ -129,3 +129,8 @@ export function actionCarbon(lines: LineLike[]): { lowT: number; highT: number; 
 }
 
 export const ACTION_CARBON_SOURCES: SourceId[] = ["carbon-mcpherson", "carbon-psu-tree", "carbon-lbnl-coolroof", "carbon-ef", "carbon-nrel-wind"];
+
+/** TEPAV Karbon Yoğunluğu Atlası (Climate TRACE + TÜİK, 2023): il emisyonu / il GSYH, kg CO₂/USD.
+ *  Yalnızca atlasın metninde sayısal olarak yazılan iller; diğerleri için değer uydurulmaz. */
+export const CITY_CARBON_INTENSITY: Record<string, number> = { istanbul: 0.05, ankara: 0.08, izmir: 0.14, karabuk: 1.26 };
+export const NATIONAL_CARBON_INTENSITY = 0.2;

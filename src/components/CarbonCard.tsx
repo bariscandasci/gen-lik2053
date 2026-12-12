@@ -3,7 +3,7 @@
 import { Cloud } from "lucide-react";
 import { useMemo } from "react";
 import { CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CARBON_END_YEAR, TR_GHG, carbonSeries, cityEmissionsMt, trendSlope } from "@/data/carbon";
+import { CARBON_END_YEAR, CITY_CARBON_INTENSITY, NATIONAL_CARBON_INTENSITY, TR_GHG, carbonSeries, cityEmissionsMt, trendSlope } from "@/data/carbon";
 import { SOURCE_BY_ID } from "@/data/sources";
 import type { SourceId } from "@/data/sources";
 import { useChartColors } from "@/lib/theme";
@@ -11,15 +11,16 @@ import { useChartColors } from "@/lib/theme";
 const f = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: 0 });
 
 /** Türkiye sera gazı emisyonu: 1990–2024 gözlem (TÜİK) ve 2053'e iki şematik çizgi. */
-export default function CarbonCard({ cityName, people, planLowT, planHighT }: { cityName: string; people: number | null; planLowT: number; planHighT: number }) {
+export default function CarbonCard({ cityId, cityName, people, planLowT, planHighT }: { cityId?: string; cityName: string; people: number | null; planLowT: number; planHighT: number }) {
   const cc = useChartColors();
   const rows = useMemo(() => carbonSeries(), []);
   const slope = trendSlope();
   const last = TR_GHG[TR_GHG.length - 1];
   const bau2053 = rows[rows.length - 1].bau ?? 0;
-  const srcIds = Array.from(new Set(TR_GHG.map((p) => p.src))).concat(["carbon-ndc", "carbon-cat", "carbon-adnks-2024", "carbon-ef", "carbon-lbnl-coolroof"]) as SourceId[];
+  const srcIds = Array.from(new Set(TR_GHG.map((p) => p.src))).concat(["carbon-ndc", "carbon-cat", "carbon-adnks-2024", "carbon-tepav-atlas", "carbon-ef", "carbon-lbnl-coolroof"]) as SourceId[];
   const city2024 = people ? cityEmissionsMt(people, last.mt) : null;
   const city2053 = people ? cityEmissionsMt(people, bau2053) : null;
+  const intensity = cityId ? CITY_CARBON_INTENSITY[cityId] : undefined;
   const planMidT = (planLowT + planHighT) / 2;
   const planPct = city2024 && planMidT > 0 ? ((planMidT / 1e6) / city2024) * 100 : null;
   const tt = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: v < 10 ? 1 : 0 });
@@ -59,6 +60,18 @@ export default function CarbonCard({ cityName, people, planLowT, planHighT }: { 
             <li>
               Nüfus payına göre ({people!.toLocaleString("tr-TR")} kişi, Türkiye nüfusunun %{((people! / 85_664_944) * 100).toLocaleString("tr-TR", { maximumFractionDigits: 1 })}&apos;i):{" "}
               <b className="text-sky-200">{city2024.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} Mt CO₂e/yıl</b> ({last.year}), kişi başı ≈ {((last.mt * 1e6) / 85_664_944).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} t.
+            </li>
+            <li>
+              Üretim yoğunluğu (TEPAV/Climate TRACE, 2023):{" "}
+              {intensity !== undefined ? (
+                <>
+                  <b className="text-sky-200">{intensity.toLocaleString("tr-TR")} kg CO₂/USD GSYH</b>, Türkiye ortalamasının (≈ {NATIONAL_CARBON_INTENSITY.toLocaleString("tr-TR")}) {intensity >= NATIONAL_CARBON_INTENSITY ? (intensity / NATIONAL_CARBON_INTENSITY).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " katı" : "%" + Math.round((intensity / NATIONAL_CARBON_INTENSITY) * 100) + "'i"}
+                  {intensity >= 0.5 ? ": ağır sanayi ve enerji üretimi nedeniyle, nüfus payı tahmini bu şehirde salımı belirgin eksik gösterir." : ": hizmet ağırlıklı ekonomi."}
+                </>
+              ) : (
+                <b>bu il için kaynaklı il düzeyinde veri bulunamadı</b>
+              )}
+              .
             </li>
             <li>
               2053 önlemsiz (ulusal eğilimle aynı oranda): ≈ <b className="text-red-300">{city2053.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} Mt</b>; net sıfır yolunda 0.
