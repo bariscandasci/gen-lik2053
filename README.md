@@ -1,4 +1,4 @@
-# SurHattı 2053 — Küresel İklim Dayanıklılık Platformu
+# SurHattı 2053 — Türkiye İklim Dayanıklılık Platformu
 
 > **1453'ten 2053'e Küresel İklim Kalkanı.**
 > 1453'te Theodosius Surları ve Haliç zinciri İstanbul'u dış tehditlere karşı koruyordu. Fethin 600. yılı olan **2053 Net Sıfır** hedefine giderken ortak düşmanımız iklim krizi. SurHattı, surları bu kez sele, kuraklığa, aşırı sıcaklara ve deniz seviyesi yükselmesine karşı **açıklanabilir ve yeşil bir yapay zekâ** ile örüyor.
@@ -12,6 +12,7 @@
 1. [Ne yapar?](#ne-yapar)
 2. [Kurulum](#kurulum)
 3. [Mimari ve klasör yapısı](#mimari-ve-klasör-yapısı)
+   - [Harita, koroplet, odak modu, tema ve paylaşılabilir URL](#harita-türkiye-odağı-altlıklar-3d-arazi-ve-sky-zoom-geçişi)
 4. [Veri kaynakları ve akıllı yedek](#veri-kaynakları-ve-akıllı-yedek)
 5. [Dayanıklılık skoru formülü (XAI)](#dayanıklılık-skoru-formülü-xai)
 6. [2053 senaryoları](#2053-senaryoları)
@@ -32,14 +33,18 @@ Tek ekranlık bir **Komuta Merkezi**, iklim riskini ölçmekten bunu bir **COP31
 
 | Modül | İçerik |
 | --- | --- |
-| **Üst Kontrol Barı** | Logo, **2026 → 2053 Zaman & Senaryo Anahtarı** (Mevcut · Kriz · Dirençli) ve **Yeşil YZ su/enerji tasarruf sayacı** |
-| **Küresel Savunma Haritası** | MapLibre uydu + 3D arazi haritası, şehir geçişlerinde GTA V tarzı **Sky-Zoom** kamera sekansı, 6 hazır şehir, **haritada herhangi bir noktaya tıklayarak anlık analiz**, skora göre renk değiştiren ve nabız atan **Sur Kalkanı** çemberleri; yakınlaştırınca mikro bölge pinleri |
-| **Harita Arama Çubuğu** | 250 ülke + hazır şehirler üzerinde **çevrimdışı arama** (Türkçe/İngilizce ad, aksan duyarsız); ülke seçince harita o ülkeye uçar ve merkez noktasını anlık analiz eder · `/` kısayolu |
+| **Üst Kontrol Barı** | Logo, **1453 / 2026 / 2053 dönem seçici**, Yeşil YZ / COP31 rozeti (tıklayınca su/enerji tasarruf sayacı) ve açık/koyu tema düğmesi |
+| **Türkiye İklim Savunma Haritası** | MapLibre 3D arazi + açık/koyu/uydu altlık, Türkiye odaklı kamera (`maxBounds`) ve Türkiye dışını soluklaştıran maske, şehir geçişlerinde GTA V tarzı **Sky-Zoom**, 8 hazır şehir, **haritada herhangi bir noktaya tıklayarak anlık analiz**, skora göre renk değiştiren ve nabız atan **Sur Kalkanı** çemberleri; yakınlaştırınca mikro bölge pinleri |
+| **İl Bazlı Koroplet** | 81 il, dayanıklılık skoruna göre kırmızı/turuncu/yeşil boyanır; yıl kaydırıcısı ve senaryo seçimiyle anında değişir, il sıralaması çekmecesi (bkz. [Koroplet](#il-bazlı-koroplet-81-il)) |
+| **Odak Modu** | Tek tıkla tam ekran harita; üstte şehir seçici, altta zaman paneli ve dock (İller, XAI skor, Plan, Bütçe, Mikro bölge, 600 Yıl, Karşılaştır, Teklif), yan çekmece panelleri · `Esc` ile çıkış |
+| **Açık / Koyu Tema** | İlk açılış her zaman açık mod; sağ üstteki Güneş/Ay düğmesiyle koyu moda geçilir ve tercih `localStorage` (`surhatti-theme`) içinde kalıcıdır. Harita altlığı da temaya uyar |
+| **Paylaşılabilir URL** | Şehir/nokta, yıl, senaryo, bütçe ve görünüm adrese yazılır; **Paylaş** düğmesi bağlantıyı kopyalar (bkz. [Paylaşılabilir URL](#paylaşılabilir-url)) |
+| **Harita Arama Çubuğu** | 81 il + öne çıkan ilçeler ve hazır şehirler üzerinde **çevrimdışı arama** (aksan duyarsız: "gumushane" → Gümüşhane); seçince harita oraya uçar ve merkez noktasını anlık analiz eder · `/` kısayolu |
 | **XAI Skor Motoru + Savunma Planı** | 0–100 Dayanıklılık Skoru, 4 alt riskin ağırlıklı katkısı, iklim normali/canlı sinyal ayrıştırması, tarihsel ilhamlı 3 maddelik eylem planı, SKH/COP31 etiketleri, maddelerin puan katkısı ve fon tutarı |
 | **COP31 İklim Uyum Bütçesi** | **$10M – $150M** kaydırıcı, YZ bütçe optimizatörü, canlı **önlenen hasar / ROI (1$ = X$)**, yıllık su (m³) ve CO₂ (t) etkisi, kazanılan dayanıklılık puanı |
 | **Nokta Atışı Mikro Bölge Hedefleme** | Her şehrin en kritik 3 mikro bölgesi, bölgeye özgü mühendislik müdahalesi, Faz-1 bütçe payı ve "Haritada göster" |
 | **600 Yıllık İklim & Dayanıklılık Eğrisi** | 1453–2053: tarihsel dönem (Küçük Buz Çağı, afetler, vakıf su altyapısı), 1940–2025 **ERA5 gözlemi** ve 2026–2053 SSP5-8.5 / SurHattı+COP31 projeksiyonu |
-| **Şehir Karşılaştırma Arenası** | İki şehir (varsayılan **İstanbul vs. Cakarta**) için 4 eksenli **Radar Grafiği** ve 2026 → 2053 **Dayanıklılık Projeksiyon Eğrisi** |
+| **Şehir Karşılaştırma Arenası** | İki şehir (varsayılan **İstanbul vs. Ankara**) için 4 eksenli **Radar Grafiği** ve 2026 → 2053 **Dayanıklılık Projeksiyon Eğrisi** |
 | **COP31 Uyum Fonu Teklif Özeti** | Tek tıkla kurumsal fizibilite özeti; panoya kopyalanabilir ve yazdırılabilir / PDF |
 
 Senaryo anahtarı veya bütçe değiştiğinde skorlar, harita kalkan renkleri, plan, ROI, mikro bölge bütçeleri, zaman ikizi ve karşılaştırma grafikleri anında güncellenir. Bütçe değişimi yeni API çağrısı yapmaz; aynı veri üzerinde tarayıcıda yeniden hesaplanır.
@@ -76,17 +81,51 @@ npm run lint       # ESLint
 npm run typecheck  # TypeScript kontrolü
 ```
 
-### Harita: uydu, 3D arazi ve Sky-Zoom geçişi
+### Harita: Türkiye odağı, altlıklar, 3D arazi ve Sky-Zoom geçişi
 
-Harita **MapLibre GL JS** ile çizilir ve hiçbir API anahtarı gerektirmez:
+Harita **MapLibre GL JS** ile çizilir; kendi `style` objesini (`DefenseMap.tsx`) kullanır ve hiçbir API anahtarı gerektirmez:
 
-- **Uydu:** Esri World Imagery (+ ince Esri etiket katmanı). Atıf harita köşesinde görünür.
+- **Altlık (temaya göre):** Açık modda Esri *World Light Gray*, koyu modda Esri *World Dark Gray*; **Uydu** düğmesi seçiliyse Esri World Imagery (+ ince etiket katmanı). Tema ya da Uydu değişince katman görünürlüğü sayfa yenilenmeden anında güncellenir. Atıf harita köşesinde görünür.
 - **3D arazi:** AWS Terrarium DEM (`raster-dem`) ile arazi yükseltisi ve hillshade.
+- **Türkiye odağı:** Açılış `center [35.2433, 38.9637]`, `zoom 5.6`; `minZoom 5.2` ve `maxBounds [[24.5,34.5],[46,43.5]]` ile kamera Türkiye ve yakın çevresine kilitlidir. Türkiye dışı, Natural Earth 1:50m sınırıyla kurulan bir maskeyle soluklaştırılır; sınır çizgisi vurgulanır.
 - **Savunma hattı:** Seçili şehrin etrafında skor rengiyle dolgulu bölge, kesikli dış sur halkası ve ince iç halka.
 
-Şehir seçildiğinde (listeden ya da haritadan) kamera GTA V tarzı **3 aşamalı Sky-Zoom** sekansı çalıştırır: *yükseliş* (pitch 0, stratosfere) → *kıtalararası geçiş* (yay çizerek) → *kademeli dalış* (zoom 8, 11, 14; pitch 0°, 20°, 45°; her kademede kısa kilitlenme ve HUD çerçevesi). Sekans boyunca sağdaki analiz paneli gizlenir, kamera şehre kilitlenince geri gelir. Tüm süre, kademe ve irtifa değerleri tek bir yerden ayarlanır: `SKY_ZOOM` nesnesi, `src/lib/cameraSequence.ts`. Kullanıcı işletim sisteminde "hareketi azalt" seçtiyse sekans atlanır, kamera doğrudan hedefe konur. Haritadaki **SES** düğmesi telemetri seslerini açar (WebAudio ile sentezlenir, varsayılan kapalı).
+Şehir seçildiğinde (listeden ya da haritadan) kamera GTA V tarzı **3 aşamalı Sky-Zoom** sekansı çalıştırır: *yükseliş* (pitch 0, stratosfere) → *bölgeler arası geçiş* (yay çizerek) → *kademeli dalış* (zoom 8, 11, 14; pitch 0°, 20°, 45°; her kademede kısa kilitlenme ve HUD çerçevesi). Sekans boyunca sağdaki analiz paneli gizlenir, kamera şehre kilitlenince geri gelir. Tüm süre, kademe ve irtifa değerleri tek bir yerden ayarlanır: `SKY_ZOOM` nesnesi, `src/lib/cameraSequence.ts`. Kullanıcı işletim sisteminde "hareketi azalt" seçtiyse sekans atlanır, kamera doğrudan hedefe konur. Haritadaki **SES** düğmesi telemetri seslerini açar (WebAudio ile sentezlenir, varsayılan kapalı).
 
 > **Not:** MapLibre 6'nın worker dosyası Next/webpack ile paketlenince kendi adresini bulamaz. Bu yüzden `prebuild` ve `predev` betiği (`scripts/copy-maplibre-worker.mjs`) worker'ı `public/maplibre/` altına kopyalar (git'e girmez) ve `DefenseMap.tsx` `setWorkerUrl` ile onu gösterir. Tarayıcıda WebGL kapalıysa harita yerine açıklayıcı bir uyarı görünür.
+
+### İl bazlı koroplet (81 il)
+
+`src/data/turkeyProvinces.ts` içindeki 81 il poligonu (cihadturhan/tr-geojson, Douglas-Peucker ile sadeleştirilmiş) dayanıklılık skoruna göre boyanır.
+
+- **Veri:** `src/lib/provinceScores.ts` 81 il merkezi için Open-Meteo *forecast* + *arşiv* normalini **toplu** sorgular (27'şerli 3 grup) ve sonucu 6 saat `localStorage`'da önbelleğe alır. İlin analizi, hazır şehir olmayan noktalarla aynı `estimateReference` modeliyle kurulur.
+- **Yedek:** Ağ yoksa ya da Demo modunda en yakın hazır şehrin yedek verisiyle tahmin edilir (aynı hazır şehre yakın iller aynı skoru alabilir; canlı veride ayrışır).
+- **Tutarlılık:** 8 hazır şehrin ilinde canlı analiz skoru kullanılır, böylece pin ve il rengi aynıdır.
+- **Zaman:** Yıl kaydırıcısı ve "Önlem alınmazsa / SurHattı YZ Planı" seçimi renkleri `scoreForYear` ile anında günceller. Koroplet varsayılan bütçeyle hesaplanır.
+- **Arayüz:** Harita araç çubuğunda ve Odak modu dock'unda *İl renkleri* anahtarı; üzerine gelince ad + skor balonu; Odak modunda *İller* çekmecesi 81 ili sıralar, satıra tıklayınca ile uçar ve analiz eder.
+
+### Odak modu
+
+Harita başlığındaki **Odak** düğmesi aynı harita örneğini tam ekrana alır (yeniden yükleme yok; `ResizeObserver` tuvali yeniden ölçer). `MapFocusHud.tsx` şeffaf kontrol katmanını çizer: şehir seçici, zaman paneli (yıl, hızlı yıllar, yol seçimi, renk anahtarı), dock ve sağ çekmece. `Esc` önce çekmeceyi, sonra odak modunu kapatır.
+
+### Tema (açık / koyu)
+
+- Varsayılan **açık** moddur; sistem tercihi ilk açılışı etkilemez. Seçim `localStorage`'a (`surhatti-theme`) yazılır ve `<head>` içindeki senkron script ile ilk boyamadan önce uygulanır (FOUC yok).
+- `tailwind.config.ts` palet renklerini CSS değişkenlerine bağlar: koyu modda özgün palet, açık modda ters çevrilmiş palet kullanılır. Böylece `text-slate-400`, `bg-emerald-400/15` gibi sınıflar her iki temada yüksek kontrastlı kalır. Grafik ve harita renkleri `src/lib/theme.tsx` içindeki yardımcılarla (`useChartColors`, `useInk`) uyarlanır.
+
+### Paylaşılabilir URL
+
+Durum `history.replaceState` ile adrese yazılır ve açılışta okunur; yalnızca varsayılandan farklı değerler eklenir.
+
+| Parametre | Anlam |
+| --- | --- |
+| `city` | Hazır şehir kimliği (`istanbul`, `antalya`, `karabuk`, `ankara`, `izmir`, `trabzon`, `konya`, `hatay`) |
+| `pt`, `label` | Haritadan seçilen nokta / il / ilçe: `pt=40.1234,30.5000&label=Bolu` |
+| `year`, `path` | Zaman Makinesi yılı (1453–2053) ve `crisis` / `resilient` yolu |
+| `budget` | COP31 bütçesi (10–150 M$) |
+| `view=focus`, `sat=1`, `prov=0`, `tab=budget` | Odak modu · uydu · il renkleri kapalı · bütçe sekmesi |
+
+Örnek: `/?city=izmir&year=2053&path=resilient&budget=90&view=focus`. **Paylaş** düğmesi bağlantıyı panoya kopyalar; `demo=1` paylaşılan bağlantıdan çıkarılır.
 
 ### Yerel Bilge-9B (TÜBİTAK BİLGEM) — isteğe bağlı
 
@@ -140,11 +179,16 @@ src/
 ├── app/
 │   ├── api/bilge/route.ts      # Yerel Bilge-9B sunucusuna sunucu tarafı köprü (durum + sohbet)
 │   ├── layout.tsx              # Kök yerleşim, metadata
-│   ├── globals.css             # Cyber-Eco tema, MapLibre koyu stil, Sur Kalkanı ve HUD animasyonları
+│   ├── globals.css             # Açık/koyu tema değişkenleri, MapLibre stilleri, Sur Kalkanı ve HUD animasyonları
 │   └── page.tsx                # Komuta Merkezi: tüm modülleri birleştirir, durum yönetimi
 ├── components/
-│   ├── Header.tsx              # Logo, senaryo anahtarı, Yeşil YZ sayacı
-│   ├── DefenseMap.tsx          # MapLibre uydu + 3D arazi haritası, Sur Kalkanı, savunma halkası, Sky-Zoom
+│   ├── Header.tsx              # Logo, dönem seçici, Yeşil YZ rozeti (popover), tema düğmesi
+│   ├── ThemeToggle.tsx         # Güneş/Ay düğmesi
+│   ├── InfoTip.tsx             # (i) tooltip bileşeni
+│   ├── MapFocusHud.tsx         # Odak modu: şehirler, zaman paneli, dock, yan çekmece
+│   ├── ProvinceRanking.tsx     # 81 il sıralaması (koroplet)
+│   ├── MapSearch.tsx           # İl/ilçe + hazır şehir araması
+│   ├── DefenseMap.tsx          # MapLibre altlıklar + 3D arazi, Türkiye maskesi, koroplet, Sur Kalkanı, Sky-Zoom
 │   ├── map/TransitionHud.tsx   # Geçiş katmanı: vinyet, kilitlenme çerçevesi, telemetri, SES düğmesi
 │   ├── ResilienceScorePanel.tsx# XAI skor göstergesi, formül ve alt risk ayrıştırması
 │   ├── DefensePlanCard.tsx     # YZ Savunma Planı, SKH/COP31 eşleşmeleri, eylem başına fon
@@ -155,12 +199,18 @@ src/
 │   ├── ComparisonArena.tsx     # VS modu: radar + 2026→2053 projeksiyon
 │   └── AnimatedNumber.tsx      # Sayaç animasyonu
 ├── data/
-│   └── presetCities.ts         # 6 şehir: koordinat, tarihî metafor, referans + yedek veri,
+│   ├── turkeyBorder.ts         # Türkiye kara sınırı (Natural Earth 1:50m)
+│   ├── turkeyProvinces.ts      # 81 il poligonu (koroplet)
+│   ├── trPlaces.ts             # İl merkezleri + öne çıkan ilçeler (arama)
+│   └── presetCities.ts         # 8 şehir: koordinat, tarihî metafor, referans + yedek veri,
 │                               # maliyet endeksi, tarihsel olaylar, mikro bölgeler
 └── lib/
     ├── cameraSequence.ts       # Sky-Zoom sekansı ve tek konfigürasyon objesi (SKY_ZOOM)
     ├── sfx.ts                  # WebAudio ile sentezlenen telemetri sesleri (varsayılan kapalı)
     ├── climateEngine.ts        # Open-Meteo istemcisi, skor algoritması, bütçe optimizatörü, plan üreteci
+    ├── provinceScores.ts       # 81 il için toplu Open-Meteo verisi, il analizleri, koroplet skorları
+    ├── search.ts               # Aksan duyarsız il/ilçe/şehir araması
+    ├── theme.tsx               # ThemeProvider, FOUC scripti, grafik/vurgu renk yardımcıları
     ├── hotspots.ts             # Mikro bölge önceliklendirme ve genel şablonlar
     ├── timeline.ts             # ERA5 arşiv istemcisi, 600 yıllık seri ve tarihsel endeks
     └── types.ts                # Ortak tipler
@@ -188,7 +238,7 @@ Bu 37 günlük pencereden şu göstergeler türetilir: ortalama/zirve Tmax, 30°
 | Yalnızca biri başarılı | Eksik kısım yedekten (rakım için önce forecast'ın model rakımı denenir) | **Kısmi** |
 | İkisi de başarısız | Hazır şehirde referans veri seti; haritada tıklanan noktada **en yakın hazır şehrin** verisi | **Yedek** |
 
-Uygulama açılışta önce yedek veriyle anında çizilir, ardından 6 şehir için canlı veriyi paralel çeker. İnternet yoksa da tam işlevsel kalır.
+Uygulama açılışta önce yedek veriyle anında çizilir, ardından 8 şehir için canlı veriyi paralel (81 il için toplu) çeker. İnternet yoksa da tam işlevsel kalır.
 
 Haritada tıklanan ve hazır veri seti olmayan noktalar için iklim normalleri şeffaf bir sezgisel modelle tahmin edilir (`estimateReference`):
 
@@ -364,7 +414,7 @@ risk_çarpanı = Σ (azaltımₖ · kriz_riskiₖ) / Σ azaltımₖ / 60
 
 FMO değerleri, uyum yatırımları için literatürdeki aralıklarla (erken uyarı ≈ 1:9–10, doğa temelli çözümler ≈ 1:3–6; GCA *Adapt Now* 2019, UNDRR) tutarlı temsili büyüklüklerdir. Su ve CO₂ etkileri de aynı doygunluk eğrisini izler.
 
-**Maliyet endeksi** (aynı işin yerel maliyeti, İstanbul = 1): Antalya 0,6 · Karabük 0,35 · Cakarta 1,1 · Miami 1,4 · Lagos 0,7 · haritada tıklanan nokta 0,6. Düşük maliyetli şehirlerde aynı bütçe daha hızlı doygunluğa ulaşır.
+**Maliyet endeksi** (aynı işin yerel maliyeti, İstanbul = 1): Antalya 0,6 · Karabük 0,35 · Ankara 0,55 · İzmir 0,6 · Trabzon 0,4 · Konya 0,4 · Hatay 0,4 · haritada tıklanan nokta 0,6. Düşük maliyetli şehirlerde aynı bütçe daha hızlı doygunluğa ulaşır.
 
 **Canlı çıktılar:**
 
@@ -462,10 +512,11 @@ Plan kartındaki her eylem, ilgili SKH hedefi ve COP31 bağlantısıyla etiketle
 - Tıklanan noktalarda kıyı maruziyeti rakımdan tahmin edilir; iç bölgelerdeki alçak noktalar abartılı kıyı riski gösterebilir.
 - Bütçe modelindeki fayda-maliyet oranları, maliyet ölçekleri ve su/CO₂ katsayıları literatürle tutarlı temsili değerlerdir; gerçek bir fon başvurusunda proje bazlı fizibilite ile değiştirilmelidir.
 - 1453–1940 sıcaklık eğrisi bölgesel değil, yarımküre ölçeğindeki yeniden yapılandırmanın ölçeklenmiş hâlidir. Tarihsel dayanıklılık endeksi ölçüm değil, olay kayıtlarına dayanan bir anlatı modelidir.
+- İl koroplet skorları il merkezi koordinatından hesaplanır (ilin tamamını temsil etmez); ilçe koordinatları yaklaşık merkezlerdir. Yeni şehirlerin (Ankara, İzmir, Trabzon, Konya, Hatay) referans değerleri ve tarihçeleri de temsili hackathon ölçeğindedir.
 - Open-Meteo ücretsiz katmanında arşiv istekleri kotayı hızlı tüketir; kısa sürede çok sayıda yeni şehir açılırsa HTTP 429 alınabilir ve eğri geçici olarak trend modeline düşer.
 
 **Sonraki adımlar:** Open-Meteo Climate API (CMIP6) ile senaryo parametrelerinin bölgeselleştirilmesi · Copernicus kıyı çizgisi verisiyle gerçek kıyı mesafesi · belediye açık verileriyle mahalle ölçeği · mikro bölgelerin uydu tabanlı (Sentinel) otomatik tespiti.
 
 ---
 
-**Veri ve atıflar:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0) · Esri World Imagery uydu görüntüsü · AWS / Mapzen arazi verisi · ERA5 (Copernicus / ECMWF) · WMO iklim normalleri · WRI Aqueduct · IPCC AR6 · PAGES 2k · GCA *Adapt Now*.
+**Veri ve atıflar:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0) · Esri World Imagery / Light Gray / Dark Gray altlıkları · Natural Earth (Türkiye sınırı) · cihadturhan/tr-geojson (il sınırları) · AWS / Mapzen arazi verisi · ERA5 (Copernicus / ECMWF) · WMO iklim normalleri · WRI Aqueduct · IPCC AR6 · PAGES 2k · GCA *Adapt Now*.
