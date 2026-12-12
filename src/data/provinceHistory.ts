@@ -88,40 +88,40 @@ export const PROVINCE_HISTORY: Record<string, ProvinceHistoryEntry> = {
     profile:
       "Küçük Buzul Çağı boyunca İstanbul aşırı soğuklar, kuraklıklar, depremler ve taşkınlarla karşı karşıya kaldı. 1621 ve 1755 yıllarında Haliç'in donması tarihsel iklim değişkenliğinin önemli örnekleridir. Vakıf su yolları, kemerler, bentler, çeşmeler ve bostanlar ise İstanbul'un tarihî yeşil-mavi altyapısının önemli bileşenlerini oluşturdu.",
     events: [
-      mrk({ year: 1453, when: "1453", title: "İstanbul'un fethi ve Bizans döneminden kalan su altyapısının devralınması" }),
-      dis({ year: 1509, when: "1509", title: "Küçük Kıyamet: Büyük İstanbul depremi ve kıyı bölgelerinde hasar" }, 14),
-      inf({ year: 1563, when: "1554–1563", title: "Mimar Sinan'ın Kırkçeşme Su Tesisleri" }, 8),
-      dis({ year: 1621, when: "1621", title: "Aşırı soğuklar nedeniyle Haliç ve Boğaz'ın bazı kesimlerinin donması" }, 9),
-      dis({ year: 1660, when: "1660", title: "Büyük İstanbul Yangını" }, 8),
-      inf({ year: 1732, when: "1732", title: "Taksim Su Tesisleri: bentler, su kemerleri ve maksemle kentsel su dağıtımı" }, 6),
-      dis({ year: 1766, when: "1766", title: "Büyük İstanbul depremi: tarihî yapı ve altyapının deprem karşısındaki kırılganlığı" }, 10),
-      inf({ year: 1883, when: "1883–1885", title: "Terkos su sistemi: buharlı pompalar ve basınçlı su dağıtımı" }, 5),
-      prs({ year: 1955, when: "1950'lerden itibaren", title: "Hızlı kentleşme ve dere yatakları üzerindeki yapılaşma baskısı" }, 12),
-      dis({ year: 2009, when: "2009", title: "Ayamama Deresi taşkını: İstanbul ve Tekirdağ'da toplam 31 can kaybı" }, 6),
-      dis({ year: 2021, when: "2021", title: "Kuraklık: İstanbul barajlarının doluluk oranının %19,16'ya gerilemesi" }, 5),
+      mrk({ year: 1453, when: "1453", title: "İstanbul'un fethi ve Bizans döneminden kalan su altyapısının devralınması", refs: [r("İstanbul Tarihi: Bizans Konstantinopolis'inin su temini", "https://istanbultarihi.ist/554-the-water-supply-of-byzantine-constantinople"), r("TDV İslâm Ansiklopedisi: Kırkçeşme Suları", "https://islamansiklopedisi.org.tr/kirkcesme-sulari")], note: "Osmanlıların Bizans su yollarını onarıp kullandığı kaynaklarda geçer; ayrıntılı kronoloji için TDV maddesine bakılmalı." }),
+      dis({ year: 1509, when: "1509", title: "Küçük Kıyamet: Büyük İstanbul depremi ve kıyı bölgelerinde hasar", refs: [r("Habertürk: 10 Eylül 1509 İstanbul depremi", "https://www.haberturk.com/10-eylul-1509-istanbul-depremi-kucuk-kiyamet-olarak-biliniyor-3564034"), r("Sabah (E. Afyoncu): tarih boyunca İstanbul depremleri", "https://www.sabah.com.tr/yazarlar/erhan-afyoncu/2018/09/23/tarih-boyunca-istanbul-buyuk-depremlerle-sarsildi")], note: "Ölü sayısı ve tarih kaynaklara göre değişir (yaklaşık 4–5 bin ile 13–14 bin arası, 10 Eylül ya da 22 Ağustos); ham sayı olarak alınmamalıdır." }, 14),
+      inf({ year: 1563, when: "1554–1563", title: "Mimar Sinan'ın Kırkçeşme Su Tesisleri", refs: [r("TDV İslâm Ansiklopedisi: Kırkçeşme Suları", "https://islamansiklopedisi.org.tr/kirkcesme-sulari")], note: "TDV maddesine göre yapım 1554'te başlamış, 1563'ten önce bitmiş; 20 Eylül 1563 selinde yıkılan kemerler onarılarak 1564'te yeniden hizmete girmiştir." }, 8),
+      dis({ year: 1621, when: "1621", title: "Aşırı soğuklar nedeniyle Haliç ve Boğaz'ın bazı kesimlerinin donması", refs: [r("Cambridge: Küçük Buzul Çağı ve 1621 kışı (İ. Peçevi)", "https://www.cambridge.org/core/product/identifier/CBO9780511844058A015/type/BOOK_PART"), r("Milli Gazete: İstanbul Boğazı'nın donması gerçek mi?", "https://www.milligazete.com.tr/istanbul-bogazinin-donmasi-gercek-mi-1621de-ne-oldu-1929-ve-1954teki-buzlar-nereden-geldi")], note: "Haliç'in donması kaynaklarda tutarlıdır; Boğaz'ın tamamen mi yoksa kısmen/sürüklenen buzla mı donduğu tartışmalıdır." }, 9),
+      dis({ year: 1660, when: "1660", title: "Büyük İstanbul Yangını", refs: [r("İstanbul Tarihi: 1660 Büyük İstanbul Yangını", "https://istanbultarihi.ist/394-the-great-istanbul-fire-of-1660"), r("Küre Ansiklopedi: 1660 Büyük İstanbul Yangını", "https://kureansiklopedi.com/tr/detay/1660-buyuk-istanbul-yangini-7d1ab")], note: "Yangın iklim olayı değildir; kentsel kırılganlık bağlamıdır. Can kaybı tahminleri 2.700–4.000 arasında değişir." }, 8),
+      inf({ year: 1732, when: "1732", title: "Taksim Su Tesisleri: bentler, su kemerleri ve maksemle kentsel su dağıtımı", refs: [r("TDV İslâm Ansiklopedisi: Taksim Suları", "https://islamansiklopedisi.org.tr/taksim-sulari")], note: "Kaynaklarda 1731–1733 arası farklı tarihler geçer; Topuzlu Bent 1750'de eklenmiştir." }, 6),
+      dis({ year: 1766, when: "1766", title: "Büyük İstanbul depremi: tarihî yapı ve altyapının deprem karşısındaki kırılganlığı", refs: [r("Osmanlı arşiv belgelerinde 22 Mayıs 1766 depremi ve onarımlar (YÖK Açık Bilim)", "https://acikbilim.yok.gov.tr/handle/20.500.12812/657491"), r("Sabah (E. Afyoncu): İstanbul'u yıkan büyük depremler", "https://sabah.com.tr/yazarlar/erhan-afyoncu/2025/04/27/istanbulu-yikan-buyuk-depremler")], note: "Deprem 22 Mayıs 1766'dır; can kaybı ve ikincil sarsıntıların tarihi kaynaklara göre değişir." }, 10),
+      inf({ year: 1883, when: "1883–1885", title: "Terkos su sistemi: buharlı pompalar ve basınçlı su dağıtımı", refs: [r("İTÜ: Terkos Su Pompa İstasyonu rölöve ve restorasyon tezi", "https://polen.itu.edu.tr/handle/11527/10143")], note: "Yapım 1883'te başlamış, pompalar 1883–1885 arasında devreye alınmış ve hizmet 1885'te başlamıştır (kaynaklara göre küçük farklar vardır)." }, 5),
+      prs({ year: 1955, when: "1950'lerden itibaren", title: "Hızlı kentleşme ve dere yatakları üzerindeki yapılaşma baskısı", refs: [r("İstanbul Tarihi: Cumhuriyet döneminde İstanbul'un mekânsal gelişimi", "https://istanbultarihi.ist/assets/uploads/pdf/istanbulun-cumhuriyet-donemi-mekansal-gelisimi-22.pdf")], note: "Kaynak 1950 sonrası göç ve gecekondulaşmayı kanıtlar; dere yatağı yapılaşmasına doğrudan değinen bir kaynak bulunamadı, bu kısım doğrulanmalıdır." }, 12),
+      dis({ year: 2009, when: "2009", title: "Ayamama Deresi taşkını: İstanbul ve Tekirdağ'da toplam 31 can kaybı", refs: [r("bianet: Marmara'da sel ve medya", "https://bianet.org/haber/sekiz-gazete-felaketin-hesabini-sordu-116964"), r("NASA Earth Observatory: İstanbul'da şiddetli yağış", "https://earthobservatory.nasa.gov/IOTD/view.php?id=40152")], note: "Can kaybı kaynaklara göre dağılır (İstanbul'da 21–24, toplam 30–31); 9 Eylül 2009 olayı Trakya'yı da kapsar." }, 6),
+      dis({ year: 2021, when: "2021", title: "Kuraklık: İstanbul barajlarının doluluk oranının %19,16'ya gerilemesi", refs: [r("CNN Türk: İstanbul barajlarının doluluk oranı (Ocak 2021)", "https://www.cnnturk.com/turkiye/istanbul-barajlarinin-doluluk-orani-kac-oldu-20-ocak-2021-istanbulda-hangi-baraj-ne-kadar-doldu-1611970")], note: "En düşük değer kaynaklarda 8 veya 9 Ocak 2021 olarak geçer; İSKİ'nin günlük veri kaydıyla doğrulanmalıdır." }, 5),
     ],
   },
   İzmir: {
     profile:
       "İzmir Körfezi tarih boyunca liman ticareti, kıyı dolguları ve sanayileşme nedeniyle değişen bir kıyı yapısına sahip oldu. 1688 depremi kıyı bölgelerinde büyük yıkıma yol açtı. 20. yüzyılda liman yatırımları ve sanayileşme kıyı çizgisini dönüştürdü. 1996'da tamamlanan Tahtalı Barajı 1997'de hizmete girerek kentin içme suyu altyapısını güçlendirdi. 2020 Sisam-İzmir depremi ve Seferihisar tsunamisi kıyı afetlerine karşı hazırlıklı olmanın önemini gösterdi.",
     events: [
-      mrk({ year: 1426, when: "1426", title: "İzmir'in Osmanlı hâkimiyetine geçişi ve ticaret kentinin gelişimi" }),
-      dis({ year: 1688, when: "1688", title: "Büyük İzmir depremi: kıyı yerleşimlerinde ağır yıkım" }, 9),
-      prs({ year: 1950, when: "1950–1970", title: "Liman ve sanayileşme: İzmir Körfezi kıyılarında dolgu ve kentsel dönüşüm" }, 8),
-      inf({ year: 1996, when: "1996–1997", title: "Tahtalı Barajı: İzmir'in içme suyu altyapısının güçlendirilmesi" }, 7),
-      dis({ year: 2020, when: "2020", title: "Sisam-İzmir depremi ve Seferihisar tsunamisi" }, 6),
+      mrk({ year: 1426, when: "1426", title: "İzmir'in Osmanlı hâkimiyetine geçişi ve ticaret kentinin gelişimi", refs: [r("TDV İslâm Ansiklopedisi: Cüneyd Bey", "https://islamansiklopedisi.org.tr/cuneyd-bey"), r("Wikipedia: İzmir", "https://www.wikipedia.org/wiki/Izmir")], note: "Kaynaklarda Cüneyd Bey'in İzmir'deki hâkimiyetinin sona erişi 1425–1426 arasında verilir; 1426 yılı ikincil kaynaktan alınmıştır." }),
+      dis({ year: 1688, when: "1688", title: "Büyük İzmir depremi: kıyı yerleşimlerinde ağır yıkım", refs: [r("Wikipedia: 1688 Smyrna depremi", "https://en.wikipedia.org/wiki/1688_Smyrna_earthquake"), r("Cumhuriyet: İzmir'in 1688 depremleri (M. Kütükoğlu'na atıfla)", "https://www.cumhuriyet.com.tr/cumhuriyetin-egesi/orda-kimse-var-mi-izmir-10-temmuz-1688-1145-2052697")], note: "Yaz 1688'de iki büyük sarsıntı bildirilir (30 Haziran ve 10 Temmuz); büyüklük 6,8–7,0 arasında verilir." }, 9),
+      prs({ year: 1950, when: "1950–1970", title: "Liman ve sanayileşme: İzmir Körfezi kıyılarında dolgu ve kentsel dönüşüm", refs: [r("Wikipedia: İzmir Limanı (Alsancak)", "https://www.wikipedia.org/wiki/%C4%B0zmir_Harbor"), r("Yeni Bakış: İzmir Kordon kıyı çizgisi yıllar içinde nasıl değişti", "https://www.yenibakishaber.com/izmir-kordonun-kiyi-cizgisi-yillar-icinde-nasil-degisti")], note: "Körfez dolgusunun 1950–1970 dönemine ait doğrudan bir kaynak bulunamadı; Kordon dolgusu 1850'lere dayanır ve Alsancak Limanı 1959'da açılmıştır (ikincil kaynak). Bu kart doğrulanmalıdır." }, 8),
+      inf({ year: 1996, when: "1996–1997", title: "Tahtalı Barajı: İzmir'in içme suyu altyapısının güçlendirilmesi", refs: [r("DHA: Tahtalı Barajı", "https://www.dha.com.tr/haberleri/tahtali-baraji"), r("İZSU: Tahtalı Barajı kentin en büyük su kaynağı", "https://izsu.gov.tr/haberler/ilcelerde-yeni-icme-suyu-yatirimlari-icin-master-plan")], note: "Yapım ve işletmeye alma tarihleri (1996–1997) için DSİ/İZSU resmî kaydı doğrulanmalıdır." }, 7),
+      dis({ year: 2020, when: "2020", title: "Sisam-İzmir depremi ve Seferihisar tsunamisi", refs: [r("MTA: 30 Ekim 2020 Ege Denizi depremi", "https://www.mta.gov.tr/images/duyuru_ek/belgeler/663_07-11-2020_2c1b9e2e.pdf"), r("PMC: 30 Ekim 2020 Samos–İzmir depremi saha çalışması", "https://pmc.ncbi.nlm.nih.gov/articles/PMC7982910")], note: "Büyüklük kurumlara göre 6,6 (AFAD) ile 6,9 (Kandilli, MTA) arasında verilir." }, 6),
     ],
   },
   Karabük: {
     profile:
       "Sanayi öncesi Batı Karadeniz iç kesimlerinde geleneksel yerleşim ve mimari, bölgenin iklim ve topoğrafya koşullarına uyum sağlayacak şekilde gelişti. 1591–1596 yıllarında Anadolu'da yaşanan büyük kuraklık, tarihsel iklim değişkenliğinin önemli örneklerinden biridir. Safranbolu'nun avlulu konutları, sofa düzeni, doğal havalandırma ve yağmur suyu tahliyesine yönelik sokak tasarımı geleneksel mimari mirasın önemli özellikleridir. 1937–1939 yıllarında Karabük Demir-Çelik Fabrikalarının kurulmasıyla bölgede ağır sanayi dönemi başladı. 2021 Batı Karadeniz selleri ise aşırı yağışların yerleşim ve ulaşım altyapısı üzerindeki risklerini yeniden ortaya koydu.",
     events: [
-      mrk({ year: 1250, when: "13. yüzyıl", title: "Zalifre (Safranbolu): kervan ticaret yolu üzerinde önemli bir merkez" }),
-      dis({ year: 1591, when: "1591–1596", title: "Anadolu'da Büyük Kuraklık: tarımsal üretim ve su kaynakları üzerindeki baskı" }, 8, "bolgesel"),
-      inf({ year: 1650, when: "17. yüzyıl", title: "Safranbolu geleneksel mimarisi: avlulu konutlar, sofa düzeni ve doğal havalandırma" }, 6),
-      prs({ year: 1939, when: "1937–1939", title: "Karabük Demir-Çelik Fabrikası: ağır sanayinin gelişimi" }, 8),
-      inf({ year: 1994, when: "1994", title: "Safranbolu'nun UNESCO Dünya Miras Listesi'ne alınması" }, 3),
-      dis({ year: 2021, when: "2021", title: "Batı Karadeniz sel felaketi: Karabük ve çevresinde su taşkınları ve heyelanlar" }, 6),
+      mrk({ year: 1250, when: "13. yüzyıl", title: "Zalifre (Safranbolu): kervan ticaret yolu üzerinde önemli bir merkez", refs: [r("TDV İslâm Ansiklopedisi: Safranbolu", "https://islamansiklopedisi.org.tr/safranbolu"), r("UNESCO: Safranbolu Kenti", "https://whc.unesco.org/en/list/614")], note: "13. yüzyıl tarihi kaynaklara göre değişir; TDV maddesi Zalifre adını 15. yüzyıl yazarında gösterir ve tarihî yapı çekirdeğini Candaroğulları dönemine bağlar." }),
+      dis({ year: 1591, when: "1591–1596", title: "Anadolu'da Büyük Kuraklık: tarımsal üretim ve su kaynakları üzerindeki baskı", refs: [KURAKLIK_1591] }, 8, "bolgesel"),
+      inf({ year: 1650, when: "17. yüzyıl", title: "Safranbolu geleneksel mimarisi: avlulu konutlar, sofa düzeni ve doğal havalandırma", refs: [r("KTB: Safranbolu Evleri", "https://www.ktb.gov.tr/EN-113772/safranbolu-houses.html"), r("UNESCO: Safranbolu Kenti", "https://whc.unesco.org/en/list/614")], note: "Evlerin çoğu 19. yüzyıla tarihleniyor; 17. yüzyıl tarihi kesin değildir." }, 6),
+      prs({ year: 1939, when: "1937–1939", title: "Karabük Demir-Çelik Fabrikası: ağır sanayinin gelişimi", refs: [r("Atatürk Ansiklopedisi: Karabük Demir-Çelik İşletmeleri", "https://ataturkansiklopedisi.gov.tr/bilgi/karabuk-demir-celik-isletmeleri/?pdf=3546"), r("Wikipedia: Kardemir", "https://en.wikipedia.org/wiki/Kardemir")], note: "Temel 3 Nisan 1937'de atıldı; ilk demir 10 Eylül 1939'da üretildi." }, 8),
+      inf({ year: 1994, when: "1994", title: "Safranbolu'nun UNESCO Dünya Miras Listesi'ne alınması", refs: [r("UNESCO: Safranbolu Kenti (1994)", "https://whc.unesco.org/en/list/614"), r("UNESCO Dünya Mirası Komitesi kararı", "https://whc.unesco.org/en/decisions/3230")], note: "Listeye giriş 17 Aralık 1994 olarak geçer." }, 3),
+      dis({ year: 2021, when: "2021", title: "Batı Karadeniz sel felaketi: Karabük ve çevresinde su taşkınları ve heyelanlar", refs: [r("AFAD: Batı Karadeniz sel afeti", "https://www.afad.gov.tr/bati-karadeniz-bolgesinde-yasanan-sel-afeti-sonrasinda-bolgedeki-calismalar-devam-ediyor"), r("Sözcü: 3 ilde 1307 kişi tahliye edildi", "https://www.sozcu.com.tr/3-ilde-1307-kisi-tahliye-edildi-wp6589712")], note: "11 Ağustos 2021 olayı en ağır Kastamonu, Sinop ve Bartın'ı etkiledi; Karabük'e özgü hasar ayrıca doğrulanmalıdır (Karabük–Bartın yolunda heyelan bildirildi)." }, 6),
     ],
   },
   Konya: {
@@ -129,7 +129,8 @@ export const PROVINCE_HISTORY: Record<string, ProvinceHistoryEntry> = {
       inf({
         year: 1250, when: "12–13. yüzyıl", title: "Selçuklu döneminde Konya'da Meram Çayı üzerinden sulama ve su dağıtım kanalları",
         text: "Konya'da Selçuklu döneminde Meram Çayı'ndan su alan kanallar ve sulama sistemleri vardı. Bunların başlangıcı 1453'e bağlanmaz.",
-        refs: [r("KOSKİ: Konya'da su tarihi")],
+        refs: [r("Meram suları ve değirmenler (DergiPark makalesi)", "https://dergipark.org.tr/tr/download/article-file/157074")],
+        note: "Selçuklu döneminde yeni sulama kanalları açıldığını belirten kaynak parçalıdır; kanal ağının ayrıntısı için Konya su tarihi çalışmalarına bakılmalıdır.",
       }, 4),
       dis({
         year: 1591, when: "1591–1596", title: "Anadolu ve Doğu Akdeniz'de büyük kuraklık",
@@ -139,12 +140,12 @@ export const PROVINCE_HISTORY: Record<string, ProvinceHistoryEntry> = {
       prs({
         year: 1965, when: "1960'lardan itibaren", title: "Konya Kapalı Havzası'nda yeraltı suyu kuyularıyla sulamanın yaygınlaşması",
         text: "Havzada yeraltı suyu kullanımına 1960'lı yıllardan itibaren başlandığı, kuyuların sonradan hızla arttığı resmî kuraklık yönetimi raporunda belirtilir. 1965 kesin başlangıç yılı olarak kullanılmaz.",
-        refs: [r("Konya Kapalı Havzası kuraklık yönetim planı")],
+        refs: [r("Tarım ve Orman Bakanlığı: Konya Havzası Kuraklık Yönetim Planı", "https://www.tarimorman.gov.tr/SYGM/Haber/1176/"), r("WWF-Türkiye: Konya'da suyun bugünü", "https://www.etietieti.com/images/documents/eti-burcak-wwf-konyada-suyun-bugnu-raporu.pdf")],
       }, 9),
       dis({
-        year: 2008, when: "2006–2008", title: "Karapınar çevresinde obruk oluşumlarında artış",
-        text: "2006–2008 arasında Karapınar çevresinde 13 obruk oluştuğunu belirten bir araştırma vardır; 2008 tek başına başlangıç değil, artış döneminin parçasıdır.",
-        refs: [r("Karapınar obrukları: akademik çalışma")],
+        year: 2008, when: "2006–2009", title: "Karapınar çevresinde obruk oluşumlarında artış",
+        text: "Karapınar çevresinde 1977–2009 arasında 19 çökme obruğu oluştuğu, bunların 13'ünün 2006–2009 arasında meydana geldiği bildirilir; grafikteki 2008 tek başına başlangıç değil, artış döneminin ortasıdır.",
+        refs: [r("Ankara Üniv. Çevrebilimleri Dergisi: Karapınar obrukları (2010)", "https://dergipark.org.tr/tr/download/article-file/565452"), r("EGU 2010: Karapınar çevresindeki obruklar", "https://meetingorganizer.copernicus.org/EGU2010/EGU2010-9907-1.pdf")],
       }, 6),
       dis({
         year: 2021, when: "2021", title: "Türkiye'nin birçok bölgesinde meteorolojik kuraklık; Konya'nın bazı kesimleri de etkilendi",
@@ -158,7 +159,8 @@ export const PROVINCE_HISTORY: Record<string, ProvinceHistoryEntry> = {
       mrk({
         year: 1461, when: "1461", title: "Trabzon'un Osmanlı tarafından fethi",
         text: "Trabzon'un fethi 1453 değil, 1461'de gerçekleşti.",
-        refs: [r("Trabzon Tarım ve Orman İl Müdürlüğü: kent tarihi", "https://trabzon.tarimorman.gov.tr/")],
+        refs: [r("TDV İslâm Ansiklopedisi: Trabzon", "https://islamansiklopedisi.org.tr/trabzon"), r("Küre Ansiklopedi: Trabzon'un Fethi", "https://kureansiklopedi.com/tr/detay/trabzonun-fethi-667d0")],
+        note: "Fetih tarihi kaynaklarda 15 Ağustos 1461 olarak verilir.",
       }),
       dis({
         year: 1591, when: "1591–1596", title: "Anadolu'da büyük kuraklık dönemi",
@@ -168,7 +170,7 @@ export const PROVINCE_HISTORY: Record<string, ProvinceHistoryEntry> = {
       prs({
         year: 1970, when: "1970", title: "Trabzon'da imar planının onaylanması",
         text: "Trabzon'un imar planının onaylanması ve kıyı dolgularıyla ilgili akademik çalışma vardır; ikisi aynı olay olarak gösterilmez.",
-        refs: [r("Trabzon imar planı ve kıyı dolgusu: akademik çalışma")],
+        refs: [r("YÖK Açık Bilim: Trabzon planlama tezi (1968 yarışma, 1970 yürürlük)", "https://acikbilim.yok.gov.tr/handle/20.500.12812/664889?show=full"), r("YÖK Açık Bilim: Trabzon kıyı değişimi 1957–2015", "https://acikbilim.yok.gov.tr/handle/20.500.12812/477996")],
         note: "Yamaç yapılaşması ve dere yatağı daralması ile Doğu Karadeniz sağanak ve heyelanları için tarihi doğrulanmış yerel olay eklenene kadar bu iki kart gösterilmez.",
       }, 8),
     ],
