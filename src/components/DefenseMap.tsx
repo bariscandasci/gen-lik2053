@@ -32,6 +32,9 @@ interface Props {
   onMapClick: (lat: number, lon: number) => void;
   /** Kamera sekansının aşaması; "idle" dışında panel geçici gizlenir. */
   onPhase?: (phase: CameraPhase) => void;
+  /** Uygulama teması ve uydu seçimi: uydu kapalıyken açık/koyu temiz altlık kullanılır. */
+  isDark: boolean;
+  satellite: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -42,35 +45,55 @@ const ESRI_IMAGERY = "https://server.arcgisonline.com/ArcGIS/rest/services/World
 const ESRI_LABELS = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
 const TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 
-const STYLE: StyleSpecification = {
-  version: 8,
-  sources: {
-    sat: {
-      type: "raster",
-      tiles: [ESRI_IMAGERY],
-      tileSize: 256,
-      maxzoom: 19,
-      attribution: 'Imagery &copy; <a href="https://www.esri.com">Esri</a>, Maxar, Earthstar Geographics · Veri: <a href="https://open-meteo.com">Open-Meteo</a>',
+const CARTO = (variant: "light_all" | "dark_all") => ["a", "b", "c", "d"].map((n) => `https://${n}.basemaps.cartocdn.com/${variant}/{z}/{x}/{y}@2x.png`);
+const CARTO_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a> · Veri: <a href="https://open-meteo.com">Open-Meteo</a>';
+
+/** Hangi katmanın görüneceği: uydu seçiliyse uydu, değilse temaya uygun (açık/koyu) temiz harita. */
+type Basemap = "sat" | "light" | "dark";
+const basemapOf = (isDark: boolean, satellite: boolean): Basemap => (satellite ? "sat" : isDark ? "dark" : "light");
+const BG: Record<Basemap, string> = { sat: "#020617", light: "#e2e8f0", dark: "#0b1120" };
+
+function buildStyle(initial: Basemap): StyleSpecification {
+  const vis = (b: Basemap) => ({ visibility: (initial === b ? "visible" : "none") as "visible" | "none" });
+  return {
+    version: 8,
+    sources: {
+      sat: {
+        type: "raster",
+        tiles: [ESRI_IMAGERY],
+        tileSize: 256,
+        maxzoom: 19,
+        attribution: 'Imagery &copy; <a href="https://www.esri.com">Esri</a>, Maxar, Earthstar Geographics · Veri: <a href="https://open-meteo.com">Open-Meteo</a>',
+      },
+      labels: { type: "raster", tiles: [ESRI_LABELS], tileSize: 256, maxzoom: 15 },
+      light: { type: "raster", tiles: CARTO("light_all"), tileSize: 256, maxzoom: 19, attribution: CARTO_ATTR },
+      dark: { type: "raster", tiles: CARTO("dark_all"), tileSize: 256, maxzoom: 19, attribution: CARTO_ATTR },
+      // Arazi ve gölgelendirme aynı DEM'i ayrı kaynaklardan okur (MapLibre önerisi).
+      dem: { type: "raster-dem", tiles: [TERRARIUM], tileSize: 256, maxzoom: 15, encoding: "terrarium", attribution: "Terrain: Mapzen / AWS" },
+      "dem-hs": { type: "raster-dem", tiles: [TERRARIUM], tileSize: 256, maxzoom: 15, encoding: "terrarium" },
     },
-    labels: { type: "raster", tiles: [ESRI_LABELS], tileSize: 256, maxzoom: 15 },
-    // Arazi ve gölgelendirme aynı DEM'i ayrı kaynaklardan okur (MapLibre önerisi).
-    dem: { type: "raster-dem", tiles: [TERRARIUM], tileSize: 256, maxzoom: 15, encoding: "terrarium", attribution: "Terrain: Mapzen / AWS" },
-    "dem-hs": { type: "raster-dem", tiles: [TERRARIUM], tileSize: 256, maxzoom: 15, encoding: "terrarium" },
-  },
-  layers: [
-    // Karolar yüklenemezse bile kalkanlar koyu zeminde görünür kalır.
-    { id: "bg", type: "background", paint: { "background-color": "#020617" } },
-    { id: "sat", type: "raster", source: "sat", paint: { "raster-saturation": -0.12, "raster-contrast": 0.1, "raster-brightness-max": 0.9 } },
-    {
-      id: "hill",
-      type: "hillshade",
-      source: "dem-hs",
-      paint: { "hillshade-exaggeration": 0.3, "hillshade-shadow-color": "#000000", "hillshade-highlight-color": "#ffffff", "hillshade-accent-color": "#000000" },
-    },
-    { id: "labels", type: "raster", source: "labels", paint: { "raster-opacity": 0.8 } },
-  ],
-  terrain: { source: "dem", exaggeration: 1.3 },
-};
+    layers: [
+      // Karolar yüklenemezse bile kalkanlar düz zeminde görünür kalır.
+      { id: "bg", type: "background", paint: { "background-color": BG[initial] } },
+      { id: "sat", type: "raster", source: "sat", layout: vis("sat"), paint: { "raster-saturation": -0.12, "raster-contrast": 0.1, "raster-brightness-max": 0.9 } },
+      { id: "light", type: "raster", source: "light", layout: vis("light") },
+      { id: "dark", type: "raster", source: "dark", layout: vis("dark") },
+      {
+        id: "hill",
+        type: "hillshade",
+        source: "dem-hs",
+        paint: {
+          "hillshade-exaggeration": initial === "sat" ? 0.3 : 0.18,
+          "hillshade-shadow-color": initial === "light" ? "#64748b" : "#000000",
+          "hillshade-highlight-color": "#ffffff",
+          "hillshade-accent-color": initial === "light" ? "#64748b" : "#000000",
+        },
+      },
+      { id: "labels", type: "raster", source: "labels", layout: vis("sat"), paint: { "raster-opacity": 0.8 } },
+    ],
+    terrain: { source: "dem", exaggeration: 1.3 },
+  };
+}
 
 const HOTSPOT_MIN_ZOOM = 7;
 const ZONE_RADIUS_KM = 45;
@@ -154,7 +177,7 @@ function hotspotElement(h: HotspotTarget) {
 /*  Bileşen                                                            */
 /* ------------------------------------------------------------------ */
 
-export default function DefenseMap({ cities, selectedId, scenario, focus, pendingPoint, hotspots, onSelect, onMapClick, onPhase }: Props) {
+export default function DefenseMap({ cities, selectedId, scenario, focus, pendingPoint, hotspots, onSelect, onMapClick, onPhase, isDark, satellite }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<GLMap | null>(null);
   const [ready, setReady] = useState(false);
@@ -177,6 +200,9 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
   const seqRef = useRef(0);
 
   const selected = cities.find((c) => c.id === selectedId);
+  const basemap = basemapOf(isDark, satellite);
+  const basemapRef = useRef(basemap);
+  basemapRef.current = basemap;
 
   // 1) Haritayı bir kez kur
   useEffect(() => {
@@ -187,7 +213,7 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
       setWorkerUrl(new URL("/maplibre/maplibre-gl-worker.mjs", window.location.href).href);
       map = new GLMap({
         container: containerRef.current,
-        style: STYLE,
+        style: buildStyle(basemapRef.current),
         center: [30, 22],
         zoom: 1.3,
         minZoom: 1,
@@ -246,6 +272,21 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
     };
   }, []);
 
+  // 1b) Altlık: tema/uydu değişince katman görünürlüğü ve zemin rengi güncellenir (kalkanlar korunur).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    for (const id of ["sat", "labels", "light", "dark"] as const) {
+      const on = id === "labels" ? basemap === "sat" : id === basemap;
+      map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+    }
+    map.setPaintProperty("bg", "background-color", BG[basemap]);
+    map.setPaintProperty("hill", "hillshade-exaggeration", basemap === "sat" ? 0.3 : 0.18);
+    const shadow = basemap === "light" ? "#64748b" : "#000000";
+    map.setPaintProperty("hill", "hillshade-shadow-color", shadow);
+    map.setPaintProperty("hill", "hillshade-accent-color", shadow);
+  }, [ready, basemap]);
+
   // 2) Savunma halkası: seçili şehre ve senaryo rengine göre
   useEffect(() => {
     const map = mapRef.current;
@@ -269,8 +310,8 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
       });
       const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 34, className: "sur-popup", maxWidth: "260px" });
       const html = `<div class="text-xs"><div class="font-bold">${escapeHtml(c.flag)} ${escapeHtml(c.name)}</div>
-        <div style="color:${band.color}">Dayanıklılık ${result.score}/100 · ${escapeHtml(band.label)}</div>
-        <div class="text-[10px] text-slate-400">${c.indicators.currentTemp.toFixed(1)}°C · ${c.indicators.elevation.toFixed(0)} m rakım</div></div>`;
+        <div style="color:color-mix(in srgb, ${band.color} var(--pop-mix), #000)">Dayanıklılık ${result.score}/100 · ${escapeHtml(band.label)}</div>
+        <div class="text-[10px]" style="opacity:.7">${c.indicators.currentTemp.toFixed(1)}°C · ${c.indicators.elevation.toFixed(0)} m rakım</div></div>`;
       el.addEventListener("mouseenter", () => popup.setLngLat([c.lon, c.lat]).setHTML(html).addTo(map));
       el.addEventListener("mouseleave", () => popup.remove());
       return { marker: new Marker({ element: el }).setLngLat([c.lon, c.lat]).addTo(map), popup };
@@ -293,8 +334,8 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
       el.addEventListener("click", (ev) => ev.stopPropagation());
       const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 14, className: "sur-popup", maxWidth: "260px" });
       const html = `<div class="text-xs"><div class="font-bold">#${h.rank} ${escapeHtml(h.name)}</div>
-        <div style="color:${RISK_META[h.risk].color}">${escapeHtml(RISK_META[h.risk].label)} · öncelik ${h.priority} · $${h.budgetM}M</div>
-        <div class="text-[10px] text-slate-400">${escapeHtml(h.intervention)}</div></div>`;
+        <div style="color:color-mix(in srgb, ${RISK_META[h.risk].color} var(--pop-mix), #000)">${escapeHtml(RISK_META[h.risk].label)} · öncelik ${h.priority} · $${h.budgetM}M</div>
+        <div class="text-[10px]" style="opacity:.7">${escapeHtml(h.intervention)}</div></div>`;
       el.addEventListener("mouseenter", () => popup.setLngLat([h.lon, h.lat]).setHTML(html).addTo(map));
       el.addEventListener("mouseleave", () => popup.remove());
       return { marker: new Marker({ element: el }).setLngLat([h.lon, h.lat]).addTo(map), popup };
@@ -359,14 +400,14 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
 
   if (error) {
     return (
-      <div className="grid h-full w-full place-items-center bg-slate-950 p-6 text-center text-sm text-amber-200" role="alert">
+      <div className="grid h-full w-full place-items-center bg-slate-950 p-6 text-center text-sm text-amber-300" role="alert">
         {error}
       </div>
     );
   }
 
   return (
-    <div className="relative h-full w-full bg-slate-950">
+    <div className="relative h-full w-full bg-slate-950" data-tone={basemap === "light" ? "light" : "dark"}>
       {/* MapLibre CSS'i .maplibregl-map için position: relative verir; absolute/inset-0 ezilir ve yükseklik 0 olur.
           Bu yüzden konteynere açık h-full/w-full veriyoruz. */}
       <div ref={containerRef} className="h-full w-full" />

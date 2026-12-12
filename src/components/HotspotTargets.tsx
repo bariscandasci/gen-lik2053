@@ -1,5 +1,6 @@
 "use client";
 
+import { useInk } from "@/lib/theme";
 import { Crosshair, LocateFixed, Users, Wrench } from "lucide-react";
 import { RISK_META } from "@/lib/climateEngine";
 import { PHASE1_SHARE } from "@/lib/hotspots";
@@ -12,6 +13,7 @@ interface Props {
 
 export default function HotspotTargets({ analysis, onFocus }: Props) {
   const generic = !analysis.isPreset;
+  const ink = useInk();
 
   return (
     <section className="panel p-4">
@@ -33,7 +35,7 @@ export default function HotspotTargets({ analysis, onFocus }: Props) {
             <li key={h.id} className="rounded-xl border border-slate-700/60 bg-slate-900/50 p-3">
               <div className="flex items-start gap-3">
                 <div
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg font-mono text-sm font-black text-slate-950"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg font-mono text-sm font-black text-[#020617]"
                   style={{ background: meta.color, boxShadow: `0 0 12px ${meta.color}80` }}
                 >
                   {h.rank}
@@ -50,7 +52,7 @@ export default function HotspotTargets({ analysis, onFocus }: Props) {
                     </div>
                   </div>
                   <div className="mt-1.5 flex items-center gap-2">
-                    <span className="chip" style={{ borderColor: `${meta.color}80`, color: meta.color }}>
+                    <span className="chip" style={{ borderColor: `${meta.color}80`, color: ink(meta.color) }}>
                       {meta.label}
                     </span>
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-800">

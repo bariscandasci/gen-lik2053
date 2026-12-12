@@ -2,6 +2,7 @@
 
 import { Swords, TrendingUp } from "lucide-react";
 import { useMemo } from "react";
+import { useChartColors, useInk } from "@/lib/theme";
 import {
   Area,
   AreaChart,
@@ -29,16 +30,6 @@ interface Props {
   time: TimeState;
 }
 
-const COLOR_A = "#f5c451";
-const COLOR_B = "#22d3ee";
-
-const tooltipStyle = {
-  background: "rgba(2,6,23,0.95)",
-  border: "1px solid rgba(16,185,129,0.35)",
-  borderRadius: 10,
-  fontSize: 12,
-};
-
 function CitySelect({ value, onChange, options, color, exclude }: { value: string; onChange: (v: string) => void; options: CityAnalysis[]; color: string; exclude: string }) {
   return (
     <select
@@ -60,11 +51,12 @@ function CitySelect({ value, onChange, options, color, exclude }: { value: strin
 function ScoreBadge({ city, scenario, color }: { city: CityAnalysis; scenario: ScenarioKey; color: string }) {
   const s = city.scenarios[scenario].score;
   const band = scoreBand(s);
+  const ink = useInk();
   return (
     <div className="flex items-center gap-2">
-      <div className="h-8 w-1.5 rounded-full" style={{ background: color, boxShadow: `0 0 10px ${color}` }} />
+      <div className="h-8 w-1.5 rounded-full" style={{ background: color }} />
       <div>
-        <div className="font-mono text-2xl font-black leading-none" style={{ color: band.color }}>
+        <div className="font-mono text-2xl font-black leading-none" style={{ color: ink(band.color) }}>
           {s}
         </div>
         <div className="text-[10px] uppercase tracking-wider text-slate-400">{band.label}</div>
@@ -74,6 +66,10 @@ function ScoreBadge({ city, scenario, color }: { city: CityAnalysis; scenario: S
 }
 
 export default function ComparisonArena({ options, pair, onPairChange, scenario, time }: Props) {
+  const cc = useChartColors();
+  const COLOR_A = cc.a;
+  const COLOR_B = cc.b;
+  const tooltipStyle = { background: cc.tooltipBg, border: `1px solid ${cc.tooltipBorder}`, borderRadius: 10, fontSize: 12, color: cc.tooltipText };
   const meta = scenarioMeta(scenario, time);
   const a = options.find((o) => o.id === pair[0]) ?? options[0];
   const b = options.find((o) => o.id === pair[1]) ?? options[1];
@@ -157,9 +153,9 @@ export default function ComparisonArena({ options, pair, onPairChange, scenario,
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <RadarChart data={radarData} outerRadius="72%">
-                <PolarGrid stroke="#1e3a3a" />
-                <PolarAngleAxis dataKey="axis" tick={{ fill: "#cbd5e1", fontSize: 11 }} />
-                <PolarRadiusAxis domain={[0, 100]} tick={{ fill: "#475569", fontSize: 9 }} axisLine={false} tickCount={5} />
+                <PolarGrid stroke={cc.polarGrid} />
+                <PolarAngleAxis dataKey="axis" tick={{ fill: cc.polarTick, fontSize: 11 }} />
+                <PolarRadiusAxis domain={[0, 100]} tick={{ fill: cc.polarRadius, fontSize: 9 }} axisLine={false} tickCount={5} />
                 <Radar name={a.shortName} dataKey="A" stroke={COLOR_A} fill={COLOR_A} fillOpacity={0.3} strokeWidth={2} isAnimationActive />
                 <Radar name={b.shortName} dataKey="B" stroke={COLOR_B} fill={COLOR_B} fillOpacity={0.25} strokeWidth={2} isAnimationActive />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -189,10 +185,10 @@ export default function ComparisonArena({ options, pair, onPairChange, scenario,
                 </defs>
                 <ReferenceArea y1={0} y2={45} fill="#ef4444" fillOpacity={0.05} />
                 <ReferenceArea y1={70} y2={100} fill="#10b981" fillOpacity={0.05} />
-                <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" />
-                <XAxis dataKey="year" tick={{ fill: "#94a3b8", fontSize: 11 }} stroke="#334155" />
-                <YAxis domain={[0, 100]} tick={{ fill: "#94a3b8", fontSize: 11 }} stroke="#334155" />
-                <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: "#e2e8f0" }} />
+                <CartesianGrid stroke={cc.grid} strokeDasharray="3 3" />
+                <XAxis dataKey="year" tick={{ fill: cc.tick, fontSize: 11 }} stroke={cc.axis} />
+                <YAxis domain={[0, 100]} tick={{ fill: cc.tick, fontSize: 11 }} stroke={cc.axis} />
+                <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: cc.tooltipText }} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 <Area
                   type="monotone"
