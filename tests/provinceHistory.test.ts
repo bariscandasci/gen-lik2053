@@ -30,6 +30,16 @@ describe("il tarihçesi veri bütünlüğü", () => {
     }
   });
 
+  it("her yerel olayın en az bir bağlantılı kaynağı var ve not/kaynak çelişkisi yok", () => {
+    for (const [name, h] of ALL) {
+      for (const e of h.events) {
+        expect(e.refs?.some((r) => r.u), `${name} ${e.year} bağlantısız`).toBe(true);
+      }
+    }
+    const obruk = PROVINCE_HISTORY.Konya.events.find((e) => e.year === 2008);
+    expect(obruk?.when).toBe("2006–2009");
+  });
+
   it("küresel referanslar 8 adet, bağlantılı ve etkisiz", () => {
     expect(GLOBAL_EVENTS.map((e) => e.year)).toEqual([1750, 1850, 1940, 1958, 1988, 1992, 1997, 2015]);
     for (const e of GLOBAL_EVENTS) {
