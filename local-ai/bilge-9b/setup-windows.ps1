@@ -15,7 +15,8 @@
 param(
   [string]$ModelDir = "$env:USERPROFILE\Desktop\Bilge-9B-base",
   [string]$ProjectDir = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path,
-  [string]$TorchIndex = "https://download.pytorch.org/whl/cu121",
+  # Bos birakilirsa nvidia-smi'deki surucu CUDA surumune gore secilir (cu130 / cu126 / cu124 / cu121).
+  [string]$TorchIndex = "",
   [int]$ReadyTimeoutMin = 30,
   [switch]$SkipInstall,
   [switch]$NoStart
@@ -42,6 +43,20 @@ function Find-Python {
   return $null
 }
 
+function Select-TorchIndex {
+  $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
+  if (-not $smi) { Fail "nvidia-smi bulunamadi. NVIDIA surucusunu kurun: https://www.nvidia.com/Download/index.aspx" }
+  $out = (& nvidia-smi) -join "`n"
+  if ($out -notmatch "CUDA Version:\s*([0-9]+)\.([0-9]+)") { Fail "nvidia-smi ciktisinda CUDA surumu okunamadi" }
+  $cuda = [int]$Matches[1] * 10 + [int]$Matches[2]
+  Write-Host "  Surucunun destekledigi CUDA: $($Matches[1]).$($Matches[2])"
+  # PyTorch tekerlekleri bu CUDA surumlerinin en az bu surucu destegini ister.
+  foreach ($c in @(@{ min = 130; tag = "cu130" }, @{ min = 126; tag = "cu126" }, @{ min = 124; tag = "cu124" }, @{ min = 121; tag = "cu121" })) {
+    if ($cuda -ge $c.min) { return "https://download.pytorch.org/whl/$($c.tag)" }
+  }
+  Fail "Surucu cok eski (CUDA $($Matches[1]).$($Matches[2])). NVIDIA surucusunu guncelleyin."
+}
+
 # ---------------------------------------------------------------- 1
 Step 1 "server.py -> $ModelDir"
 if (-not (Test-Path (Join-Path $ModelDir "config.json"))) {
@@ -64,9 +79,28 @@ if (-not $SkipInstall) {
     if ($LASTEXITCODE -ne 0) { Fail "venv olusturulamadi" }
   }
   & $venvPy -m pip install --upgrade pip
+  if (-not $TorchIndex) { $TorchIndex = Select-TorchIndex }
+  Write-Host "  torch indeksi: $TorchIndex"
+
+  # PyPI'daki Windows torch'u yalnizca CPU'dur; venv'de CUDA'siz torch varsa kaldir.
+  $torchState = "missing"
+  try {
+    $torchCuda = (& $venvPy -c "import torch; print(torch.version.cuda or 'cpu')" 2>$null)
+    if ($LASTEXITCODE -eq 0 -and $torchCuda) { $torchState = $torchCuda.Trim() }
+  } catch {}
+  if ($torchState -eq "cpu") {
+    Write-Host "  CUDA'siz torch bulundu, kaldiriliyor"
+    & $venvPy -m pip uninstall -y torch
+  }
   & $venvPy -m pip install torch --index-url $TorchIndex
   if ($LASTEXITCODE -ne 0) { Fail "torch kurulamadi" }
-  & $venvPy -m pip install -r (Join-Path $PSScriptRoot "requirements.txt")
+
+  # Diger paketler (ozellikle accelerate) torch'u PyPI'daki CPU surumuyle degistirmesin diye surum sabitlenir.
+  $torchVersion = (& $venvPy -c "import torch; print(torch.__version__)").Trim()
+  $constraints = Join-Path $env:TEMP "bilge-torch-constraint.txt"
+  [IO.File]::WriteAllText($constraints, "torch==$torchVersion`n")
+  Write-Host "  torch $torchVersion sabitlendi"
+  & $venvPy -m pip install -r (Join-Path $PSScriptRoot "requirements.txt") -c $constraints --extra-index-url $TorchIndex
   if ($LASTEXITCODE -ne 0) { Fail "Paketler kurulamadi" }
 } else {
   Write-Host "  -SkipInstall: kurulum atlandi"
