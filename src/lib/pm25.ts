@@ -98,14 +98,31 @@ function inRing(x: number, y: number, ring: number[][]): boolean {
   return inside;
 }
 
-/** Koordinatın düştüğü il adı (poligon içinde değilse null). */
+/** Kıyıdaki noktalar (ör. İstanbul'un haliç/boğaz kıyısı) ülke sınırına kırpılmış poligonun dışında kalabilir; bu kadar derece içindeki en yakın il kabul edilir. */
+const COAST_TOLERANCE_DEG = 0.25;
+
+/** Koordinatın düştüğü il adı; poligon içinde değilse, kıyıya yakınsa en yakın il, değilse null. */
 export function provinceAt(lat: number, lon: number): string | null {
   for (const f of TURKEY_PROVINCES.features) {
     for (const poly of f.geometry.coordinates) {
       if (inRing(lon, lat, poly[0]) && !poly.slice(1).some((h) => inRing(lon, lat, h))) return f.properties.name;
     }
   }
-  return null;
+  let best: string | null = null;
+  let bestD = COAST_TOLERANCE_DEG * COAST_TOLERANCE_DEG;
+  const k = Math.cos((lat * Math.PI) / 180);
+  for (const f of TURKEY_PROVINCES.features) {
+    for (const poly of f.geometry.coordinates) {
+      for (const [x, y] of poly[0]) {
+        const d = ((x - lon) * k) ** 2 + (y - lat) ** 2;
+        if (d < bestD) {
+          bestD = d;
+          best = f.properties.name;
+        }
+      }
+    }
+  }
+  return best;
 }
 
 /* ------------------------------------------------------------------ */

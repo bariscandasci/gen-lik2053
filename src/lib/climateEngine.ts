@@ -1,5 +1,6 @@
 import { PRESET_BY_ID, PRESET_CITIES } from "@/data/presetCities";
 import { genericHotspots, rankHotspots } from "@/lib/hotspots";
+import { floodBase, floodDelta, floodRecordsOrEstimate, isFloodYear } from "@/lib/flood";
 import { droughtBase, droughtMonthsOrClimate, droughtStressDelta, isDroughtYear } from "@/lib/drought";
 import { TEMP_FIRST_YEAR, TEMP_LAST_YEAR, earlyDecadeDt, isTempYear, observedDt, tempBase } from "@/lib/temperature";
 import { airProvinceFor, estimatePm25, pm25PeakToRisk, pm25ToRisk, type Pm25Estimate } from "@/lib/pm25";
@@ -80,14 +81,16 @@ interface ScenarioModifiers {
   airYear: number;
   /** Temiz hava politikası çarpanı (1: mevcut; <1: Net Sıfır yolunun ortak yararı) */
   airPolicy: number;
+  /** Kayıtlı sel sayısından gelen temel sel riski sapması (puan) */
+  floodDelta: number;
 }
 
 const MODIFIERS: Record<"now" | "crisis" | "netZero", ScenarioModifiers> = {
-  now: { dT: 0, precipFactor: 1, waterStressDelta: 0, slrM: 0, years: 0, urbanDelta: 0, exposure: 1, airYear: 2026, airPolicy: 1 },
+  now: { dT: 0, precipFactor: 1, waterStressDelta: 0, slrM: 0, years: 0, urbanDelta: 0, exposure: 1, airYear: 2026, airPolicy: 1, floodDelta: 0 },
   // IPCC AR6 SSP5-8.5 orta-yüzyıl bölgesel değerlerinin sadeleştirilmiş hâli
-  crisis: { dT: 2.4, precipFactor: 1.25, waterStressDelta: 0.8, slrM: 0.4, years: 27, urbanDelta: 0.1, exposure: 1.12, airYear: 2053, airPolicy: 1 },
+  crisis: { dT: 2.4, precipFactor: 1.25, waterStressDelta: 0.8, slrM: 0.4, years: 27, urbanDelta: 0.1, exposure: 1.12, airYear: 2053, airPolicy: 1, floodDelta: 0 },
   // 2053 Net Sıfır yolu (SSP1-2.6'ya yakın)
-  netZero: { dT: 1.1, precipFactor: 1.1, waterStressDelta: 0.35, slrM: 0.2, years: 27, urbanDelta: 0.03, exposure: 1.04, airYear: 2053, airPolicy: 0.8 },
+  netZero: { dT: 1.1, precipFactor: 1.1, waterStressDelta: 0.35, slrM: 0.2, years: 27, urbanDelta: 0.03, exposure: 1.04, airYear: 2053, airPolicy: 0.8, floodDelta: 0 },
 };
 
 /* ------------------------------------------------------------------ */
@@ -181,6 +184,7 @@ function historicalModifiers(year: number, province: string | null = null): Scen
     exposure: 0.6 + 0.4 * Math.sqrt(popRatio),
     airYear: year,
     airPolicy: 1,
+    floodDelta: floodDelta(province, year),
   };
 }
 
@@ -196,6 +200,7 @@ function lerpModifiers(a: ScenarioModifiers, b: ScenarioModifiers, w: number): S
     exposure: l(a.exposure, b.exposure),
     airYear: l(a.airYear, b.airYear),
     airPolicy: l(a.airPolicy, b.airPolicy),
+    floodDelta: l(a.floodDelta, b.floodDelta),
   };
 }
 
@@ -398,7 +403,7 @@ function heatRisk(ref: CityReference, ind: ClimateIndicators, m: ScenarioModifie
 }
 
 function floodRisk(ref: CityReference, ind: ClimateIndicators, m: ScenarioModifiers): RiskBreakdown {
-  const baseline = clamp(0.35 * ref.rx1day * m.precipFactor + 0.015 * ref.annualPrecip + 15 * clamp01(ref.imperviousness + m.urbanDelta));
+  const baseline = clamp(0.35 * ref.rx1day * m.precipFactor + 0.015 * ref.annualPrecip + 15 * clamp01(ref.imperviousness + m.urbanDelta) + m.floodDelta);
   const annualized = (ind.totalPrecip * 365) / Math.max(ind.windowDays, 1);
   const live = clamp(1.2 * ind.maxDailyPrecip * m.precipFactor + 8 * ind.heavyRainDays * m.precipFactor + 0.01 * annualized);
   return { baseline, live, value: clamp((BASELINE_WEIGHT * baseline + LIVE_WEIGHT * live) * m.exposure) };
@@ -984,6 +989,16 @@ export function heatEstimate(ref: CityReference, year: number, path: PathKey): {
   const m = modifiersForYear(year, path, province);
   const kind: HeatKind = isTempYear(year) ? "measured" : year < TEMP_FIRST_YEAR ? "backcast" : year <= TODAY_YEAR ? "now" : "projected";
   return { annualMean: tempBase(province) + m.dT, dT: m.dT, kind };
+}
+
+export type FloodKind = "measured" | "backcast" | "estimate" | "now" | "projected";
+
+/** Seçili yıl için ilin kayıtlı sel sayısı (üst sınırlı), 2007–2020 referans düzeyi ve verinin türü. */
+export function floodEstimate(ref: CityReference, year: number): { records: number | null; base: number; kind: FloodKind } {
+  const province = ref.air?.province ?? null;
+  const kind: FloodKind = isFloodYear(year) ? "measured" : year < 1980 ? "backcast" : year <= 2025 ? "estimate" : year === TODAY_YEAR ? "now" : "projected";
+  const records = floodRecordsOrEstimate(province, year);
+  return { records: records === undefined ? null : records, base: floodBase(province), kind };
 }
 
 export type DroughtKind = "measured" | "backcast" | "now" | "projected";
