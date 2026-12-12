@@ -16,6 +16,7 @@ import type {
   GreenAIStats,
   HotspotDef,
   PathKey,
+  PlanIntensity,
   PresetCity,
   ProjectionPoint,
   RiskBreakdown,
@@ -611,6 +612,171 @@ const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
   },
 };
 
+/** 2053 kriz riski bu değerin altındaysa o başlık için kart açılmaz. */
+const RISK_QUIET = 25;
+/** Bu değer ve üzeri yüksek banttır. Altı, eşikteki orta banttır. */
+const RISK_SEVERE = 55;
+
+interface IdeaChoice {
+  id: string;
+  intensity: PlanIntensity;
+  because: { risk: RiskKey; value: number }[];
+  priority: number;
+}
+
+function bandOf(value: number): PlanIntensity | null {
+  if (value < RISK_QUIET) return null;
+  return value >= RISK_SEVERE ? "yuksek" : "orta";
+}
+
+function chooseIdeas(values: Record<RiskKey, number>): IdeaChoice[] {
+  const choices: IdeaChoice[] = [];
+  const flood = bandOf(values.flood);
+  const drought = bandOf(values.drought);
+  if (flood && drought) {
+    choices.push({
+      id: "flood-harvest",
+      intensity: values.flood >= RISK_SEVERE || values.drought >= RISK_SEVERE ? "yuksek" : "orta",
+      because: [
+        { risk: "flood", value: values.flood },
+        { risk: "drought", value: values.drought },
+      ],
+      priority: Math.max(values.flood, values.drought),
+    });
+  } else if (flood) {
+    choices.push({ id: "sponge-city", intensity: flood, because: [{ risk: "flood", value: values.flood }], priority: values.flood });
+  } else if (drought) {
+    choices.push({ id: "digital-cistern", intensity: drought, because: [{ risk: "drought", value: values.drought }], priority: values.drought });
+  }
+  const heat = bandOf(values.heat);
+  if (heat) choices.push({ id: "cool-corridors", intensity: heat, because: [{ risk: "heat", value: values.heat }], priority: values.heat });
+  const air = bandOf(values.air);
+  if (air) choices.push({ id: "clean-air-ring", intensity: air, because: [{ risk: "air", value: values.air }], priority: values.air });
+  const wind = bandOf(values.wind);
+  if (wind) choices.push({ id: "wind-shield", intensity: wind, because: [{ risk: "wind", value: values.wind }], priority: values.wind });
+
+  const synergy = choices.find((c) => c.id === "flood-harvest");
+  const rest = choices.filter((c) => c.id !== "flood-harvest").sort((a, b) => b.priority - a.priority);
+  const picked = [...(synergy ? [synergy] : []), ...rest].slice(0, 3);
+  picked.sort((a, b) => b.priority - a.priority);
+  return picked;
+}
+
+function makeTemplate(id: string, intensity: PlanIntensity, active: RiskKey[]): ActionTemplate | null {
+  const droughtToo = active.includes("drought");
+  const windToo = active.includes("wind");
+  if (id === "cool-corridors") {
+    const base = ACTION_LIBRARY.heat;
+    const describe: ActionTemplate["describe"] = ({ name, ref }) => {
+      const hot = (ref.summerTmaxNormal + MODIFIERS.crisis.dT).toFixed(1);
+      const water = droughtToo ? " Kuraklık da eşikte: tür kuraklığa dayanıklı seçilir, sulama sarnıç veya taşkın deposuyla sınırlanır." : "";
+      if (intensity === "orta") {
+        return `${name} için yaz maksimumu 2053'te ~${hot}°C. Orta bantta öneri sokak ve avlu ağacıdır: gölge ve 1–2°C yüzey serinlemesi. Serin çatı ve geniş koridor bu bantta açılmaz.${water}`;
+      }
+      return `${name} için yaz maksimumu 2053'te ~${hot}°C. Yüksek bantta kent ormanı, serin çatı ve gölgeli yaya aksı birlikte uygulanır; yüzey sıcaklığında 2–4°C düşüş hedeflenir.${water}`;
+    };
+    if (intensity === "yuksek") return { ...base, describe };
+    return { ...base, title: "Sokak Ağacı ve Gölge", category: "Yeşil Altyapı · Ağaç", costScaleM: 22, maxReductions: { heat: 0.4 }, bcr: 3, describe };
+  }
+  if (id === "sponge-city") {
+    const base = ACTION_LIBRARY.flood;
+    const describe: ActionTemplate["describe"] = ({ ref }) => {
+      const rain = Math.round(ref.rx1day * MODIFIERS.crisis.precipFactor);
+      if (intensity === "orta") {
+        return `Günlük ${rain} mm'ye çıkabilecek yağışa karşı orta bantta geçirgen kaplama ve biyo-hendek yeter. Dere yatağını baştan açmak ve büyük tutma göleti bu bantta yok. Kuraklık eşiğin altında olduğu için tutulan su kuraklık deposuna bağlanmaz.`;
+      }
+      return `Günlük ${rain} mm'ye ulaşabilecek aşırı yağışa karşı geçirgen kaplama, biyo-hendek, yağmur bahçesi ve dere yatağı rehabilitasyonu. YZ destekli drenaj dijital ikizi, taşkın tutma hacmini en kritik havzalara yönlendirir (%${Math.round(ref.imperviousness * 100)} geçirimsiz yüzey hedefi: −%20).`;
+    };
+    if (intensity === "yuksek") return { ...base, describe };
+    return { ...base, title: "Geçirgen Kaplama ve Biyo-hendek", category: "Yeşil Altyapı · Sünger Şehir", costScaleM: 18, maxReductions: { flood: 0.35, heat: 0.05 }, bcr: 3.4, describe };
+  }
+  if (id === "digital-cistern") {
+    const base = ACTION_LIBRARY.drought;
+    const describe: ActionTemplate["describe"] = ({ ref }) => {
+      const stress = Math.min(5, ref.waterStress + MODIFIERS.crisis.waterStressDelta).toFixed(1);
+      if (intensity === "orta") {
+        return `Su stresi 2053'te ${stress}/5. Sel eşiğin altında olduğu için taşkın suyu bu plana girmez. Orta bantta çatı yağmur suyu tankı ve kaçak sayacı yeter; gri su hattı ve altı aylık talep modeli açılmaz.`;
+      }
+      return `Su stresi indeksi 2053'te ${stress}/5'e çıkıyor. Çatı yağmur suyu hasadı, gri su geri kazanımı ve IoT sayaçlarla kayıp-kaçak tespiti; YZ talep tahmini baraj doluluk krizlerini 6 ay önceden öngörür.`;
+    };
+    if (intensity === "yuksek") return { ...base, describe };
+    return { ...base, title: "Çatı Sarnıcı", category: "Akıllı Su Yönetimi · Sarnıç Mirası", costScaleM: 16, maxReductions: { drought: 0.35 }, bcr: 3.2, describe };
+  }
+  if (id === "flood-harvest") {
+    const describe: ActionTemplate["describe"] = ({ ref }) => {
+      const rain = Math.round(ref.rx1day * MODIFIERS.crisis.precipFactor);
+      const stress = Math.min(5, ref.waterStress + MODIFIERS.crisis.waterStressDelta).toFixed(1);
+      if (intensity === "orta") {
+        return `Sel ve kuraklık birlikte eşikte. Günlük ${rain} mm yağışın pikini tutan havuz, çökeltme ve kaba filtreden sonra kurak ay deposuna bağlanır. Su stresi 2053'te ${stress}/5. Ayrı sünger şehir ve ayrı sarnıç kartı açılmaz.`;
+      }
+      return `Sel ve kuraklık birlikte yüksek. Günlük ${rain} mm yağış için havza tutma, çökeltme ve arıtma, kurak ay sarnıcına tek sistemle bağlanır. Su stresi 2053'te ${stress}/5. Tutulan su içme suyu değildir; sulama ve sanayi prosesi için kullanılır.`;
+    };
+    return {
+      id: "flood-harvest",
+      category: "Su Döngüsü · Taşkın Hasadı",
+      title: intensity === "yuksek" ? "Taşkın Suyu Arıtma ve Kuraklık Deposu" : "Taşkın Tutma ve Kuraklık Deposu",
+      historicInspiration: "Bozdoğan kemeri ve sarnıçlar: yağmuru tutup kente sonra vermek",
+      maxReductions: intensity === "yuksek" ? { flood: 0.55, drought: 0.55, heat: 0.05 } : { flood: 0.4, drought: 0.4 },
+      costScaleM: intensity === "yuksek" ? 42 : 24,
+      bcr: 4.2,
+      waterM3PerM: 40000,
+      co2TPerM: 20,
+      tags: [
+        { tag: "SKH 11", detail: "11.5 Afet kayıplarını azaltma" },
+        { tag: "SKH 13", detail: "13.1 İklim dirençliliği" },
+        { tag: "COP31", detail: "Su döngüsünü tek sistemde toplama" },
+      ],
+      describe,
+    };
+  }
+  if (id === "wind-shield") {
+    const base = ACTION_LIBRARY.wind;
+    const describe: ActionTemplate["describe"] = ({ name, ref }) => {
+      const now = estimateWind(ref.air?.province ?? null, TODAY_YEAR);
+      const mean = now.mean.toFixed(1);
+      const peak = now.peak.toFixed(0);
+      if (intensity === "orta") {
+        return `${name} için yıllık ortalama 10 m rüzgar ${mean} m/s, en yüksek aylık maksimum ${peak} m/s. Bu ortalama büyük santral eşiğinin (yaklaşık 6 m/s) altında. Orta bantta çatı tipi küçük türbin ve rüzgar koridorunu kapatmama yeter. Rüzgar perdesi ve çatı sabitleme programı açılmaz.`;
+      }
+      return `${name} için yıllık ortalama 10 m rüzgar ${mean} m/s, en yüksek aylık maksimum ${peak} m/s. Yüksek bantta dağıtık küçük türbin elektrik üretir; perde ve çatı-cephe sabitleme fırtına hasarını keser. Ortalama 6 m/s'nin altındaysa büyük santral yine açılmaz.`;
+    };
+    if (intensity === "yuksek") {
+      return { ...base, title: "Rüzgar Türbini ve Fırtına Kalkanı", category: "Rüzgar · Elektrik ve Kalkan", maxReductions: { wind: 0.35, heat: 0.03 }, co2TPerM: 160, describe };
+    }
+    return { ...base, title: "Çatı Tipi Rüzgar Türbini", category: "Rüzgar · Elektrik", costScaleM: 10, maxReductions: { wind: 0.12 }, bcr: 2.8, co2TPerM: 120, describe };
+  }
+  if (id === "clean-air-ring") {
+    const base = ACTION_LIBRARY.air;
+    const describe: ActionTemplate["describe"] = ({ name, ref }) => {
+      const province = ref.air?.province ?? null;
+      const now = estimatePm25(province, TODAY_YEAR);
+      const crisis = estimatePm25(province, YEAR_MAX, { dT: MODIFIERS.crisis.dT });
+      const corridor = windToo ? " Rüzgar da eşikte: yeni tesis rüzgar koridorunu kapatmayacak ve kirli havayı konuta süpürmeyecek şekilde skorlanır." : "";
+      const head = `${name} için yıllık PM2.5 ${now.annual.toFixed(1)} µg/m³ (DSÖ rehberi 5). Önlem alınmazsa 2053'te ~${crisis.annual.toFixed(1)} µg/m³.`;
+      if (intensity === "orta") {
+        return `${head} Orta bantta mevcut fabrika bacasına filtre ve sürekli toz ölçümü. Yeni tesis için yer seçimi programı bu bantta açılmaz.${corridor}`;
+      }
+      return `${head} Yüksek bantta bacaya filtre zorunlu. YZ, yeni tesis için konut mesafesi, inversiyon çukuru ve rüzgar koridorunu birlikte skorlar.${corridor}`;
+    };
+    if (intensity === "yuksek") return { ...base, title: "Baca Filtresi ve YZ Yer Seçimi", category: "Temiz Hava · Sanayi", describe };
+    return { ...base, title: "Baca Filtresi", category: "Temiz Hava · Sanayi", costScaleM: 14, maxReductions: { air: 0.28 }, bcr: 3.4, describe };
+  }
+  if (id === "early-warning") {
+    const base = ACTION_LIBRARY.warning;
+    if (active.length === 0) return base;
+    const maxReductions: Partial<Record<RiskKey, number>> = {};
+    for (const k of active) maxReductions[k] = base.maxReductions[k] ?? 0.12;
+    const names = active.map((k) => RISK_META[k].label).join(", ");
+    return {
+      ...base,
+      maxReductions,
+      describe: ({ name }) =>
+        `${name} için uyarı ağı yalnızca eşikteki başlıklara bakar: ${names}. 72 saat önceden, mahalle ölçeğinde. Eşiğin altındaki risk için sensör kurulmaz.`,
+    };
+  }
+  return null;
+}
+
 function applyReductions(risks: Record<RiskKey, RiskBreakdown>, reductions: Partial<Record<RiskKey, number>>, saturation: number) {
   const next = { ...risks };
   for (const k of RISK_KEYS) {
@@ -686,9 +852,20 @@ function buildScenarios({ name, ref, ind, budgetM, costIndex, hotspotDefs, lat, 
   const nzRisks = computeRisks(ref, ind, MODIFIERS.netZero);
 
   const byPriority = [...RISK_KEYS].sort((a, b) => crisisRisks[b].value - crisisRisks[a].value);
-  const topRisks = byPriority.slice(0, 2);
-  const templates = [ACTION_LIBRARY[topRisks[0]], ACTION_LIBRARY[topRisks[1]], ACTION_LIBRARY.warning];
-  const optimized = optimizeBudget(templates, crisisRisks, budgetM, costIndex);
+  const values = Object.fromEntries(RISK_KEYS.map((k) => [k, crisisRisks[k].value])) as Record<RiskKey, number>;
+  const picked = chooseIdeas(values);
+  const active = RISK_KEYS.filter((k) => values[k] >= RISK_QUIET);
+  const chosen = picked.flatMap((p) => {
+    const template = makeTemplate(p.id, p.intensity, active);
+    return template ? [{ ...p, template }] : [];
+  });
+  const warning = chosen.length ? makeTemplate("early-warning", "yuksek", active) : null;
+  const templates = warning ? [...chosen.map((c) => c.template), warning] : [];
+  const meta: { intensity?: PlanIntensity; because: { risk: RiskKey; value: number }[] }[] = [
+    ...chosen.map((c) => ({ intensity: c.intensity, because: c.because })),
+    ...(warning ? [{ because: active.map((k) => ({ risk: k, value: values[k] })) }] : []),
+  ];
+  const optimized = templates.length ? optimizeBudget(templates, crisisRisks, budgetM, costIndex) : [];
 
   const crisisScore = Math.round(rawScore(crisisRisks));
   const nzScore = Math.round(rawScore(nzRisks));
@@ -696,30 +873,42 @@ function buildScenarios({ name, ref, ind, budgetM, costIndex, hotspotDefs, lat, 
   let current = nzRisks;
   let prevScore = nzScore;
   const ctx: PlanContext = { name, ref, ind };
-  const actions: DefenseAction[] = optimized.map(({ template: t, saturation, amountM }) => {
+  const actions: DefenseAction[] = optimized.map(({ template: t, saturation, amountM }, i) => {
     current = applyReductions(current, t.maxReductions, saturation);
     const s = Math.round(rawScore(current));
     const gain = s - prevScore;
     prevScore = s;
+    const m = meta[i];
     return {
       id: t.id,
       category: t.category,
       title: t.title,
       historicInspiration: t.historicInspiration,
       description: t.describe(ctx),
-      targetRisks: (Object.keys(t.maxReductions) as RiskKey[]).filter((k) => (t.maxReductions[k] ?? 0) >= 0.3),
+      targetRisks: m?.because.map((b) => b.risk) ?? (Object.keys(t.maxReductions) as RiskKey[]),
       tags: t.tags,
       scoreGain: gain,
       amountM,
+      intensity: m?.intensity,
+      because: m?.because,
     };
   });
 
   const resilientScore = prevScore;
+  const covered = new Set(picked.flatMap((p) => p.because.map((b) => b.risk)));
+  const topRisks = [...covered].sort((a, b) => values[b] - values[a]);
+  const fmt = (k: RiskKey) => `${RISK_META[k].label} ${Math.round(values[k])}`;
+  const quiet = byPriority.filter((k) => values[k] < RISK_QUIET);
+  const leftOut = byPriority.filter((k) => values[k] >= RISK_QUIET && !covered.has(k));
+  const summary =
+    picked.length === 0
+      ? `${name} için en yüksek risk ${fmt(byPriority[0])}. 25 eşiğinin altındaki başlığa ayrı savunma yatırımı açılmaz. Önlem alınmazsa 2053 skoru ${crisisScore}.`
+      : `${name} için plana giren riskler: ${topRisks.map(fmt).join(", ")}.${quiet.length ? ` ${quiet.map(fmt).join(", ")} 25'in altında, plana alınmadı.` : ""}${leftOut.length ? ` ${leftOut.map(fmt).join(", ")} eşikte, fakat üç kart dolduğu için ayrı kart açılmadı.` : ""} Önlem alınmazsa 2053 skoru ${crisisScore}; Net Sıfır yolu ve ${budgetM} M$'lık SurHattı planıyla ${resilientScore}.`;
   const plan: DefensePlan = {
     topRisks,
     netZeroGain: nzScore - crisisScore,
     actions,
-    summary: `${name} için en kritik iki gedik: ${RISK_META[topRisks[0]].label} ve ${RISK_META[topRisks[1]].label}. Önlem alınmazsa 2053 skoru ${crisisScore}; Net Sıfır yolu ve ${budgetM} M$'lık SurHattı planıyla ${resilientScore}.`,
+    summary,
   };
 
   const avoidedDamageM = optimized.reduce((s, o) => s + o.benefitM, 0);
@@ -735,7 +924,7 @@ function buildScenarios({ name, ref, ind, budgetM, costIndex, hotspotDefs, lat, 
     })),
     avoidedDamageM: Math.round(avoidedDamageM),
     roi: budgetM > 0 ? round1(avoidedDamageM / budgetM) : 0,
-    marginalRoi: round1(Math.max(...optimized.map((o) => o.marginal))),
+    marginalRoi: optimized.length ? round1(Math.max(...optimized.map((o) => o.marginal))) : 0,
     waterM3PerYear: Math.round(optimized.reduce((s, o) => s + o.waterM3, 0)),
     co2TPerYear: Math.round(optimized.reduce((s, o) => s + o.co2T, 0)),
     investmentGain: resilientScore - nzScore,
@@ -945,11 +1134,12 @@ export function scoreForYear(a: CityAnalysis, year: number, path: PathKey): Scor
   if (path === "resilient" && year > TODAY_YEAR) {
     const t = futureProgress(year);
     const ramp = 1 - Math.pow(1 - t, 2);
-    const [r0, r1] = a.plan.topRisks;
-    [ACTION_LIBRARY[r0], ACTION_LIBRARY[r1], ACTION_LIBRARY.warning].forEach((tpl, i) => {
-      const amountM = a.plan.actions[i]?.amountM ?? 0;
-      risks = applyReductions(risks, tpl.maxReductions, saturationOf(amountM, tpl.costScaleM * a.costIndex) * ramp);
-    });
+    for (const action of a.plan.actions) {
+      const watched = action.because?.map((b) => b.risk) ?? [];
+      const tpl = makeTemplate(action.id, action.intensity ?? "yuksek", watched);
+      if (!tpl) continue;
+      risks = applyReductions(risks, tpl.maxReductions, saturationOf(action.amountM, tpl.costScaleM * a.costIndex) * ramp);
+    }
   }
   return toResult(risks);
 }

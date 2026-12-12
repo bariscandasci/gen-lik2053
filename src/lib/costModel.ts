@@ -1,6 +1,6 @@
 import { PRESET_BY_ID } from "@/data/presetCities";
 import type { SourceId } from "@/data/sources";
-import type { CityAnalysis, HotspotTarget, RiskKey } from "@/lib/types";
+import type { CityAnalysis, HotspotTarget, PlanIntensity, RiskKey } from "@/lib/types";
 
 /**
  * Önlem başına UYGULAMA MALİYETİ tahmini — tamamen kural/tablo tabanlı, YZ rakam üretmez.
@@ -114,20 +114,35 @@ export const COST_ITEMS: Record<string, CostItem> = {
       "Alt sınır: BM Early Warnings for All, kişi başı yılda ≈0,5 $ × 5 yıl = 2,5 $ (düşük gelirli ülke ortalaması). Beklenen 6 $ ve üst 15 $, mahalle ölçekli çok tehlikeli kentsel sistem için EKİP VARSAYIMIDIR (alt sınırın 2,4–6 katı); kaynakta kentsel kırılım yoktur.",
     sources: ["un-ew4all", "wmo-ew4all"],
   },
+  "flood-harvest": {
+    actionId: "flood-harvest",
+    unit: "bin m³",
+    unitSize: 1000,
+    unitLabel: "bin m³ taşkın tutma ve kuraklık deposu",
+    usd: { low: 120, base: 265, high: 1060 },
+    overheadPct: 25,
+    overheadBasis: "varsayim",
+    opexPct: 3,
+    opexBasis: "varsayim",
+    basis: "turetme",
+    derivation:
+      "Depolama birim fiyatı sarnıç ile aynıdır (120–1.060 $/m³). Çökeltme ve arıtma için %25 ek yük ekip varsayımıdır. Tutulan su içme suyu değildir.",
+    sources: ["uw-cistern-cost", "angi-cistern-cost"],
+  },
   "clean-air-ring": {
     actionId: "clean-air-ring",
-    unit: "bin ağaç",
-    unitSize: 1000,
-    unitLabel: "bin ağaç eşdeğeri yeşil kuşak",
-    usd: { low: 142, base: 760, high: 1440 },
+    unit: "baca",
+    unitSize: 1,
+    unitLabel: "baca filtresi",
+    usd: { low: 40_000, base: 80_000, high: 200_000 },
     overheadPct: 0,
     overheadBasis: "varsayim",
-    opexPct: 0,
+    opexPct: 5,
     opexBasis: "varsayim",
     basis: "varsayim",
     derivation:
-      "Düşük emisyon bölgesi için ayrı bir birim fiyat tabloda yok. Yeşil kuşak, serin koridor ile aynı 40 yıllık ağaç yaşam döngüsü fiyatından türetilir.",
-    sources: ["iisd-tshwane-trees", "treepeople-la-trees", "usfs-urban-tree-costs"],
+      "Küçük tesis torba filtresi için ekip varsayımı: 40–200 bin $, beklenen 80 bin $. Türkiye sanayi bacası için kaynak fiyatı yok.",
+    sources: [],
   },
 };
 
@@ -261,6 +276,22 @@ function cisternScope(a: CityAnalysis): ScopeHit {
   };
 }
 
+function stackScope(a: CityAnalysis): ScopeHit {
+  const industrial = a.hotspots.filter((h) => /fabrika|sanayi|baca|tesis/i.test(`${h.name} ${h.area} ${h.intervention}`));
+  if (industrial.length > 0) {
+    const n = industrial.length * 4;
+    return { raw: n, from: "kayit", note: `${industrial.length} sanayi mikro bölgesi × 4 baca (ekip varsayımı)` };
+  }
+  const air = a.scenarios["2053-crisis"].risks.air.value;
+  const n = Math.max(1, Math.round((air / 100) * 8));
+  return { raw: n, from: "gosterge", note: `Sanayi kaydı yok. Hava riski ${Math.round(air)} / 100 × 8 baca` };
+}
+
+function harvestScope(a: CityAnalysis): ScopeHit {
+  const hit = cisternScope(a);
+  return { ...hit, note: `Taşkın suyunun kuraklık deposu. ${hit.note}` };
+}
+
 function coastScope(a: CityAnalysis): ScopeHit {
   const km = sumPattern(hotspotText(a.hotspots.filter((h) => (h.risk as string) === "coastal")), /(\d+(?:[.,]\d+)?)\s*km(?!²)/gi);
   if (km > 0) return { raw: km, from: "kayit", note: `Kıyı mikro bölgesi kaydındaki ${qty(km)} km` };
@@ -295,7 +326,8 @@ const SCOPE_OF: Record<string, (a: CityAnalysis) => ScopeHit> = {
   "digital-cistern": cisternScope,
   "golden-horn-chain": coastScope,
   "early-warning": peopleScope,
-  "clean-air-ring": (a) => treeScope(a, "air"),
+  "clean-air-ring": stackScope,
+  "flood-harvest": harvestScope,
 };
 
 const REAL_UNIT: Record<string, string> = {
@@ -304,7 +336,8 @@ const REAL_UNIT: Record<string, string> = {
   "digital-cistern": "m³",
   "golden-horn-chain": "km",
   "early-warning": "kişi",
-  "clean-air-ring": "ağaç",
+  "clean-air-ring": "baca",
+  "flood-harvest": "m³",
 };
 
 function formatUsd(usd: number): string {
@@ -436,7 +469,7 @@ const SPONGE_PER_KM2: DensityPart[] = [
   },
 ];
 
-const SHARE_RECIPES: Record<string, { basis: string; parts: SharePart[] }> = {
+const SHARE_RECIPES: Record<string, { basis: string; parts: SharePart[]; byBand?: Partial<Record<PlanIntensity, { basis: string; parts: SharePart[] }>> }> = {
   "cool-corridors": {
     basis: "Fon beş işe bölünür. Ağaç birim fiyatı 40 yıllık dikim ve bakımdır (760 $). Diğer birim fiyatlar ve paylar ekip varsayımıdır.",
     parts: [
@@ -445,6 +478,15 @@ const SHARE_RECIPES: Record<string, { basis: string; parts: SharePart[] }> = {
       { name: "Gölgeli yaya aksı", spec: "Pergola veya sık ağaç hizası, yaya genişliğinde gölge. Direk aralığı yaklaşık 4 m.", share: 0.15, unitUsd: 520, unit: "m" },
       { name: "Yer termal istasyonu", spec: "Yüzey sıcaklığı ölçer. Uydu haritasındaki öncelik sırasını mevsimsel olarak günceller.", share: 0.05, unitUsd: 4_500, unit: "istasyon" },
     ],
+    byBand: {
+      orta: {
+        basis: "Orta bantta fon ağaca gider. Birim fiyat 40 yıllık dikim ve bakımdır (760 $). Paylar ekip varsayımıdır.",
+        parts: [
+          { name: "Sokak ve avlu ağacı", spec: "Kök hacmi, sulama çukuru ve ilk yıl destek. Kuraklık eşikteyse tür kuraklığa dayanıklı seçilir.", share: 0.85, unitUsd: 760, unit: "ağaç" },
+          { name: "Gölgeli yaya aksı", spec: "Ağaç hizası, yaya genişliğinde gölge. Direk aralığı yaklaşık 4 m.", share: 0.15, unitUsd: 520, unit: "m" },
+        ],
+      },
+    },
   },
   "digital-cistern": {
     basis: "Fon dört işe bölünür. Depolama birim fiyatı 265 $/m³ tanka %25 sayaç ve kaçak tespiti eklenerek 331 $/m³ alınır. Paylar ekip varsayımıdır.",
@@ -465,22 +507,49 @@ const SHARE_RECIPES: Record<string, { basis: string; parts: SharePart[] }> = {
     ],
   },
   "wind-shield": {
-    basis: "Fon dört işe bölünür. Ağaç sırasının birim fiyatı, 4 m aralıklı çift sıra ve 760 $/ağaç yaşam döngüsünden türetilir (380 $/m). Paylar ekip varsayımıdır.",
+    basis: "Fon türbin, perde ve sabitleme arasında bölünür. Türbin birim fiyatı küçük türbin için ekip varsayımıdır (4.000 $/kW). Büyük santral fiyatı değildir.",
     parts: [
-      { name: "Rüzgâr perdesi", spec: "Hakim rüzgara dik çift ağaç sırası. Sıra yüksekliği bina saçağını geçecek tür seçimi.", share: 0.45, unitUsd: 380, unit: "m" },
-      { name: "Çatı ve cephe sabitleme", spec: "Çatı kaplaması, baca ve sundurma bağlantılarının fırtına kontrolü ve sıkılaştırma.", share: 0.3, unitUsd: 1_800, unit: "yapı" },
-      { name: "Anemometre istasyonu", spec: "10 m rüzgar hızı ve yönü. Fırtına eşiğini mahalle uyarı ağına verir.", share: 0.15, unitUsd: 4_200, unit: "istasyon" },
-      { name: "Perde bakımı, beş yıl", spec: "Kayıp fidanın yenilenmesi ve ilk yılların sulaması. Metre başına yıllık tutar.", share: 0.1, unitUsd: 12, unit: "m-yıl" },
+      { name: "Küçük rüzgar türbini", spec: "Çatı veya sanayi çatısı, 10 m. Yıllık ortalama 6 m/s altındaysa büyük santral kurulmaz.", share: 0.35, unitUsd: 4_000, unit: "kW" },
+      { name: "Rüzgar perdesi", spec: "Hakim rüzgara dik çift ağaç sırası. 4 m aralık, 760 $/ağaç yaşam döngüsünden 380 $/m.", share: 0.3, unitUsd: 380, unit: "m" },
+      { name: "Çatı ve cephe sabitleme", spec: "Çatı kaplaması, baca ve sundurma bağlantılarının fırtına kontrolü.", share: 0.25, unitUsd: 1_800, unit: "yapı" },
+      { name: "Anemometre istasyonu", spec: "10 m rüzgar hızı ve yönü. Üretim ve fırtına eşiğini birlikte ölçer.", share: 0.1, unitUsd: 4_200, unit: "istasyon" },
+    ],
+    byBand: {
+      orta: {
+        basis: "Orta bantta fon çatı tipi türbine gider. 4.000 $/kW ekip varsayımıdır. Perde ve sabitleme programı açılmaz.",
+        parts: [
+          { name: "Çatı tipi türbin", spec: "1–5 kW, çatı veya avlu direği. Ortalama rüzgar büyük santral eşiğinin altında olduğu için yalnızca küçük türbin.", share: 0.8, unitUsd: 4_000, unit: "kW" },
+          { name: "Anemometre", spec: "Üretimi ve eşiği ölçer. Fırtına kalkanı bu bantta yok.", share: 0.2, unitUsd: 4_200, unit: "istasyon" },
+        ],
+      },
+    },
+  },
+  "flood-harvest": {
+    basis: "Fon tutma, arıtma ve kuraklık deposu arasında bölünür. Depo fiyatı sarnıçla aynı 331 $/m³ (265 $ + %25 ek yük). Diğer fiyatlar ekip varsayımıdır. Su içme suyu değildir.",
+    parts: [
+      { name: "Tutma havuzu", spec: "Taşkın pikini kesen gölet. Dip savak, 24 saatte kontrollü boşalma.", share: 0.4, unitUsd: 75, unit: "m³" },
+      { name: "Çökeltme ve arıtma", spec: "Kum tutucu ve kaba filtre. Çıkış sulama ve sanayi prosesine gider.", share: 0.3, unitUsd: 180, unit: "m³" },
+      { name: "Kuraklık deposu", spec: "Arıtılmış taşkın suyunun kurak aya saklandığı kapalı tank.", share: 0.25, unitUsd: 331, unit: "m³" },
+      { name: "Seviye ve vana", spec: "Havuz dolunca depoya alan otomatik vana ve seviye ölçer.", share: 0.05, unitUsd: 25_000, unit: "istasyon" },
     ],
   },
   "clean-air-ring": {
-    basis: "Fon dört işe bölünür. Ağaç birim fiyatı serin koridor ile aynı 760 $'dır. Kamera, ısı pompası desteği ve sensör fiyatları ile paylar ekip varsayımıdır.",
+    basis: "Fon filtre, yer seçimi ve ölçüme bölünür. Baca filtresi birim fiyatı küçük tesis için ekip varsayımıdır (80.000 $). Ağaç fiyatı 760 $'dır.",
     parts: [
-      { name: "Düşük emisyon denetimi", spec: "Kuşak girişinde plaka okuma ve egzoz denetim kamerası. Kışın tepe saatte ağır taşıtı sınırlar.", share: 0.25, unitUsd: 8_000, unit: "kamera" },
-      { name: "Isı pompası dönüşümü", spec: "Kömür veya odun sobasının yerine ısı pompası için hane başı destek. Tam cihaz bedeli değildir.", share: 0.4, unitUsd: 4_500, unit: "hane" },
-      { name: "Yeşil kuşak", spec: "Rüzgar koridorunu kapatmayan ağaç sırası. Kış inversiyonunda sokak kanyonunu havalandıracak aralık.", share: 0.25, unitUsd: 760, unit: "ağaç" },
-      { name: "Mahalle hava sensörü", spec: "PM2.5 ölçer. Kış tepe saatini öğrenip mahalle uyarısını üretir.", share: 0.1, unitUsd: 3_200, unit: "sensör" },
+      { name: "Baca filtresi", spec: "Mevcut tesiste torba filtre veya eşdeğeri. Sürekli toz ölçümü çıkışa bağlanır.", share: 0.4, unitUsd: 80_000, unit: "baca" },
+      { name: "YZ yer seçimi", spec: "Yeni tesis için konut mesafesi, inversiyon çukuru ve rüzgar koridoru skoru. Bir kurulum.", share: 0.25, unitUsd: 60_000, unit: "kurulum" },
+      { name: "Yeşil kuşak", spec: "Koridoru kapatmayan ağaç sırası. Kış inversiyonunda sokak kanyonunu havalandırır.", share: 0.2, unitUsd: 760, unit: "ağaç" },
+      { name: "Mahalle hava sensörü", spec: "PM2.5 ölçer. Filtre çıkışı ve mahalle değerini aynı eşikte izler.", share: 0.15, unitUsd: 3_200, unit: "sensör" },
     ],
+    byBand: {
+      orta: {
+        basis: "Orta bantta yer seçimi programı yok. Fon mevcut bacanın filtresine ve ölçüme gider. Filtre fiyatı ekip varsayımıdır.",
+        parts: [
+          { name: "Baca filtresi", spec: "Mevcut tesiste torba filtre veya eşdeğeri.", share: 0.7, unitUsd: 80_000, unit: "baca" },
+          { name: "Baca ve mahalle sensörü", spec: "Filtre çıkışı ile mahalle PM2.5 aynı ekranda.", share: 0.3, unitUsd: 3_200, unit: "sensör" },
+        ],
+      },
+    },
   },
   "golden-horn-chain": {
     basis: "Fon üç işe bölünür. Hibrit kıyı referansı 2,35 M$/km'dir. Doğa temelli kuşak bunun alt sınıcına, kapak ve rıhtım deniz duvarı fiyatına yakındır. Paylar ekip varsayımıdır.",
@@ -527,7 +596,7 @@ function fromShares(amountM: number, costIndex: number, parts: SharePart[]): Wor
  * Karttaki fonun iş kalemleri. Tutarlar paylarla fonu böler ve toplama eşit olur.
  * Sünger şehirde miktarlar, 22 M$/km² referansının altı işe ayrılmasından gelir.
  */
-export function workBreakdown(actionId: string, amountM: number, costIndex: number): WorkBreakdown | null {
+export function workBreakdown(actionId: string, amountM: number, costIndex: number, intensity?: PlanIntensity): WorkBreakdown | null {
   if (amountM <= 0 || costIndex <= 0) return null;
   if (actionId === "sponge-city") {
     const km2 = (amountM * 1e6) / (22e6 * costIndex);
@@ -547,5 +616,6 @@ export function workBreakdown(actionId: string, amountM: number, costIndex: numb
   }
   const recipe = SHARE_RECIPES[actionId];
   if (!recipe) return null;
-  return { lines: fromShares(amountM, costIndex, recipe.parts), basis: recipe.basis + indexLabel(costIndex) };
+  const picked = (intensity && recipe.byBand?.[intensity]) || recipe;
+  return { lines: fromShares(amountM, costIndex, picked.parts), basis: picked.basis + indexLabel(costIndex) };
 }

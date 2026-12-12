@@ -176,6 +176,15 @@ export interface ScoreResult {
 
 export type SdgTag = "SKH 11" | "SKH 13" | "COP31";
 
+/** 25–54 orta bant, 55 ve üzeri yüksek bant. 25'in altı plana girmez. */
+export type PlanIntensity = "orta" | "yuksek";
+
+export interface DefenseTrigger {
+  risk: RiskKey;
+  /** 2053 kriz riski, 0–100. Yüksek kötü. */
+  value: number;
+}
+
 export interface DefenseAction {
   id: string;
   category: string;
@@ -186,6 +195,10 @@ export interface DefenseAction {
   tags: { tag: SdgTag; detail: string }[];
   scoreGain: number;
   amountM: number;
+  /** Eski önbellekte yoktur; yoksa yüksek bant sayılır. */
+  intensity?: PlanIntensity;
+  /** Bu kartı açan riskler ve 2053 kriz değerleri. */
+  because?: DefenseTrigger[];
 }
 
 export interface DefensePlan {
