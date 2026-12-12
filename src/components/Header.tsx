@@ -1,19 +1,38 @@
 "use client";
 
-import { Leaf, ShieldHalf } from "lucide-react";
+import { Bot, Leaf, LineChart, Map as MapIcon, MapPin, ShieldCheck, ShieldHalf, Swords, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import AnimatedNumber from "@/components/AnimatedNumber";
+import MapSearch from "@/components/MapSearch";
+import type { PlaceResult } from "@/lib/search";
 import ThemeToggle from "@/components/ThemeToggle";
-import { TODAY_YEAR, YEAR_MAX, YEAR_MIN, greenAISavings } from "@/lib/climateEngine";
+import { greenAISavings, scoreBand } from "@/lib/climateEngine";
+import { useInk } from "@/lib/theme";
+import type { CityAnalysis } from "@/lib/types";
+
+export type Section = "map" | "climate" | "plans" | "compare";
+
+export const SECTIONS: { key: Section; label: string; short: string; Icon: LucideIcon }[] = [
+  { key: "map", label: "Harita", short: "Harita", Icon: MapIcon },
+  { key: "climate", label: "İklim Analizi", short: "Analiz", Icon: LineChart },
+  { key: "plans", label: "Savunma Planları", short: "Planlar", Icon: ShieldCheck },
+  { key: "compare", label: "Karşılaştırma", short: "Karşılaştır", Icon: Swords },
+];
 
 interface Props {
-  /** Zaman Makinesi'nde seçili yıl; dönem seçici ona göre vurgulanır. */
-  year: number;
-  onYearPick: (year: number) => void;
   analysisCount: number;
+  section: Section;
+  onSection: (s: Section) => void;
+  /** Aktif il/bölge: göstergede ad ve skor. */
+  selected: CityAnalysis;
+  score: number;
+  cities: CityAnalysis[];
+  searchBusy: boolean;
+  onPickCity: (id: string) => void;
+  onPickPlace: (place: PlaceResult) => void;
+  bilgeOpen: boolean;
+  onToggleBilge: () => void;
 }
-
-const PERIODS = [YEAR_MIN, TODAY_YEAR, YEAR_MAX];
 
 function GreenAIBadge({ analysisCount }: { analysisCount: number }) {
   const stats = greenAISavings(analysisCount);
@@ -41,12 +60,11 @@ function GreenAIBadge({ analysisCount }: { analysisCount: number }) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="flex h-9 items-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+        className="flex h-9 items-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-2.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+        aria-label="Yeşil YZ"
       >
         <Leaf className="h-4 w-4" />
-        <span>Yeşil YZ</span>
-        <span className="hidden text-emerald-300/60 sm:inline">·</span>
-        <span className="hidden sm:inline">Yeşil YZ</span>
+        <span className="hidden xl:inline">Yeşil YZ</span>
       </button>
       {open && (
         <div role="dialog" aria-label="Yeşil YZ ayrıntıları" className="absolute right-0 top-full z-50 mt-2 w-72 rounded-xl border border-slate-700 bg-slate-950 p-3 shadow-xl">
@@ -69,46 +87,103 @@ function GreenAIBadge({ analysisCount }: { analysisCount: number }) {
   );
 }
 
-export default function Header({ year, onYearPick, analysisCount }: Props) {
+export default function Header({ analysisCount, section, onSection, selected, score, cities, searchBusy, onPickCity, onPickPlace, bilgeOpen, onToggleBilge }: Props) {
+  const band = scoreBand(score);
+  const ink = useInk();
   return (
-    <header className="panel grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-3 px-4 py-3 lg:grid-cols-[1fr_auto_1fr]">
-      <div className="flex min-w-0 items-center gap-3">
-        <div className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300">
-          <ShieldHalf className="h-6 w-6" />
+    <>
+      <header className="panel sticky top-2 z-[60] grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4 md:grid-cols-[auto_1fr_auto]">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300">
+            <ShieldHalf className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-base font-black leading-tight tracking-tight text-white sm:text-lg">
+              SurHattı <span className="text-emerald-300">2053</span>
+            </h1>
+            <p className="flex items-center gap-1 truncate text-[11px] font-medium text-slate-400" aria-live="polite">
+              <MapPin className="h-3 w-3 shrink-0 text-emerald-400" />
+              <span className="truncate">{selected.name}</span>
+              <span className="rounded px-1 font-mono text-[10px] font-black text-[#020617]" style={{ background: band.color }} title={band.label}>
+                {score}
+              </span>
+              <span className="sr-only" style={{ color: ink(band.color) }}>
+                {band.label}
+              </span>
+            </p>
+          </div>
         </div>
-        <div className="min-w-0">
-          <h1 className="text-lg font-black leading-tight tracking-tight text-white sm:text-xl">
-            SurHattı <span className="text-emerald-300">2053</span>
-          </h1>
-          <p className="truncate text-[11px] font-medium text-slate-400">1453&apos;ten 2053&apos;e Küresel İklim Kalkanı</p>
-        </div>
-      </div>
 
-      <div className="col-span-2 row-start-2 justify-self-center lg:col-span-1 lg:col-start-2 lg:row-start-1">
-        <div role="radiogroup" aria-label="Dönem seçici" className="flex rounded-xl border border-slate-800 bg-slate-900/60 p-1">
-          {PERIODS.map((y) => {
-            const active = y === year;
-            return (
+        <nav className="hidden justify-self-center md:block" aria-label="Ana bölümler">
+          <div role="tablist" aria-label="Çalışma alanı" className="flex rounded-xl border border-slate-800 bg-slate-900/60 p-1">
+            {SECTIONS.map(({ key, label, Icon }) => (
               <button
-                key={y}
-                role="radio"
-                aria-checked={active}
-                onClick={() => onYearPick(y)}
-                className={`min-w-[72px] rounded-lg px-4 py-1.5 font-mono text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 ${
-                  active ? "seg-active" : "text-slate-400 hover:text-white"
+                key={key}
+                role="tab"
+                id={`section-tab-${key}`}
+                aria-selected={section === key}
+                aria-controls={`section-${key}`}
+                onClick={() => onSection(key)}
+                className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 lg:px-4 ${
+                  section === key ? "seg-active" : "text-slate-400 hover:text-white"
                 }`}
               >
-                {y}
+                <Icon className="h-4 w-4" />
+                <span className="hidden lg:inline">{label}</span>
+                <span className="lg:hidden">{SECTIONS.find((x) => x.key === key)?.short}</span>
               </button>
-            );
-          })}
-        </div>
-      </div>
+            ))}
+          </div>
+        </nav>
 
-      <div className="flex items-center justify-end gap-2 lg:col-start-3">
-        <GreenAIBadge analysisCount={analysisCount} />
-        <ThemeToggle />
-      </div>
-    </header>
+        <div className="flex items-center justify-end gap-2">
+          <div className="relative hidden h-9 sm:block sm:w-[220px] lg:w-[280px]">
+            <MapSearch cities={cities} busy={searchBusy} onPickCity={onPickCity} onPickPlace={onPickPlace} className="!left-0 !right-0 !top-0 !w-full" />
+          </div>
+          <GreenAIBadge analysisCount={analysisCount} />
+          <button
+            type="button"
+            onClick={onToggleBilge}
+            aria-pressed={bilgeOpen}
+            aria-label="Bilge AI asistanını aç/kapat"
+            className={`flex h-9 items-center gap-2 rounded-lg border px-2.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 ${
+              bilgeOpen ? "border-sky-400/70 bg-sky-400/20 text-sky-200" : "border-sky-400/40 bg-sky-400/10 text-sky-300 hover:bg-sky-400/20"
+            }`}
+          >
+            <Bot className="h-4 w-4" />
+            <span className="hidden lg:inline">Bilge AI</span>
+          </button>
+          <ThemeToggle />
+        </div>
+
+        <div className="relative col-span-2 h-9 sm:hidden">
+          <MapSearch cities={cities} busy={searchBusy} onPickCity={onPickCity} onPickPlace={onPickPlace} className="!left-0 !right-0 !top-0 !w-full" />
+        </div>
+      </header>
+
+      {/* Dar ekran: alt gezinti çubuğu */}
+      <nav
+        aria-label="Ana bölümler (mobil)"
+        className="fixed inset-x-0 bottom-0 z-[70] border-t border-slate-800 bg-[color:var(--card)] pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        <div role="tablist" aria-label="Çalışma alanı" className="grid grid-cols-4">
+          {SECTIONS.map(({ key, short, Icon }) => (
+            <button
+              key={key}
+              role="tab"
+              aria-selected={section === key}
+              aria-controls={`section-${key}`}
+              onClick={() => onSection(key)}
+              className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 ${
+                section === key ? "text-emerald-400" : "text-slate-400"
+              }`}
+            >
+              <Icon className="h-5 w-5" />
+              {short}
+            </button>
+          ))}
+        </div>
+      </nav>
+    </>
   );
 }

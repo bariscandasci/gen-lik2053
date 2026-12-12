@@ -34,6 +34,11 @@ body {
   color: var(--ink);
 }
 
+html {
+  /* Görünmez (i) balonları dar ekranda yatay kaydırma oluşturmasın (viewport'a yayılır; sticky bozulmaz). */
+  overflow-x: hidden;
+}
+
 body {
   min-height: 100vh;
 }
