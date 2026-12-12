@@ -864,9 +864,10 @@ export function projectTrajectory(a: CityAnalysis): ProjectionPoint[] {
 
 export function eraOf(year: number): string {
   if (year <= 1700) return "Küçük Buzul Çağı";
-  if (year <= 1850) return "Küçük Buzul Çağı'nın sonu";
-  if (year <= 1950) return "Sanayi Devrimi";
-  if (year <= 2000) return "Büyük İvme · nüfus ve fosil yakıt";
+  if (year < 1850) return "Küçük Buzul Çağı'nın sonu";
+  if (year < 1940) return "1850–1900 sıcaklık referans dönemi";
+  if (year < 1970) return "ERA5 gözlem dönemi · Büyük İvme";
+  if (year < 2000) return "Küresel ısınmanın belirginleştiği dönem";
   if (year < TODAY_YEAR) return "Hızlı ısınma dönemi";
   if (year === TODAY_YEAR) return "Bugün";
   return "Gelecek tahmini";
@@ -875,7 +876,8 @@ export function eraOf(year: number): string {
 /** Seçilen yılın veri niteliği: kullanıcıya neyin ölçüm, neyin model olduğunu açıkça söyler. */
 export function dataQuality(year: number): { label: string; tone: "past" | "now" | "future" } {
   if (year < 1850) return { label: "Paleo-iklim yeniden yapılandırması · belirsizlik yüksek", tone: "past" };
-  if (year < TODAY_YEAR) return { label: "Gözlem eğilimlerinden türetilmiş model", tone: "past" };
+  if (year < 1940) return { label: "1850–1900 referans dönemi · yeniden yapılandırma", tone: "past" };
+  if (year < TODAY_YEAR) return { label: "ERA5 yeniden analizi · 1940 sonrası model-veri", tone: "past" };
   if (year === TODAY_YEAR) return { label: "Bugün · canlı veri", tone: "now" };
   return { label: "Projeksiyon · belirsizlik yıl ilerledikçe artar", tone: "future" };
 }

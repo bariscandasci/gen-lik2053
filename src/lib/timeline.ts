@@ -10,9 +10,60 @@ const ERA_YEARS = [1453, 1940, 2026, 2053];
 const ERA_POS = [0, 40, 75, 100];
 
 export const ERAS = [
-  { from: 1453, to: 1940, label: "Tarihsel Dönem", sub: "Küçük Buzul Çağı · sanayi öncesi baz çizgisi" },
+  { from: 1453, to: 1940, label: "Tarihsel Dönem", sub: "Küçük Buzul Çağı · 1850–1900 sıcaklık referansı" },
   { from: 1940, to: 2026, label: "Modern Gözlem", sub: "ERA5 yeniden analiz (Open-Meteo Historical)" },
   { from: 2026, to: 2053, label: "CMIP6 Projeksiyon", sub: "SSP5-8.5 vs. Net Sıfır + COP31 uyum" },
+];
+
+/**
+ * Sıcaklık anomalisinin kıyaslandığı referans aralığı.
+ * IPCC AR6, 1850–1900'ü sanayi öncesi referans dönemi olarak kullanır;
+ * "sanayi öncesi" dönemin kendisi ise yaklaşık 1750 öncesine denk gelir.
+ */
+export const REFERENCE_PERIOD = {
+  from: 1850,
+  to: 1900,
+  label: "1850–1900 referans",
+  description:
+    "Grafikteki sıcaklık anomalisinin baz çizgisi. Tek bir 'sanayi devrimi' olayı değil, 50 yıllık bir referans aralığıdır (IPCC AR6). IPCC sanayi öncesi dönemi yaklaşık 1750 öncesi olarak tanımlar.",
+} as const;
+
+export interface ClimateMilestone {
+  year: number;
+  /** Grafikteki kısa etiket */
+  short: string;
+  /** Uzun açıklama (hover) */
+  description: string;
+  kind: "data" | "gas" | "policy";
+}
+
+/** Şehir tarihinden bağımsız, küresel ölçekte iklim verisi/politika dönüm noktaları. */
+export const CLIMATE_MILESTONES: ClimateMilestone[] = [
+  {
+    year: 1940,
+    short: "ERA5 başlangıcı",
+    description:
+      "ERA5 yeniden analizi 1940'ta başlar: grafikteki modern veri çizgisinin başlangıcı. ERA5 doğrudan istasyon gözlemi değil, gözlemleri modelle birleştiren bir yeniden analizdir (Copernicus/C3S).",
+    kind: "data",
+  },
+  {
+    year: 1958,
+    short: "CO₂ ölçüm serisi",
+    description: "Mauna Loa Gözlemevi'nde sürekli CO₂ ölçümleri başladı (NOAA).",
+    kind: "gas",
+  },
+  {
+    year: 1988,
+    short: "IPCC kuruldu",
+    description: "Hükümetlerarası İklim Değişikliği Paneli (IPCC) kuruldu.",
+    kind: "policy",
+  },
+  {
+    year: 2015,
+    short: "Paris Anlaşması",
+    description: "Paris Anlaşması kabul edildi (UNFCCC, COP21).",
+    kind: "policy",
+  },
 ];
 
 export function yearToPos(year: number) {
@@ -66,11 +117,9 @@ export function genericHistory(lat: number): CityHistory {
     regionalFactor: absLat < 23 ? 0.85 : absLat < 45 ? 1.3 : 1.5,
     baseScore: 70,
     profile:
-      "Sanayi öncesi iklim baz çizgisi: küresel Küçük Buzul Çağı yeniden yapılandırması enleme göre bölgesel katsayıyla ölçeklenmiştir. Bu nokta için tarihsel afet kaydı bulunmadığından dayanıklılık endeksi yalnızca iklim ve kentleşme trendini yansıtır.",
-    events: [
-      { year: 1850, title: "Sanayi Devrimi: sanayi öncesi baz çizgisinin sonu", kind: "marker", delta: 0 },
-      { year: 1960, title: "Küresel kentleşme ivmesi", kind: "pressure", delta: 6 },
-    ],
+      "Bu nokta için tarihsel afet kaydı bulunmadığından dayanıklılık endeksi yalnızca iklim eğrisinden türetilir. Sıcaklık anomalisi 1850–1900 referans ortalamasına göre hesaplanır (IPCC AR6); IPCC sanayi öncesi dönemi yaklaşık 1750 öncesi olarak tanımlar. Modern veri çizgisi 1940'ta başlar; ERA5 bir yeniden analizdir, doğrudan istasyon gözlemi değildir.",
+    // Şehre özgü tarihsel olay yok; küresel iklim işaretleri grafikte ayrıca gösterilir.
+    events: [],
   };
 }
 
