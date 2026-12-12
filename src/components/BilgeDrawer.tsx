@@ -21,7 +21,7 @@ function questionsFor(ctx: BilgeContext, city: string): string[] {
     case "climate":
       return [QUICK_QUESTIONS[1], `${city} için en kritik iklim riski hangisi ve neden?`, "Önümüzdeki 30 yılda skor nasıl değişir?"];
     case "plans":
-      return [QUICK_QUESTIONS[0], QUICK_QUESTIONS[2], `${city} için COP31 teklifinde hangi altyapı yatırımı öne çıkmalı?`];
+      return [QUICK_QUESTIONS[0], QUICK_QUESTIONS[2], `${city} için proje teklifinde hangi altyapı yatırımı öne çıkmalı?`];
     case "compare":
       return [QUICK_QUESTIONS[1], `${city} komşu illere göre neden daha riskli ya da daha dirençli?`, QUICK_QUESTIONS[0]];
     default:

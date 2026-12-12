@@ -6,7 +6,7 @@ export const PLAN_SCHEMA = "surhatti.defense-plan/v1";
 const ALIGNMENT_TITLES: Record<SdgTag, string> = {
   "SKH 11": "BM Sürdürülebilir Kalkınma Hedefi 11 · Sürdürülebilir Şehirler ve Topluluklar",
   "SKH 13": "BM Sürdürülebilir Kalkınma Hedefi 13 · İklim Eylemi",
-  COP31: "COP31 Antalya · Yapay Zekâ Taahhüdü (Yeşil YZ)",
+  "Yeşil YZ": "Yeşil YZ · COP31 Antalya Yapay Zekâ Taahhüdü'nden esinlenildi",
 };
 
 export interface PlanExport {

@@ -61,16 +61,14 @@ function GreenAIBadge({ analysisCount }: { analysisCount: number }) {
         aria-expanded={open}
         aria-haspopup="dialog"
         className="flex h-9 items-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-2.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
-        aria-label="Yeşil YZ · COP31"
+        aria-label="Yeşil YZ"
       >
         <Leaf className="h-4 w-4" />
         <span className="hidden xl:inline">Yeşil YZ</span>
-        <span className="hidden text-emerald-300/60 xl:inline">·</span>
-        <span className="hidden xl:inline">COP31</span>
       </button>
       {open && (
         <div role="dialog" aria-label="Yeşil YZ ayrıntıları" className="absolute right-0 top-full z-50 mt-2 w-72 rounded-xl border border-slate-700 bg-slate-950 p-3 shadow-xl">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Yeşil YZ · COP31 Antalya Taahhüdü</div>
+          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Yeşil YZ · düşük su ve enerji ayak izi</div>
           <div className="mt-2 grid grid-cols-2 gap-2 font-mono text-sm text-white">
             <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-2.5 py-2">
               <AnimatedNumber value={stats.waterSavedMl} decimals={1} /> <span className="text-xs text-slate-400">ml su</span>

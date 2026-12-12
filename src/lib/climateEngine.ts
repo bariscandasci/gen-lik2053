@@ -513,7 +513,7 @@ const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
     tags: [
       { tag: "SKH 11", detail: "11.7 Yeşil alana erişim" },
       { tag: "SKH 13", detail: "13.1 Isı dalgasına uyum" },
-      { tag: "COP31", detail: "Uydu termal analizi, hafif YZ" },
+      { tag: "Yeşil YZ", detail: "Uydu termal analizi, hafif YZ" },
     ],
     describe: ({ name, ref }) =>
       `${name} için yaz maksimumunun 2053'te ~${(ref.summerTmaxNormal + MODIFIERS.crisis.dT).toFixed(1)}°C'ye çıkması bekleniyor. YZ, termal uydu verisinden en sıcak %10'luk mahalleleri seçip ağaçlandırma, serin çatı ve gölgeli yürüyüş koridorlarını önceliklendirir; yüzey sıcaklığında 2–4°C düşüş hedeflenir.`,
@@ -531,7 +531,7 @@ const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
     tags: [
       { tag: "SKH 11", detail: "11.5 Afet kayıplarını azaltma" },
       { tag: "SKH 13", detail: "13.1 İklim dirençliliği" },
-      { tag: "COP31", detail: "Doğa temelli çözüm + Yeşil YZ" },
+      { tag: "Yeşil YZ", detail: "Doğa temelli çözüm + Yeşil YZ" },
     ],
     describe: ({ ref }) =>
       `Günlük ${Math.round(ref.rx1day * MODIFIERS.crisis.precipFactor)} mm'ye ulaşabilecek aşırı yağışa karşı geçirgen kaplama, biyo-hendek, yağmur bahçesi ve dere yatağı rehabilitasyonu. YZ destekli drenaj dijital ikizi, taşkın tutma hacmini en kritik havzalara yönlendirir (%${Math.round(ref.imperviousness * 100)} geçirimsiz yüzey hedefi: −%20).`,
@@ -549,7 +549,7 @@ const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
     tags: [
       { tag: "SKH 11", detail: "11.6 Kentsel kaynak verimliliği" },
       { tag: "SKH 13", detail: "13.2 İklim politikası entegrasyonu" },
-      { tag: "COP31", detail: "Düşük su ayak izli YZ" },
+      { tag: "Yeşil YZ", detail: "Düşük su ayak izli YZ" },
     ],
     describe: ({ ref }) =>
       `Su stresi indeksi 2053'te ${Math.min(5, ref.waterStress + MODIFIERS.crisis.waterStressDelta).toFixed(1)}/5'e çıkıyor. Çatı yağmur suyu hasadı, gri su geri kazanımı ve IoT sayaçlarla kayıp-kaçak tespiti; YZ talep tahmini baraj doluluk krizlerini 6 ay önceden öngörür.`,
@@ -567,7 +567,7 @@ const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
     tags: [
       { tag: "SKH 11", detail: "11.5 Afet kayıplarını azaltma" },
       { tag: "SKH 13", detail: "13.1 İklim kaynaklı tehlikelere dayanıklılık" },
-      { tag: "COP31", detail: "Doğa temelli çözümler ve erken uyarı" },
+      { tag: "Yeşil YZ", detail: "Doğa temelli çözümler ve erken uyarı" },
     ],
     describe: ({ name, ref }) => {
       const province = ref.air?.province ?? null;
@@ -588,7 +588,7 @@ const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
     tags: [
       { tag: "SKH 11", detail: "11.6 Kentlerde hava kalitesi" },
       { tag: "SKH 13", detail: "13.2 İklim ve hava kalitesi ortak yararı" },
-      { tag: "COP31", detail: "Temiz hava & iklim ortak yararı" },
+      { tag: "Yeşil YZ", detail: "Temiz hava & iklim ortak yararı" },
     ],
     describe: ({ name, ref }) => {
       const province = ref.air?.province ?? null;
@@ -610,7 +610,7 @@ const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
     tags: [
       { tag: "SKH 11", detail: "11.5 Afet kayıplarını azaltma" },
       { tag: "SKH 13", detail: "13.3 Farkındalık & erken uyarı" },
-      { tag: "COP31", detail: "Antalya YZ Taahhüdü · Yeşil YZ" },
+      { tag: "Yeşil YZ", detail: "Antalya YZ Taahhüdü · Yeşil YZ" },
     ],
     describe: ({ name }) =>
       `Open-Meteo canlı akışı ve yerel sensörlerle ${name} için sel, sıcak hava dalgası ve fırtına uyarıları 72 saat önceden, mahalle ölçeğinde. BM "Herkes için Erken Uyarı" hedefiyle uyumlu; uç cihazda çalışan hafif model, bulut LLM'e göre ~%99 daha az enerji harcar.`,
@@ -640,7 +640,7 @@ function riskMultiplier(t: ActionTemplate, crisisRisks: Record<RiskKey, RiskBrea
 }
 
 /**
- * COP31 bütçe optimizatörü: bütçeyi 0,5 M$'lık dilimlerle, o anda marjinal faydası
+ * Bütçe optimizatörü: bütçeyi 0,5 M$'lık dilimlerle, o anda marjinal faydası
  * (önlenen hasar) en yüksek eyleme verir. Fayda eğrisi azalan getirili olduğu için
  * bu açgözlü yöntem içbükey problemde optimum dağıtımı bulur.
  */
@@ -954,7 +954,7 @@ export async function analyzeLocation(target: AnalyzeTarget): Promise<CityAnalys
  * Seçilen yıl için tam skor ve alt risk dökümü.
  * - Yıl ≤ 2026: geçmiş modeli (yol seçimi etkisiz).
  * - Yıl > 2026: `path` ile kriz ya da SurHattı planı; plan etkisi hızlı başlar, 2053'te tam olur.
- *   Plan etkisi COP31 bütçe optimizatörünün her eyleme ayırdığı tutardan (`plan.actions[i].amountM`)
+ *   Plan etkisi bütçe optimizatörünün her eyleme ayırdığı tutardan (`plan.actions[i].amountM`)
  *   aynı doygunluk formülüyle yeniden kurulur; bütçe değişince uçlar yine hazır senaryoyla birebir kalır.
  * 2026, 2053-kriz ve 2053-dirençli uçları hazır senaryo sonuçlarıyla birebir aynıdır.
  */
