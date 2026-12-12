@@ -152,6 +152,15 @@ try {
 } catch {}
 
 if (-not $already) {
+  # safetensors dosyalari kopyala-yaz (copy-on-write) olarak eslenir; Windows dosya boyutu kadar sanal bellek ayirir.
+  $weightsBytes = (Get-ChildItem (Join-Path $ModelDir "*.safetensors") -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+  $os = Get-CimInstance Win32_OperatingSystem
+  $commitLimit = [double]$os.TotalVirtualMemorySize * 1KB
+  $needed = [double]$weightsBytes + 12GB
+  if ($weightsBytes -and $commitLimit -lt $needed) {
+    Write-Host ("  UYARI: Sanal bellek sinirlari dar olabilir: {0:N1} GB mevcut, onerilen en az {1:N1} GB." -f ($commitLimit / 1GB), ($needed / 1GB)) -ForegroundColor Yellow
+    Write-Host "  'os error 1450' alirsaniz sayfalama dosyasini buyutun: Gelismis sistem ayarlari > Performans > Gelismis > Sanal bellek" -ForegroundColor Yellow
+  }
   $proc = Start-Process cmd -ArgumentList "/k", "title Bilge-9B && `"$venvPy`" `"$serverPy`"" -WorkingDirectory $ModelDir -PassThru
   Write-Host "  Model 4-bit NF4 ile yukleniyor; ilk acilis birkac dakika surebilir..."
   $deadline = (Get-Date).AddMinutes($ReadyTimeoutMin)
