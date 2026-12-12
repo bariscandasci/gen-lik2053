@@ -1,3 +1,4 @@
+import { memoEpoch } from "@/lib/dataEpoch";
 import { PM25_FIRST_YEAR, PM25_LAST_YEAR, PM25_MONTHLY } from "@/data/pm25";
 import { TURKEY_PROVINCES } from "@/data/turkeyProvinces";
 
@@ -60,10 +61,10 @@ export interface Pm25Point {
   national: number;
 }
 
-const NATIONAL: number[] = (() => {
+const national = memoEpoch((): number[] => {
   const n = (PM25_LAST_YEAR - PM25_FIRST_YEAR + 1) * 12;
   return Array.from({ length: n }, (_, i) => r1(PM25_PROVINCES.reduce((a, p) => a + PM25_MONTHLY[p][i], 0) / PM25_PROVINCES.length));
-})();
+});
 
 /** Bir ilin 2013–2026 aylık serisi ve Türkiye (81 il) ortalaması. */
 export function pm25Series(province: string): Pm25Point[] {
@@ -71,7 +72,7 @@ export function pm25Series(province: string): Pm25Point[] {
   return s.map((value, i) => {
     const year = PM25_FIRST_YEAR + Math.floor(i / 12);
     const month = (i % 12) + 1;
-    return { i, year, month, label: `${MONTH_SHORT[month - 1]} ${year}`, value, national: NATIONAL[i] };
+    return { i, year, month, label: `${MONTH_SHORT[month - 1]} ${year}`, value, national: national()[i] };
   });
 }
 
@@ -80,7 +81,7 @@ export function pm25Annual(province: string): { year: number; value: number; nat
   return PM25_YEARS.map((y) => {
     const v = pm25Value(province, y, 0) ?? 0;
     const base = (y - PM25_FIRST_YEAR) * 12;
-    const nat = r1(NATIONAL.slice(base, base + 12).reduce((a, b) => a + b, 0) / 12);
+    const nat = r1(national().slice(base, base + 12).reduce((a, b) => a + b, 0) / 12);
     return { year: y, value: v, national: nat };
   });
 }
@@ -181,7 +182,7 @@ function interpRatio(year: number): number {
 
 const NAT_ANNUAL: number[] = PM25_YEARS.map((y) => {
   const base = (y - PM25_FIRST_YEAR) * 12;
-  return NATIONAL.slice(base, base + 12).reduce((a, b) => a + b, 0) / 12;
+  return national().slice(base, base + 12).reduce((a, b) => a + b, 0) / 12;
 });
 
 interface ProvinceStats {
@@ -199,7 +200,7 @@ function statsFor(province: string | null): ProvinceStats {
   const hit = STATS.get(key);
   if (hit) return hit;
   const annual = key === "__TR__" ? NAT_ANNUAL : PM25_YEARS.map((y) => pm25Value(key, y, 0) ?? 0);
-  const monthly = key === "__TR__" ? NATIONAL : PM25_MONTHLY[key];
+  const monthly = key === "__TR__" ? national() : PM25_MONTHLY[key];
   let ratioSum = 0;
   PM25_YEARS.forEach((_, yi) => ratioSum += Math.max(...monthly.slice(yi * 12, yi * 12 + 12)) / Math.max(annual[yi], 0.1));
   const n = annual.length;
@@ -226,7 +227,7 @@ function statsFor(province: string | null): ProvinceStats {
  */
 export function estimatePm25(province: string | null, year: number, opts: { dT?: number; policy?: number } = {}): Pm25Estimate {
   const st = statsFor(province);
-  const monthly = province && PM25_MONTHLY[province] ? PM25_MONTHLY[province] : NATIONAL;
+  const monthly = province && PM25_MONTHLY[province] ? PM25_MONTHLY[province] : national();
   if (isPm25Year(year)) {
     const yi = year - PM25_FIRST_YEAR;
     return { annual: st.annual[yi], peak: Math.max(...monthly.slice(yi * 12, yi * 12 + 12)), kind: "measured" };

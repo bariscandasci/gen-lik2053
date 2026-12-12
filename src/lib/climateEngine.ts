@@ -1,5 +1,6 @@
 import { PRESET_BY_ID, PRESET_CITIES } from "@/data/presetCities";
 import { genericHotspots, rankHotspots } from "@/lib/hotspots";
+import { currentEpoch } from "@/lib/dataEpoch";
 import { estimateWind, windMeanToRisk, windPeakToRisk } from "@/lib/wind";
 import { floodBase, floodDelta, floodRecordsOrEstimate, isFloodYear } from "@/lib/flood";
 import { droughtBase, droughtMonthsOrClimate, droughtStressDelta, isDroughtYear } from "@/lib/drought";
@@ -142,10 +143,15 @@ const SUBSIDENCE_ONSET_YEARS = 56;
  */
 const anchorDt = (year: number) => (interp(TEMP_ANOMALY, year) - interp(TEMP_ANOMALY, TODAY_YEAR)) * LAND_WARMING_FACTOR;
 const OFFSETS = new Map<string, number>();
+let offsetsEpoch = 0;
 
 /** 1980 öncesi için çapa eğrisini, 1980–1989 gözlenen ortalamaya bağlayan il ofseti (°C). */
 function backcastOffset(province: string | null): number {
   const key = province ?? "__TR__";
+  if (offsetsEpoch !== currentEpoch()) {
+    OFFSETS.clear();
+    offsetsEpoch = currentEpoch();
+  }
   const hit = OFFSETS.get(key);
   if (hit !== undefined) return hit;
   let a = 0;
