@@ -4,7 +4,7 @@ import { BellRing, Calculator, Castle, CheckCircle2, Download, Droplets, Globe2,
 import { useMemo } from "react";
 import { GREEN_AI, RISK_META, greenAISavings } from "@/lib/climateEngine";
 import { estimateCosts, workBreakdown } from "@/lib/costModel";
-import type { CostLine } from "@/lib/costModel";
+import type { CostLine, WorkLine } from "@/lib/costModel";
 import { downloadPlanJson } from "@/lib/planExport";
 import { PRESET_BY_ID } from "@/data/presetCities";
 import { BilgeBadge, BilgeStatusLine, useBilgeStrategy } from "@/components/BilgeUi";
@@ -41,6 +41,12 @@ const fmtQty = (v: number, unit: string) => {
 };
 const fmtUsd = (v: number) => `${v.toLocaleString("tr-TR", { maximumFractionDigits: v >= 100 ? 0 : 2 })} $`;
 
+const WORK_BASIS: Record<WorkLine["basis"], { text: string; cls: string; hint: string }> = {
+  kaynak: { text: "kaynaktan", cls: "border-emerald-400/50 text-emerald-300", hint: "Birim fiyat bir kaynaktan alındı" },
+  turetme: { text: "kaynaktan türetme", cls: "border-sky-400/50 text-sky-300", hint: "Birim fiyat kaynak rakamlarından hesaplandı" },
+  varsayim: { text: "ekip varsayımı", cls: "border-amber-400/60 text-amber-300", hint: "Bu birim fiyat için kaynak bulunamadı; ekip varsayımıdır" },
+};
+
 function WorkList({ actionId, amountM, costIndex }: { actionId: string; amountM: number; costIndex: number }) {
   const bill = workBreakdown(actionId, amountM, costIndex);
   if (!bill) return null;
@@ -57,7 +63,14 @@ function WorkList({ actionId, amountM, costIndex }: { actionId: string; amountM:
             <p className="text-[10px] leading-snug text-slate-400">{l.spec}</p>
             <p className="font-mono text-[10px] text-slate-500">
               {fmtQty(l.quantity, l.unit)} {l.unit} × {fmtUsd(l.unitUsd)}
+              <span
+                className={`ml-1.5 rounded border px-1 py-px font-sans text-[9px] ${WORK_BASIS[l.basis].cls}`}
+                title={[l.note, l.sources.length ? "Kaynaklar sayfasında: " + l.sources.join(", ") : ""].filter(Boolean).join(" · ") || WORK_BASIS[l.basis].hint}
+              >
+                {WORK_BASIS[l.basis].text}
+              </span>
             </p>
+            {l.note && <p className="text-[10px] leading-snug text-slate-500">{l.note}</p>}
           </li>
         ))}
       </ul>

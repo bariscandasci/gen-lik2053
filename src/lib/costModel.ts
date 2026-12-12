@@ -367,6 +367,10 @@ export interface WorkLine {
   /** Maliyet endeksi uygulanmış birim fiyat (USD). */
   unitUsd: number;
   amountM: number;
+  /** Birim fiyatın dayanağı: kaynaktan, kaynaktan türetme ya da ekip varsayımı. */
+  basis: Basis;
+  sources: SourceId[];
+  note?: string;
 }
 
 export interface WorkBreakdown {
@@ -390,6 +394,45 @@ interface DensityPart {
   unitUsd: number;
   unit: string;
 }
+
+/**
+ * İş kalemi birim fiyatlarının dayanağı (kalem adına göre). Burada olmayan kalem ekip varsayımıdır.
+ * Yalnızca bir kaynakta gerçekten gördüğümüz rakamlar "kaynak"/"turetme" olur; geri kalanı açıkça varsayımdır.
+ */
+const PART_META: Record<string, { basis: Basis; sources?: SourceId[]; note?: string }> = {
+  "Rüzgâr perdesi": { basis: "turetme", sources: ["treepeople-la-trees"], note: "760 $/ağaç (40 yıllık) × 2 sıra ÷ 4 m aralık = 380 $/m." },
+  "Koridor ağaçlandırması": { basis: "turetme", sources: ["treepeople-la-trees"], note: "Los Angeles yıllık ≈19 $ × 40 yıl = 760 $/ağaç." },
+  "Yeşil kuşak": { basis: "turetme", sources: ["treepeople-la-trees"], note: "Serin koridorla aynı 760 $/ağaç." },
+  "Çatı ve cephe sabitleme": {
+    basis: "kaynak",
+    sources: ["ibhs-roof-strap"],
+    note: "IBHS: çatıyı temele bağlamak konut/küçük işyeri başına 1.500–2.000 $'ın altında; üst sınır alındı (ABD, doğrulanacak).",
+  },
+  "Anemometre istasyonu": {
+    basis: "kaynak",
+    sources: ["nsw-dpi-aws"],
+    note: "Paket fiyatı: sıcaklık, nem, rüzgâr, yağış ve telemetri dahil ≈6.500 $. Yalnız rüzgâr sensörü daha ucuz olabilir.",
+  },
+  "Serin çatı": {
+    basis: "varsayim",
+    sources: ["lbnl-cool-roof"],
+    note: "LBNL aralığı ≈5–48 $/m² (yalnız malzeme). 28 $/m² bu aralığın içinde, işçilik dahil ekip seçimidir.",
+  },
+  "Mahalle hava sensörü": {
+    basis: "turetme",
+    sources: ["clarity-lcs"],
+    note: "Düşük maliyetli sensör 100–500 $ + yıllık işletme 0–200 $ × 5 yıl; üst uç (≈1.500 $). Referans sınıfı monitör 15.000–40.000 $.",
+  },
+  "Yaşayan kıyı kuşağı": {
+    basis: "varsayim",
+    sources: ["noaa-living-shoreline"],
+    note: "NOAA aralığı ≈3,3–16 M$/km. 1,2 M$/km bu aralığın altında kalır; maliyet düşük tahmin edilmiş olabilir.",
+  },
+};
+const metaOf = (name: string) => {
+  const m = PART_META[name];
+  return { basis: (m?.basis ?? "varsayim") as Basis, sources: (m?.sources ?? []) as SourceId[], note: m?.note };
+};
 
 const SPONGE_PER_KM2: DensityPart[] = [
   {
@@ -465,21 +508,21 @@ const SHARE_RECIPES: Record<string, { basis: string; parts: SharePart[] }> = {
     ],
   },
   "wind-shield": {
-    basis: "Fon dört işe bölünür. Ağaç sırasının birim fiyatı, 4 m aralıklı çift sıra ve 760 $/ağaç yaşam döngüsünden türetilir (380 $/m). Paylar ekip varsayımıdır.",
+    basis: "Fon dört işe bölünür. Ağaç sırasının birim fiyatı, 4 m aralıklı çift sıra ve 760 $/ağaç yaşam döngüsünden türetilir (380 $/m). Çatı sabitleme ve istasyon fiyatı kaynaklıdır. Bakım fiyatı ve tüm paylar ekip varsayımıdır.",
     parts: [
       { name: "Rüzgâr perdesi", spec: "Hakim rüzgara dik çift ağaç sırası. Sıra yüksekliği bina saçağını geçecek tür seçimi.", share: 0.45, unitUsd: 380, unit: "m" },
       { name: "Çatı ve cephe sabitleme", spec: "Çatı kaplaması, baca ve sundurma bağlantılarının fırtına kontrolü ve sıkılaştırma.", share: 0.3, unitUsd: 1_800, unit: "yapı" },
-      { name: "Anemometre istasyonu", spec: "10 m rüzgar hızı ve yönü. Fırtına eşiğini mahalle uyarı ağına verir.", share: 0.15, unitUsd: 4_200, unit: "istasyon" },
+      { name: "Anemometre istasyonu", spec: "10 m rüzgar hızı ve yönü. Fırtına eşiğini mahalle uyarı ağına verir.", share: 0.15, unitUsd: 6_500, unit: "istasyon" },
       { name: "Perde bakımı, beş yıl", spec: "Kayıp fidanın yenilenmesi ve ilk yılların sulaması. Metre başına yıllık tutar.", share: 0.1, unitUsd: 12, unit: "m-yıl" },
     ],
   },
   "clean-air-ring": {
-    basis: "Fon dört işe bölünür. Ağaç birim fiyatı serin koridor ile aynı 760 $'dır. Kamera, ısı pompası desteği ve sensör fiyatları ile paylar ekip varsayımıdır.",
+    basis: "Fon dört işe bölünür. Ağaç birim fiyatı serin koridor ile aynı 760 $'dır. Sensör fiyatı kaynak aralığının üst ucundan türetilmiştir. Kamera, ısı pompası desteği ve paylar ekip varsayımıdır.",
     parts: [
       { name: "Düşük emisyon denetimi", spec: "Kuşak girişinde plaka okuma ve egzoz denetim kamerası. Kışın tepe saatte ağır taşıtı sınırlar.", share: 0.25, unitUsd: 8_000, unit: "kamera" },
       { name: "Isı pompası dönüşümü", spec: "Kömür veya odun sobasının yerine ısı pompası için hane başı destek. Tam cihaz bedeli değildir.", share: 0.4, unitUsd: 4_500, unit: "hane" },
       { name: "Yeşil kuşak", spec: "Rüzgar koridorunu kapatmayan ağaç sırası. Kış inversiyonunda sokak kanyonunu havalandıracak aralık.", share: 0.25, unitUsd: 760, unit: "ağaç" },
-      { name: "Mahalle hava sensörü", spec: "PM2.5 ölçer. Kış tepe saatini öğrenip mahalle uyarısını üretir.", share: 0.1, unitUsd: 3_200, unit: "sensör" },
+      { name: "Mahalle hava sensörü", spec: "PM2.5 ölçer. Kış tepe saatini öğrenip mahalle uyarısını üretir.", share: 0.1, unitUsd: 1_500, unit: "sensör" },
     ],
   },
   "golden-horn-chain": {
@@ -518,6 +561,7 @@ function fromShares(amountM: number, costIndex: number, parts: SharePart[]): Wor
         unitUsd,
         amountM: lineAmount,
         quantity: unitUsd > 0 ? (lineAmount * 1e6) / unitUsd : 0,
+        ...metaOf(p.name),
       };
     }),
   );
@@ -536,7 +580,7 @@ export function workBreakdown(actionId: string, amountM: number, costIndex: numb
       SPONGE_PER_KM2.map((p) => {
         const unitUsd = p.unitUsd * costIndex;
         const quantity = p.perKm2 * km2;
-        return { name: p.name, spec: p.spec, unit: p.unit, unitUsd, quantity, amountM: (quantity * unitUsd) / 1e6 };
+        return { name: p.name, spec: p.spec, unit: p.unit, unitUsd, quantity, amountM: (quantity * unitUsd) / 1e6, ...metaOf(p.name) };
       }),
     );
     const kmLabel = km2.toLocaleString("tr-TR", { maximumFractionDigits: km2 < 10 ? 2 : 1 });
