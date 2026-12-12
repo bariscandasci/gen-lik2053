@@ -20,7 +20,7 @@
 8. [İklim Uyum Proje Bütçesi ve ROI motoru](#iklim-uyum-proje-bütçesi-ve-roi-motoru)
 9. [Nokta atışı mikro bölge hedefleme](#nokta-atışı-mikro-bölge-hedefleme)
 10. [600 Yıllık Zaman İkizi (1453–2053)](#600-yıllık-zaman-ikizi-14532053)
-11. [Proje Teklif Özeti](#proje-teklif-özeti)
+11. [Proje Teklif Özeti](#proje-teklif-özeti) · [PDF Rapor](#pdf-rapor-rapor)
 12. [Yeşil YZ ve su ayak izi sayacı](#yeşil-yz-ve-su-ayak-izi-sayacı)
 13. [SKH 11, SKH 13 ve Yeşil YZ uyumu](#skh-11-skh-13-ve-yeşil-yz-uyumu)
 14. [Sınırlamalar ve yol haritası](#sınırlamalar-ve-yol-haritası)
@@ -207,6 +207,7 @@ npm run test:watch
 | `geo.test.ts` | `provinceAt` (kıyı toleransı dahil), Türkçe arama, `tr-provinces.json` çözme ve doğrulama |
 | `remoteData.test.ts` | Supabase yük doğrulaması: eksik il, yanlış uzunluk, sayı olmayan değer reddedilir (gömülü veriye düşme güvencesi) |
 | `provinceScores.test.ts` | İl katmanları ve 81 il tahmini |
+| `reportUrl.test.ts` | `/rapor` adresinin parametreleri (hazır şehir, özel nokta, `print`, `demo`) |
 
 `.github/workflows/ci.yml` her PR'da ve `main`'e push'ta `npm run typecheck`, `npm run lint`, `npm test` ve `npm run build` çalıştırır; biri başarısız olursa PR kırmızı olur. Veri dosyalarını (CSV → `src/data/*`) ya da skor formüllerini değiştirirsen testler ilgili sabitleri (dizi uzunlukları, ağırlıklar) yakalar.
 
@@ -597,6 +598,20 @@ Sağ panelin altındaki **"Proje Teklif Özeti Oluştur"** düğmesi, kurumsal f
 8. SKH 11 / SKH 13 / Yeşil YZ uyumu ve varsayımlar
 
 **Panoya kopyala** düz metin sürümünü kopyalar. **Yazdır / PDF** yalnızca rapor alanını açık renkli bir sayfa düzeniyle yazdırır (`@media print`). Escape tuşu pencereyi kapatır.
+
+
+### PDF Rapor (`/rapor`)
+
+**Savunma Planları** sekmesindeki **"PDF Rapor"** düğmesi, seçili şehir (ya da haritadan seçilen nokta), yıl, yol ve bütçe için A4 düzeninde, tema bağımsız (her zaman açık zemin) bir rapor sayfasını yeni sekmede açar ve yazdırma penceresini kendiliğinden getirir; hedef olarak **PDF olarak kaydet** seçilir. Ek bağımlılık yoktur (tarayıcının yazdırma motoru kullanılır; Türkçe karakterler ve vektör grafikler korunur).
+
+1. Özet: seçili yıl skoru, 2026 / 2053 kriz / 2053 plan skorları, plan kazancı, önlenen hasar
+2. Risk dökümü: 5 risk, ağırlık, skora katkı ve her riskin veri niteliği (ölçüm / geri tahmin / senaryo tahmini)
+3. Projeksiyon (2026 → 2053), risk radarı ve ilin PM2.5 serisi
+4. Savunma planı eylemleri, SKH uyumu ve öncelikli mikro bölgeler
+5. Maliyet tahmini (düşük / beklenen / yüksek, işletme-bakım)
+6. Yöntem, sınırlamalar ve skoru besleyen veri kaynakları
+
+Adres parametreleri uygulamanınkilerle aynıdır: `/rapor?city=izmir&year=2053&path=resilient&budget=90` ya da `/rapor?pt=37.03,27.43&label=Bodrum`. `print=1` yazdırma penceresini açar, `demo=1` ağ çağrısı yapmaz. Rapor önce önbellek/çevrimdışı veriyle çizilir, ardından (en çok 6 sn) canlı Open-Meteo verisiyle yenilenir.
 
 ---
 
