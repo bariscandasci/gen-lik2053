@@ -27,9 +27,8 @@ function Row({ l }: { l: CostLine }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="text-sm font-bold text-white">{l.title}</div>
-          <div className="text-[11px] text-slate-400">
-            Kapsam ≈ <b className="text-slate-200">{fmt(l.scope, l.scope < 10 ? 1 : 0)}</b> {l.item.unitLabel}
-          </div>
+          <div className="font-mono text-[11px] text-slate-300">{l.calcLabel}</div>
+          <div className="text-[11px] text-slate-400">{l.scopeNote}</div>
         </div>
         <div className="text-right font-mono">
           <div className="text-sm font-black text-amber-200">{money(l.baseM)} M$</div>
@@ -40,6 +39,7 @@ function Row({ l }: { l: CostLine }) {
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px]">
         <span className={`chip ${b.cls}`}>{b.text}</span>
+        <span className="text-slate-400">COP31 fon payı {money(l.allocatedM)} M$</span>
         {l.opexM > 0 && (
           <span className="text-slate-400">
             işletme ≈ {money(l.opexM)} M$/yıl <span className="text-amber-300/80">(varsayım %{l.item.opexPct})</span>
@@ -93,8 +93,8 @@ export default function CostEstimate({ analysis, offline }: { analysis: CityAnal
         <BilgeBadge />
       </div>
       <p className="mt-1 text-[11px] text-slate-400">
-        Her önlemin kapsamı ve maliyet aralığı, kaynaklı birim maliyetlerle {analysis.shortName} maliyet endeksine (×{fmt(analysis.costIndex, 2)}) göre hesaplanır. Rakamları YZ
-        üretmez; Bilge-9B yalnızca gerekçelendirir.
+        Kapsam, mikro bölge kaydından ya da {analysis.shortName} iklim göstergelerinden gelir; tutar birim fiyat × maliyet endeksidir (×{fmt(analysis.costIndex, 2)}). COP31 fon
+        payı ayrıdır. Rakamları YZ üretmez; Bilge-9B yalnızca gerekçelendirir.
       </p>
 
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
@@ -127,8 +127,8 @@ export default function CostEstimate({ analysis, offline }: { analysis: CityAnal
         )}
         {(job.phase === "fallback" || job.phase === "idle") && (
           <p className="text-xs leading-relaxed text-slate-300">
-            Beklenen maliyet, optimizatörün ayırdığı tutara eşittir; aralık, birim maliyet belirsizliğini gösterir. En geniş aralık, kaynaklarda çok farklı değerler görülen kalemlerdedir
-            (kıyı koruma, depolama). Bu bir ön fizibilite tahminidir; kesin proje bütçesi değildir.
+            Beklenen tutar, kapsamın birim fiyatla çarpımıdır; aralık, birim maliyetteki kaynak farkını gösterir. COP31 fonu bu tutarın yalnızca bir dilimini karşılayabilir. Bu bir ön
+            fizibilite tahminidir; kesin proje bütçesi değildir.
           </p>
         )}
       </div>
