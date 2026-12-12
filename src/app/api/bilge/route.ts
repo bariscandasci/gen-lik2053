@@ -67,7 +67,10 @@ function parseMessages(input: unknown): ChatMessage[] | null {
 const clampNum = (v: unknown, min: number, max: number, fallback: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
 
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const GEMINI_BASE = process.env.GEMINI_API_BASE || "https://generativelanguage.googleapis.com/v1beta";
+// GEMINI_MODEL tanımlıysa o kullanılır; yoksa varsayılan denenir, 404 (model yok/kaldırıldı) olursa ListModels ile güncel bir Flash modeli seçilir.
+let geminiModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+let geminiModelResolved = false;
 const GEMINI_TIMEOUT_MS = 20_000;
 const GEMINI_MAX_TOKENS = 400;
 const geminiKey = () => process.env.GEMINI_API_KEY || "";
@@ -86,6 +89,27 @@ export async function GET() {
   }
 }
 
+const modelUrl = (model: string) => `${GEMINI_BASE}/models/${encodeURIComponent(model)}:generateContent`;
+
+/** Anahtarın erişebildiği modeller arasından, generateContent destekleyen en yeni kararlı Flash modelini seçer. */
+async function discoverGeminiModel(key: string): Promise<string | null> {
+  try {
+    const res = await fetch(`${GEMINI_BASE}/models?pageSize=200`, { headers: { "x-goog-api-key": key }, cache: "no-store", signal: AbortSignal.timeout(8000) });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !Array.isArray(data?.models)) return null;
+    const candidates = (data.models as { name?: string; supportedGenerationMethods?: string[] }[])
+      .filter((m) => m.name && m.supportedGenerationMethods?.includes("generateContent"))
+      .map((m) => (m.name as string).replace(/^models\//, ""))
+      .filter((n) => /flash/i.test(n) && !/(image|tts|live|audio|embedding|exp|preview|thinking|robotics|computer)/i.test(n));
+    const version = (n: string) => Number(n.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? 0);
+    const rank = (n: string) => version(n) * 10 - (/lite/i.test(n) ? 1 : 0);
+    candidates.sort((a, b) => rank(b) - rank(a));
+    return candidates[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Google Gemini (ücretsiz AI Studio API) ile hızlı yanıt. Anahtar yalnızca sunucuda, `x-goog-api-key` başlığında. */
 async function geminiCompletion(messages: ChatMessage[], payload: Record<string, unknown>) {
   const key = geminiKey();
@@ -95,37 +119,57 @@ async function geminiCompletion(messages: ChatMessage[], payload: Record<string,
   const contents = messages
     .filter((m) => m.role !== "system")
     .map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
-  const cacheKey = typeof payload.cache_key === "string" && payload.cache_key ? `gemini|${payload.cache_key}|${GEMINI_MODEL}` : null;
+  const cacheKey = typeof payload.cache_key === "string" && payload.cache_key ? `gemini|${payload.cache_key}` : null;
   const cached = cacheKey ? cacheGet(cacheKey) : null;
   if (cached) return NextResponse.json({ ...cached, cached: true });
 
-  try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`, {
+  const generationConfig = {
+    maxOutputTokens: Math.round(clampNum(payload.max_tokens, 1, GEMINI_MAX_TOKENS, 300)),
+    temperature: clampNum(payload.temperature, 0, 1.5, 0.5),
+  };
+  const call = (model: string, thinkingOff: boolean) =>
+    fetch(modelUrl(model), {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
         ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
         contents,
-        generationConfig: {
-          maxOutputTokens: Math.round(clampNum(payload.max_tokens, 1, GEMINI_MAX_TOKENS, 300)),
-          temperature: clampNum(payload.temperature, 0, 1.5, 0.5),
-          // Kısa yanıt için "düşünme" belirteçlerini kapat (2.5 serisinde varsayılan açık olabilir).
-          thinkingConfig: { thinkingBudget: 0 },
-        },
+        // Kısa yanıt için "düşünme" belirteçleri kapatılır (desteklemeyen modellerde 400 dönerse o çağrı bunsuz tekrarlanır).
+        generationConfig: thinkingOff ? { ...generationConfig, thinkingConfig: { thinkingBudget: 0 } } : generationConfig,
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
     });
+
+  try {
+    let res = await call(geminiModel, true);
+    if (res.status === 400) res = await call(geminiModel, false);
+    if (res.status === 404 && !geminiModelResolved) {
+      geminiModelResolved = true; // yalnızca bir kez keşfet
+      const found = await discoverGeminiModel(key);
+      if (found && found !== geminiModel) {
+        console.warn(`[bilge] Gemini modeli bulunamadı (${geminiModel}); ${found} kullanılacak`);
+        geminiModel = found;
+        res = await call(geminiModel, true);
+        if (res.status === 400) res = await call(geminiModel, false);
+      }
+    }
     const data = await res.json().catch(() => null);
     if (!res.ok || !data) {
+      const detail: string = String(data?.error?.message ?? "").slice(0, 160);
+      console.error(`[bilge] Gemini ${res.status} (${geminiModel}): ${detail}`);
       const msg =
-        res.status === 429 ? "Gemini ücretsiz kotası doldu (biraz bekleyin)" : res.status === 400 || res.status === 403 ? "Gemini anahtarı geçersiz ya da izinli değil" : `Gemini ${res.status} döndürdü`;
-      return NextResponse.json({ error: msg }, { status: 502 });
+        res.status === 429
+          ? "Gemini ücretsiz kotası doldu (biraz bekleyin)"
+          : res.status === 400 || res.status === 401 || res.status === 403
+            ? "Gemini anahtarı geçersiz ya da bu API için izinli değil"
+            : `Gemini ${res.status} döndürdü`;
+      return NextResponse.json({ error: detail ? `${msg} — ${detail}` : msg }, { status: 502 });
     }
     const parts: { text?: string }[] = data.candidates?.[0]?.content?.parts ?? [];
     const content = parts.map((p) => p.text ?? "").join("").trim();
     if (!content) return NextResponse.json({ error: "Gemini boş yanıt döndürdü (içerik filtresi olabilir)" }, { status: 502 });
-    const result = { model: GEMINI_MODEL, engine: "gemini", content, finishReason: data.candidates?.[0]?.finishReason ?? null, usage: data.usageMetadata ?? null };
+    const result = { model: geminiModel, engine: "gemini", content, finishReason: data.candidates?.[0]?.finishReason ?? null, usage: data.usageMetadata ?? null };
     if (cacheKey) cacheSet(cacheKey, result);
     return NextResponse.json({ ...result, cached: false });
   } catch (e) {
