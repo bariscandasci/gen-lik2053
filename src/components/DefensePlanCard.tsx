@@ -8,6 +8,7 @@ import type { CostLine, WorkLine } from "@/lib/costModel";
 import { downloadPlanJson } from "@/lib/planExport";
 import { PRESET_BY_ID } from "@/data/presetCities";
 import CarbonCard from "@/components/CarbonCard";
+import { profileFor } from "@/lib/planProfile";
 import { LongTermCostCard, PlanChecksCard, SustainabilityRow, WaterLine } from "@/components/SustainabilityParts";
 import { planChecks } from "@/lib/planChecks";
 import { ACTION_CARBON_SOURCES, actionCarbon, parsePopulation } from "@/data/carbon";
@@ -233,6 +234,14 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
   const applied = time.year > 2026 && time.path === "resilient";
   const preset = PRESET_BY_ID[analysis.id];
   const plan = analysis.plan;
+  const carbonPeople = (() => {
+    const preset = analysis.isPreset ? parsePopulation(PRESET_BY_ID[analysis.id]?.population) : null;
+    if (preset) return { people: preset, basis: "şehir nüfusu" };
+    const prov = analysis.reference.air?.province ?? null;
+    const prof = profileFor(prov);
+    if (prof) return { people: prof.population, basis: `${prov} ili nüfusu` };
+    return { people: null as number | null, basis: "" };
+  })();
   const checks = useMemo(() => planChecks(analysis, costs), [analysis, costs]);
   const planCarbon = useMemo(() => {
     let lowT = 0;
@@ -306,7 +315,7 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
 
       <PlanChecksCard checks={checks} />
 
-      <CarbonCard cityId={analysis.id} cityName={analysis.name} people={parsePopulation(PRESET_BY_ID[analysis.id]?.population)} planLowT={planCarbon.lowT} planHighT={planCarbon.highT} />
+      <CarbonCard cityId={analysis.isPreset ? analysis.id : undefined} cityName={analysis.name} people={carbonPeople.people} peopleBasis={carbonPeople.basis} planLowT={planCarbon.lowT} planHighT={planCarbon.highT} />
 
       <LongTermCostCard costs={costs} />
 

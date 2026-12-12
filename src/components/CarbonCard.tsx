@@ -11,7 +11,7 @@ import { useChartColors } from "@/lib/theme";
 const f = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: 0 });
 
 /** Türkiye sera gazı emisyonu: 1990–2024 gözlem (TÜİK) ve 2053'e iki şematik çizgi. */
-export default function CarbonCard({ cityId, cityName, people, planLowT, planHighT }: { cityId?: string; cityName: string; people: number | null; planLowT: number; planHighT: number }) {
+export default function CarbonCard({ cityId, cityName, people, peopleBasis, planLowT, planHighT }: { cityId?: string; cityName: string; peopleBasis?: string; people: number | null; planLowT: number; planHighT: number }) {
   const cc = useChartColors();
   const rows = useMemo(() => carbonSeries(), []);
   const slope = trendSlope();
@@ -53,14 +53,18 @@ export default function CarbonCard({ cityId, cityName, people, planLowT, planHig
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      {city2024 !== null && city2053 !== null && (
+      {(
         <div className="mt-2 rounded-lg border border-sky-400/25 bg-sky-400/5 p-2 text-[11px] leading-relaxed text-slate-200">
           <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-300">{cityName} için tahmini karbon ayak izi</div>
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            {city2024 === null || city2053 === null ? (
+              <li>Bu yer için nüfus kaydı bulunamadığından nüfus payı tahmini hesaplanamadı.</li>
+            ) : (
             <li>
-              Nüfus payına göre ({people!.toLocaleString("tr-TR")} kişi, Türkiye nüfusunun %{((people! / 85_664_944) * 100).toLocaleString("tr-TR", { maximumFractionDigits: 1 })}&apos;i):{" "}
+              Nüfus payına göre ({peopleBasis ? peopleBasis + " " : ""}{people!.toLocaleString("tr-TR")} kişi, Türkiye nüfusunun %{((people! / 85_664_944) * 100).toLocaleString("tr-TR", { maximumFractionDigits: 1 })}&apos;i):{" "}
               <b className="text-sky-200">{city2024.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} Mt CO₂e/yıl</b> ({last.year}), kişi başı ≈ {((last.mt * 1e6) / 85_664_944).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} t.
             </li>
+            )}
             <li>
               Üretim yoğunluğu (TEPAV/Climate TRACE, 2023):{" "}
               {intensity !== undefined ? (
@@ -73,9 +77,11 @@ export default function CarbonCard({ cityId, cityName, people, planLowT, planHig
               )}
               .
             </li>
-            <li>
-              2053 önlemsiz (ulusal eğilimle aynı oranda): ≈ <b className="text-red-300">{city2053.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} Mt</b>; net sıfır yolunda 0.
-            </li>
+            {city2053 !== null && (
+              <li>
+                2053 önlemsiz (ulusal eğilimle aynı oranda): ≈ <b className="text-red-300">{city2053.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} Mt</b>; net sıfır yolunda 0.
+              </li>
+            )}
             <li>
               Seçilen planın hesaplanabilen karbon etkisi:{" "}
               {planMidT > 0 ? (
