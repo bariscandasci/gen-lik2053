@@ -71,7 +71,7 @@ const GEMINI_BASE = process.env.GEMINI_API_BASE || "https://generativelanguage.g
 // GEMINI_MODEL tanımlıysa o kullanılır; yoksa varsayılan denenir, 404 (model yok/kaldırıldı) olursa ListModels ile güncel bir Flash modeli seçilir.
 let geminiModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 let geminiModelResolved = false;
-const GEMINI_TIMEOUT_MS = 20_000;
+const GEMINI_TIMEOUT_MS = 10_000; // model başına; takılan modelde hızlıca yedeğe geçilir
 const GEMINI_MAX_TOKENS = 400;
 const geminiKey = () => process.env.GEMINI_API_KEY || "";
 
@@ -143,9 +143,14 @@ async function geminiCompletion(messages: ChatMessage[], payload: Record<string,
     });
 
   try {
-    let res = await call(geminiModel, true);
-    if (res.status === 400) res = await call(geminiModel, false);
-    if (res.status === 404 && !geminiModelResolved) {
+    let res: Response | null = null;
+    try {
+      res = await call(geminiModel, true);
+      if (res.status === 400) res = await call(geminiModel, false);
+    } catch (e) {
+      if (!(e instanceof Error && e.name === "TimeoutError")) throw e;
+    }
+    if (res && res.status === 404 && !geminiModelResolved) {
       geminiModelResolved = true; // yalnızca bir kez keşfet
       geminiCandidates = await discoverGeminiModels(key);
       const found = geminiCandidates[0];
@@ -156,19 +161,25 @@ async function geminiCompletion(messages: ChatMessage[], payload: Record<string,
         if (res.status === 400) res = await call(geminiModel, false);
       }
     }
-    // Model geçici olarak yoğun/kotada (503/429/500) ise listedeki diğer Flash modellerini sırayla dene.
-    if ([429, 500, 503].includes(res.status)) {
+    // Model geçici olarak yoğun/kotada/yanıtsız (503/429/500/zaman aşımı) ise listedeki diğer Flash modellerini sırayla dene.
+    if (!res || [429, 500, 503].includes(res.status)) {
       if (!geminiCandidates.length) geminiCandidates = await discoverGeminiModels(key);
+      const failed = res ? String(res.status) : "zaman aşımı";
       for (const alt of geminiCandidates.filter((m) => m !== geminiModel).slice(0, 3)) {
-        let r2 = await call(alt, true);
-        if (r2.status === 400) r2 = await call(alt, false);
-        if (r2.ok) {
-          console.warn(`[bilge] Gemini ${res.status} (${geminiModel}); geçici olarak ${alt} kullanıldı`);
-          res = r2;
-          geminiModel = alt;
-          break;
+        try {
+          let r2 = await call(alt, true);
+          if (r2.status === 400) r2 = await call(alt, false);
+          if (r2.ok) {
+            console.warn(`[bilge] Gemini ${failed} (${geminiModel}); geçici olarak ${alt} kullanıldı`);
+            res = r2;
+            geminiModel = alt;
+            break;
+          }
+        } catch {
+          /* sıradaki modeli dene */
         }
       }
+      if (!res) throw Object.assign(new Error("timeout"), { name: "TimeoutError" });
     }
     const data = await res.json().catch(() => null);
     if (!res.ok || !data) {
