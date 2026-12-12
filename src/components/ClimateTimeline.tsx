@@ -1,0 +1,285 @@
+"use client";
+
+import { Hourglass, Loader2, Satellite } from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ReferenceArea,
+  ReferenceDot,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+  type TooltipProps,
+} from "recharts";
+import { ERAS, TIMELINE_TICKS, posToYear, yearToPos, type TimelineResult } from "@/lib/timeline";
+import type { CityAnalysis, CityHistory, HistoryEventKind, TimelinePoint } from "@/lib/types";
+
+type Metric = "temp" | "rain" | "score";
+
+interface Props {
+  analysis: CityAnalysis;
+  history: CityHistory;
+  timeline: TimelineResult;
+  loadingObserved: boolean;
+  /** Zaman Makinesi'nde seçili yıl; grafikte dikey çizgiyle işaretlenir. */
+  selectedYear?: number;
+}
+
+const METRICS: Record<Metric, { label: string; axis: string; unit: string; keys: [keyof TimelinePoint, keyof TimelinePoint, keyof TimelinePoint, keyof TimelinePoint]; domain?: [number, number] }> = {
+  temp: {
+    label: "Sıcaklık",
+    axis: "Sıcaklık anomalisi (°C, 1850–1900'e göre)",
+    unit: "°C",
+    keys: ["tempHist", "tempObs", "tempCrisis", "tempPlan"],
+  },
+  rain: {
+    label: "Ekstrem Yağış",
+    axis: "Ekstrem yağış endeksi (Rx1day, 1940–1970 = 100)",
+    unit: "",
+    keys: ["rainHist", "rainObs", "rainCrisis", "rainPlan"],
+  },
+  score: {
+    label: "Dayanıklılık",
+    axis: "Dayanıklılık skoru (0–100)",
+    unit: "",
+    keys: ["scoreHist", "scoreObs", "scoreCrisis", "scorePlan"],
+    domain: [0, 100],
+  },
+};
+
+const SERIES = [
+  { name: "Tarihsel model", color: "#c8a46a", dash: undefined, width: 2 },
+  { name: "Gözlem", color: "#e2e8f0", dash: undefined, width: 2.2 },
+  { name: "SSP5-8.5 · Önlemsiz", color: "#ef4444", dash: "6 4", width: 2.5 },
+  { name: "SurHattı + COP31 Uyum", color: "#39ff88", dash: undefined, width: 3 },
+];
+
+const EVENT_COLORS: Record<HistoryEventKind, string> = {
+  infra: "#10b981",
+  disaster: "#ef4444",
+  pressure: "#f59e0b",
+  marker: "#f5c451",
+};
+
+const EVENT_KIND_LABEL: Record<HistoryEventKind, string> = {
+  infra: "Altyapı",
+  disaster: "Afet",
+  pressure: "Baskı",
+  marker: "Dönüm noktası",
+};
+
+const pct = (v: number) => `${v >= 0 ? "+" : "−"}%${Math.abs(Math.round(v))}`;
+const signed = (v: number, d = 2) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toLocaleString("tr-TR", { maximumFractionDigits: d, minimumFractionDigits: d })}`;
+
+function TimelineTooltip({ active, payload, metric }: TooltipProps<number, string> & { metric: Metric }) {
+  if (!active || !payload?.length) return null;
+  const point = payload[0].payload as TimelinePoint;
+  const unit = METRICS[metric].unit;
+  const seen = new Set<string>();
+  return (
+    <div className="rounded-lg border border-emerald-500/40 bg-slate-950/95 px-3 py-2 text-xs shadow-neon">
+      <div className="mb-1 font-mono font-bold text-white">{point.year}</div>
+      {payload.map((p) => {
+        if (p.value === undefined || seen.has(String(p.name))) return null;
+        seen.add(String(p.name));
+        return (
+          <div key={String(p.dataKey)} className="flex items-center gap-1.5" style={{ color: p.color }}>
+            <span className="h-2 w-2 rounded-full" style={{ background: p.color }} />
+            {p.name}: <span className="font-mono font-bold">{Number(p.value).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}{unit}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function ClimateTimeline({ analysis, history, timeline, loadingObserved, selectedYear }: Props) {
+  const [metric, setMetric] = useState<Metric>("temp");
+  const cfg = METRICS[metric];
+  const { points, events, summary } = timeline;
+
+  const eventValues = useMemo(() => {
+    const byYear = new Map(points.map((p) => [p.year, p]));
+    return events.map((e) => {
+      if (metric === "score") return e.score;
+      const p = byYear.get(e.year) ?? points.reduce((best, q) => (Math.abs(q.year - e.year) < Math.abs(best.year - e.year) ? q : best));
+      return (p[cfg.keys[0]] ?? p[cfg.keys[1]] ?? p[cfg.keys[2]]) as number | undefined;
+    });
+  }, [events, points, metric, cfg.keys]);
+
+  const end = points[points.length - 1];
+  const s0 = analysis.scenarios["2026"].score;
+
+  return (
+    <section className="panel p-4">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <h2 className="panel-title">
+            <Hourglass className="h-4 w-4" /> 600 Yıllık İklim & Dayanıklılık Eğrisi (1453–2053)
+          </h2>
+          <p className="mt-1 text-xs text-slate-400">
+            {analysis.flag} <span className="font-semibold text-slate-200">{analysis.name}</span> · Zaman İkizi
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`chip ${
+              loadingObserved ? "border-amber-400/40 text-amber-200" : summary.source === "era5" ? "border-emerald-400/40 text-emerald-300" : "border-slate-500 text-slate-300"
+            }`}
+          >
+            {loadingObserved ? <Loader2 className="h-3 w-3 animate-spin" /> : <Satellite className="h-3 w-3" />}
+            {loadingObserved ? "ERA5 yükleniyor" : summary.source === "era5" ? "ERA5 · Open-Meteo geçmiş veri" : "Trend modeli (yedek)"}
+          </span>
+          <div role="tablist" className="flex rounded-lg border border-slate-700 bg-slate-900/60 p-0.5">
+            {(Object.keys(METRICS) as Metric[]).map((m) => (
+              <button
+                key={m}
+                role="tab"
+                aria-selected={metric === m}
+                onClick={() => setMetric(m)}
+                className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                  metric === m ? "bg-emerald-400/15 text-emerald-200 shadow-neon" : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {METRICS[m].label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+        {SERIES.map((s) => (
+          <span key={s.name} className="flex items-center gap-1.5 text-slate-300">
+            <svg width="22" height="6">
+              <line x1="0" y1="3" x2="22" y2="3" stroke={s.color} strokeWidth="2.5" strokeDasharray={s.dash} />
+            </svg>
+            {s.name}
+          </span>
+        ))}
+      </div>
+
+      <div className="mt-2 h-80">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={points} margin={{ top: 22, right: 12, left: -8, bottom: 0 }}>
+            {ERAS.map((era, i) => (
+              <ReferenceArea
+                key={era.label}
+                x1={yearToPos(era.from)}
+                x2={yearToPos(era.to)}
+                fill={["#c8a46a", "#94a3b8", "#39ff88"][i]}
+                fillOpacity={0.05}
+                label={{ value: era.label, position: "insideTop", fill: "#94a3b8", fontSize: 11 }}
+              />
+            ))}
+            <ReferenceLine x={yearToPos(1940)} stroke="#334155" />
+            <ReferenceLine x={yearToPos(2026)} stroke="#f5c451" strokeDasharray="3 3" label={{ value: "Bugün", position: "top", fill: "#f5c451", fontSize: 10 }} />
+            {selectedYear !== undefined && selectedYear !== 2026 && (
+              <ReferenceLine x={yearToPos(selectedYear)} stroke="#38bdf8" strokeWidth={2} label={{ value: String(selectedYear), position: "top", fill: "#38bdf8", fontSize: 10 }} />
+            )}
+            <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" />
+            <XAxis
+              dataKey="pos"
+              type="number"
+              domain={[0, 100]}
+              ticks={TIMELINE_TICKS}
+              tickFormatter={(p: number) => String(posToYear(p))}
+              tick={{ fill: "#94a3b8", fontSize: 11 }}
+              stroke="#334155"
+            />
+            <YAxis
+              domain={cfg.domain ?? ["auto", "auto"]}
+              tick={{ fill: "#94a3b8", fontSize: 11 }}
+              stroke="#334155"
+              width={48}
+              label={{ value: cfg.axis, angle: -90, position: "insideLeft", offset: 18, fill: "#64748b", fontSize: 10, style: { textAnchor: "middle" } }}
+            />
+            <Tooltip content={<TimelineTooltip metric={metric} />} />
+            {cfg.keys.map((k, i) => (
+              <Line
+                key={k}
+                dataKey={k}
+                name={SERIES[i].name}
+                type="monotone"
+                stroke={SERIES[i].color}
+                strokeWidth={SERIES[i].width}
+                strokeDasharray={SERIES[i].dash}
+                dot={false}
+                connectNulls={false}
+                isAnimationActive={false}
+              />
+            ))}
+            {events.map((e, i) =>
+              eventValues[i] === undefined ? null : (
+                <ReferenceDot
+                  key={`${e.year}-${e.title}`}
+                  x={e.pos}
+                  y={eventValues[i]}
+                  r={7}
+                  fill={EVENT_COLORS[e.kind]}
+                  stroke="#020617"
+                  strokeWidth={1.5}
+                  label={{ value: String(i + 1), fill: "#020617", fontSize: 8, fontWeight: 800 }}
+                />
+              ),
+            )}
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-lg border border-amber-400/20 bg-amber-500/5 px-3 py-2">
+          <div className="text-[10px] uppercase tracking-wider text-amber-200/80">Küçük Buzul Çağı dibi</div>
+          <div className="font-mono text-sm font-bold text-white">
+            {summary.liaMin.year} · {signed(summary.liaMin.value)}°C
+          </div>
+        </div>
+        <div className="rounded-lg border border-slate-600/40 bg-slate-800/30 px-3 py-2">
+          <div className="text-[10px] uppercase tracking-wider text-slate-400">1453 → bugün / 1940 → bugün</div>
+          <div className="font-mono text-sm font-bold text-white">
+            {signed(summary.warmingSince1453)}°C / {signed(summary.warmingSince1940)}°C
+          </div>
+          <div className="text-[10px] text-slate-500">Ekstrem yağış 1940&apos;tan beri {pct(summary.rainChangeSince1940)}</div>
+        </div>
+        <div className="rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-2">
+          <div className="text-[10px] uppercase tracking-wider text-red-300/80">2053 · SSP5-8.5 önlemsiz</div>
+          <div className="font-mono text-sm font-bold text-white">
+            {signed(summary.crisis2053)}°C · skor {end.scoreCrisis}
+          </div>
+        </div>
+        <div className="rounded-lg border border-emerald-400/30 bg-emerald-500/5 px-3 py-2">
+          <div className="text-[10px] uppercase tracking-wider text-emerald-300/80">2053 · SurHattı + COP31</div>
+          <div className="font-mono text-sm font-bold text-white">
+            {signed(summary.plan2053)}°C · skor {end.scorePlan}
+            <span className="text-emerald-300"> ({signed((end.scorePlan ?? s0) - s0, 0)})</span>
+          </div>
+        </div>
+      </div>
+
+      <p className="mt-3 text-xs leading-relaxed text-slate-300">{history.profile}</p>
+      <ol className="mt-2 flex flex-wrap gap-1.5">
+        {events.map((e, i) => (
+          <li
+            key={`${e.year}-${e.title}`}
+            className="flex items-center gap-1.5 rounded-md border border-slate-700/70 bg-slate-900/60 px-2 py-1 text-[11px] text-slate-300"
+            title={EVENT_KIND_LABEL[e.kind]}
+          >
+            <span className="grid h-4 w-4 place-items-center rounded-full text-[9px] font-black text-slate-950" style={{ background: EVENT_COLORS[e.kind] }}>
+              {i + 1}
+            </span>
+            <span className="font-mono text-slate-400">{e.year}</span> {e.title}
+          </li>
+        ))}
+      </ol>
+      <p className="mt-2 text-[10px] leading-snug text-slate-500">
+        1453–1940: PAGES 2k / Mann vd. Kuzey Yarımküre yeniden yapılandırması × bölgesel katsayı ({history.regionalFactor}). 1940–2025: ERA5 yıllık ortalama ve Rx1day,
+        9 yıllık hareketli ortalama. 2026–2053: SSP5-8.5 ve Net Sıfır parametreleri, yeşil skor eğrisi seçilen COP31 bütçesine göre. Tarihsel dayanıklılık
+        endeksi, olay kayıtlarına dayanan anlatı tabanlı bir modeldir ve 2026&apos;da canlı skora sabitlenir.
+      </p>
+    </section>
+  );
+}

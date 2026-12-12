@@ -49,11 +49,15 @@ function ActionItem({ action, index, applied }: { action: DefenseAction; index: 
             </div>
             <div
               className={`shrink-0 rounded-lg px-2 py-1 text-center font-mono ${applied ? "bg-emerald-400 text-slate-950" : "bg-emerald-400/10 text-emerald-300"}`}
-              title="2053 kriz senaryosuna göre sağlanan dayanıklılık puanı artışı"
+              title="Ayrılan bütçeyle 2053'te sağlanan dayanıklılık puanı artışı"
             >
               <div className="text-sm font-black leading-none">+{action.scoreGain}</div>
               <div className="text-[8px] font-bold uppercase">puan</div>
             </div>
+          </div>
+          <div className="mt-1 font-mono text-[11px] text-amber-200">
+            COP31 fonu: {action.amountM.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} M$
+            {action.amountM === 0 && <span className="text-slate-500"> · bu bütçede öncelik dışı</span>}
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-slate-300">{action.description}</p>
           <p className="mt-1.5 flex items-start gap-1 text-[11px] italic text-amber-200/70">
