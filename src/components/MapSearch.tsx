@@ -11,19 +11,19 @@ interface Props {
   /** Ülke merkezi analizi sürerken girişte spinner gösterilir. */
   busy?: boolean;
   onPickCity: (id: string) => void;
-  onPickCountry: (place: PlaceResult) => void;
+  onPickPlace: (place: PlaceResult) => void;
   /** Konum sınıfları (varsayılan: sağ üst). */
   className?: string;
 }
 
 /** Boş girişte gösterilen örnek aramalar. */
-const QUICK_QUERIES = ["İstanbul", "Türkiye", "Almanya", "ABD", "Japonya", "Brezilya"];
+const QUICK_QUERIES = ["İstanbul", "Ankara", "Bodrum", "Rize", "Van", "Mardin"];
 
 /**
- * Harita üzerindeki arama çubuğu: ülke adı ya da hazır şehir yazarak haritada
+ * Harita üzerindeki arama çubuğu: Türkiye'de il/ilçe adı ya da hazır şehir yazarak haritada
  * o noktaya uçar. Ülke seçilirse ülke merkezinde anlık analiz başlatılır.
  */
-export default function MapSearch({ cities, busy = false, onPickCity, onPickCountry, className = "right-3 top-3" }: Props) {
+export default function MapSearch({ cities, busy = false, onPickCity, onPickPlace, className = "right-3 top-3" }: Props) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -75,7 +75,7 @@ export default function MapSearch({ cities, busy = false, onPickCity, onPickCoun
     setQuery("");
     inputRef.current?.blur();
     if (place.kind === "city") onPickCity(place.id);
-    else onPickCountry(place);
+    else onPickPlace(place);
   };
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
@@ -122,8 +122,8 @@ export default function MapSearch({ cities, busy = false, onPickCity, onPickCoun
           aria-controls="map-search-results"
           aria-autocomplete="list"
           aria-activedescendant={open && searching && results[active] ? `map-search-${results[active].key}` : undefined}
-          aria-label="Ülke veya şehir ara"
-          placeholder="Ülke / şehir ara…"
+          aria-label="Şehir veya ilçe ara"
+          placeholder="Şehir veya ilçe ara…"
           className="w-full min-w-0 bg-transparent text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none"
         />
         {busy ? (
@@ -172,11 +172,11 @@ export default function MapSearch({ cities, busy = false, onPickCity, onPickCoun
                         </span>
                         <span
                           className={`flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
-                            place.kind === "city" ? "bg-emerald-400/15 text-emerald-200" : "bg-sky-400/15 text-sky-200"
+                            place.kind === "city" ? "bg-emerald-400/15 text-emerald-200" : place.kind === "province" ? "bg-sky-400/15 text-sky-200" : "bg-amber-400/15 text-amber-200"
                           }`}
                         >
                           {place.kind === "city" ? <MapPin className="h-2.5 w-2.5" /> : <Globe2 className="h-2.5 w-2.5" />}
-                          {place.kind === "city" ? "hazır" : "ülke"}
+                          {place.kind === "city" ? "hazır" : place.kind === "province" ? "il" : "ilçe"}
                         </span>
                       </button>
                     </li>
@@ -185,7 +185,7 @@ export default function MapSearch({ cities, busy = false, onPickCity, onPickCoun
               </ul>
             ) : (
               <p className="px-3 py-2 text-[11px] text-slate-400">
-                Sonuç yok. Ülke adı (örn. <span className="text-slate-200">Almanya</span>) ya da hazır şehir (örn.{" "}
+                Sonuç yok. Türkiye&apos;de bir il veya ilçe adı (örn. <span className="text-slate-200">Bodrum</span>) ya da hazır şehir (örn.{" "}
                 <span className="text-slate-200">İstanbul</span>) dene.
               </p>
             )
@@ -208,7 +208,7 @@ export default function MapSearch({ cities, busy = false, onPickCity, onPickCoun
             </div>
           )}
           <p className="border-t border-slate-800/80 px-3 py-1.5 text-[10px] text-slate-500">
-            Ülke seçince merkez noktası anlık analiz edilir · ↑↓ gez · Enter seç
+            İl/ilçe seçince merkez noktası anlık analiz edilir · ↑↓ gez · Enter seç
           </p>
         </div>
       )}
