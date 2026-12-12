@@ -209,6 +209,7 @@ src/
 │   ├── pm25.ts                 # İl bazlı aylık PM2.5 (µg/m³), 2013–2026, 81 il × 12 ay
 │   ├── temperature.ts          # İl bazlı yıllık ortalama sıcaklık (°C, ERA5), 1980–2026, 81 il
 │   ├── drought.ts              # İl bazlı yıllık şiddetli kuraklık ayı sayısı (CHIRPS SPI-12), 1982–2025
+│   ├── flood.ts                # İl bazlı yıllık kayıtlı sel/taşkın sayısı, 1980–2020
 │   ├── trPlaces.ts             # İl merkezleri + öne çıkan ilçeler (arama)
 │   └── presetCities.ts         # 8 şehir: koordinat, tarihî metafor, referans + yedek veri,
 │                               # maliyet endeksi, tarihsel olaylar, mikro bölgeler
@@ -217,6 +218,7 @@ src/
     ├── sfx.ts                  # WebAudio ile sentezlenen telemetri sesleri (varsayılan kapalı)
     ├── climateEngine.ts        # Open-Meteo istemcisi, skor algoritması, bütçe optimizatörü, plan üreteci
     ├── provinceScores.ts       # 81 il için toplu Open-Meteo verisi, il analizleri, koroplet skorları
+    ├── flood.ts                # Kayıtlı sel sapması: 2007–2020 referansı, 1980–1999 geri tahmin düzeyi
     ├── drought.ts              # Gözlenen kuraklık sapması: 2021–2025 referansı, 1982–2011 iklim normali
     ├── temperature.ts          # Gözlenen ΔT: ilin yıllık sıcaklığı, 2021–2025 referansı, geri tahmin ofseti
     ├── pm25.ts                 # PM2.5 yardımcıları: ölçüm, geri tahmin, projeksiyon, il bulma (`provinceAt`)
@@ -308,12 +310,25 @@ Yağış çarpanı `1 + 0,08·ΔT` olduğundan sel ve kuraklık riskleri de göz
 **Sel & Taşkın (S)**
 
 ```
-normal = 0,35·Rx1gün·Y + 0,015·Yıllık_yağış + 15·Geçirimsizlik
+normal = 0,35·Rx1gün·Y + 0,015·Yıllık_yağış + 15·Geçirimsizlik + ΔS_kayıt
 canlı  = 1,2·Maks_günlük_yağış·Y + 8·Şiddetli_yağış_günü·Y + 0,01·Yıllıklaştırılmış_yağış
 S      = (0,75·normal + 0,25·canlı) · maruziyet
 ```
 
 `Rx1gün`: yıllık en yüksek 1 günlük yağış, `Y`: senaryo yağış yoğunluk çarpanı.
+
+**ΔS_kayıt (kayıtlı sel sapması)** (`src/lib/flood.ts`, `src/data/flood.ts`; ham CSV: `data/sel_taskin_81_il_1980_2026_uzun.csv`)
+
+`ΔS_kayıt = 18 · (min(kayıt(yıl), 6) − min(kayıt, 6)(2007–2020 ort.)) / 6` puan; il bilinmiyorsa 81 il ortalaması.
+
+| Yıl aralığı | Tür | Yöntem |
+|---|---|---|
+| 1980–2020 | **Gerçek (il bazlı kayıt)** | İlin o yılki kayıtlı sel/taşkın olayı sayısı (üst sınır 6, İstanbul 1997 = 32 gibi uçları sınırlamak için) |
+| < 1980 | Geri tahmin | İlin 1980–1999 ortalaması |
+| 2021–2026 | Tahmin | Dosyada bu yıllar `NA` (kayıt yok); referans düzey kullanılır, sapma 0 |
+| 2027–2053 | Senaryo tahmini | Mevcut senaryo yağış çarpanı (`Y`); sapma 0 |
+
+Kayıt sayısı zamanla belirgin artar (1980'lerde ulusal toplam yılda ~3–20, 2009–2015'te ~90–230). Bu artışın bir kısmı gerçek sel sıklığı, bir kısmı kayıt kapsamının genişlemesidir; bu yüzden eski yıllarda sel riski olduğundan düşük görünebilir.
 
 **Kuraklık & Su Stresi (K)**
 
