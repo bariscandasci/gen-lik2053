@@ -1,7 +1,10 @@
 "use client";
 
-import { BellRing, Castle, CheckCircle2, Download, Droplets, Globe2, Landmark, Leaf, Sparkles, Sprout, Waves, Zap } from "lucide-react";
+import { BellRing, Calculator, Castle, CheckCircle2, Download, Droplets, Globe2, Landmark, Leaf, Sparkles, Sprout, Waves, Zap } from "lucide-react";
+import { useMemo } from "react";
 import { GREEN_AI, RISK_META, greenAISavings } from "@/lib/climateEngine";
+import { estimateCosts } from "@/lib/costModel";
+import type { CostLine } from "@/lib/costModel";
 import { downloadPlanJson } from "@/lib/planExport";
 import { PRESET_BY_ID } from "@/data/presetCities";
 import { BilgeBadge, BilgeStatusLine, useBilgeStrategy } from "@/components/BilgeUi";
@@ -30,7 +33,9 @@ const ACTION_ICONS: Record<string, typeof Sprout> = {
   "early-warning": BellRing,
 };
 
-function ActionItem({ action, index, applied }: { action: DefenseAction; index: number; applied: boolean }) {
+const money = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: v < 10 ? 1 : 0 });
+
+function ActionItem({ action, index, applied, cost }: { action: DefenseAction; index: number; applied: boolean; cost?: CostLine }) {
   const Icon = ACTION_ICONS[action.id] ?? Sparkles;
   return (
     <li
@@ -58,10 +63,25 @@ function ActionItem({ action, index, applied }: { action: DefenseAction; index: 
               <div className="text-[8px] font-bold uppercase">puan</div>
             </div>
           </div>
-          <div className="mt-1 font-mono text-[11px] text-amber-200">
-            COP31 fonu: {action.amountM.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} M$
-            {action.amountM === 0 && <span className="text-slate-500"> · bu bütçede öncelik dışı</span>}
-          </div>
+          {cost ? (
+            <div className="mt-1 font-mono text-[11px] leading-relaxed text-amber-200">
+              <div>
+                Tahmini maliyet: {money(cost.baseM)} M$
+                <span className="text-slate-400"> · aralık {money(cost.lowM)}–{money(cost.highM)}</span>
+              </div>
+              <div className="text-slate-400">{cost.calcLabel}</div>
+              <div className="text-slate-500">
+                COP31 fon payı: {money(action.amountM)} M$
+                {cost.baseM > 0 && <span> · tahminin %{money((action.amountM / cost.baseM) * 100)}</span>}
+                {action.amountM === 0 && <span> · bu bütçede öncelik dışı</span>}
+              </div>
+            </div>
+          ) : (
+            <div className="mt-1 font-mono text-[11px] text-amber-200">
+              COP31 fonu: {action.amountM.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} M$
+              {action.amountM === 0 && <span className="text-slate-500"> · bu bütçede öncelik dışı</span>}
+            </div>
+          )}
           <p className="mt-1.5 text-xs leading-relaxed text-slate-300">{action.description}</p>
           <p className="mt-1.5 flex items-start gap-1 text-[11px] italic text-amber-200/70">
             <Landmark className="mt-0.5 h-3 w-3 shrink-0" />
@@ -86,6 +106,8 @@ function ActionItem({ action, index, applied }: { action: DefenseAction; index: 
 }
 
 export default function DefensePlanCard({ analysis, history, offline, scenario, time, onActivatePlan }: Props) {
+  const costs = useMemo(() => estimateCosts(analysis), [analysis]);
+  const byAction = useMemo(() => Object.fromEntries(costs.lines.map((l) => [l.item.actionId, l])), [costs]);
   const strategy = useBilgeStrategy(analysis, history, !offline);
   const applied = time.year > 2026 && time.path === "resilient";
   const preset = PRESET_BY_ID[analysis.id];
@@ -145,9 +167,11 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
 
       <ol className="mt-3 space-y-2.5">
         {plan.actions.map((a, i) => (
-          <ActionItem key={a.id} action={a} index={i} applied={applied} />
+          <ActionItem key={a.id} action={a} index={i} applied={applied} cost={byAction[a.id]} />
         ))}
       </ol>
+
+      <CostSummary lines={costs.lines} fundM={costs.fundM} totalLowM={costs.totalLowM} totalBaseM={costs.totalBaseM} totalHighM={costs.totalHighM} totalOpexM={costs.totalOpexM} costIndex={analysis.costIndex} />
 
       <button
         onClick={() => downloadPlanJson(analysis, scenario, time)}
@@ -185,5 +209,81 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
         </p>
       </div>
     </section>
+  );
+}
+
+function CostSummary({
+  lines,
+  fundM,
+  totalLowM,
+  totalBaseM,
+  totalHighM,
+  totalOpexM,
+  costIndex,
+}: {
+  lines: CostLine[];
+  fundM: number;
+  totalLowM: number;
+  totalBaseM: number;
+  totalHighM: number;
+  totalOpexM: number;
+  costIndex: number;
+}) {
+  const cover = totalBaseM > 0 ? (fundM / totalBaseM) * 100 : 0;
+  return (
+    <div className="mt-3 rounded-xl border border-amber-400/30 bg-slate-900/50 p-3">
+      <h3 className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">
+        <Calculator className="h-3.5 w-3.5" /> Tahmini hesap özeti
+      </h3>
+      <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+        Tutar, kapsam × birim fiyattır. Kapsam mikro bölge kaydından okunur; kayıtta sayı yoksa geçirimsizlik, ekstrem yağış, ısı adası, su stresi veya kıyı maruziyetinden
+        İstanbul örneklerine oranlanır. Maliyet endeksi ×{costIndex.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} (İstanbul = 1). COP31 fonu bu hesabın girdisi değildir.
+      </p>
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full min-w-[36rem] text-left text-[11px]">
+          <thead className="text-[10px] uppercase tracking-wider text-slate-500">
+            <tr>
+              <th className="py-1 pr-2 font-semibold">Önlem</th>
+              <th className="py-1 pr-2 font-semibold">Hesap</th>
+              <th className="py-1 pr-2 text-right font-semibold">Düşük</th>
+              <th className="py-1 pr-2 text-right font-semibold">Beklenen</th>
+              <th className="py-1 pr-2 text-right font-semibold">Yüksek</th>
+              <th className="py-1 text-right font-semibold">Fon payı</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((l) => (
+              <tr key={l.item.actionId} className="border-t border-slate-800 align-top">
+                <td className="py-1.5 pr-2 font-semibold text-slate-100">
+                  {l.title}
+                  <div className="mt-0.5 font-normal text-[10px] leading-snug text-slate-500">{l.scopeNote}</div>
+                </td>
+                <td className="py-1.5 pr-2 font-mono text-slate-300">{l.calcLabel}</td>
+                <td className="py-1.5 pr-2 text-right font-mono text-emerald-300">{money(l.lowM)}</td>
+                <td className="py-1.5 pr-2 text-right font-mono font-bold text-amber-200">{money(l.baseM)}</td>
+                <td className="py-1.5 pr-2 text-right font-mono text-red-300">{money(l.highM)}</td>
+                <td className="py-1.5 text-right font-mono text-slate-400">{money(l.allocatedM)}</td>
+              </tr>
+            ))}
+            <tr className="border-t border-slate-600 font-bold text-white">
+              <td className="py-1.5 pr-2">Toplam</td>
+              <td className="py-1.5 pr-2" />
+              <td className="py-1.5 pr-2 text-right font-mono text-emerald-300">{money(totalLowM)}</td>
+              <td className="py-1.5 pr-2 text-right font-mono text-amber-200">{money(totalBaseM)}</td>
+              <td className="py-1.5 pr-2 text-right font-mono text-red-300">{money(totalHighM)}</td>
+              <td className="py-1.5 text-right font-mono text-slate-300">{money(fundM)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-[11px] leading-relaxed text-slate-300">
+        Beklenen toplam <b className="text-amber-200">{money(totalBaseM)} M$</b>
+        <span className="text-slate-400"> (aralık {money(totalLowM)}–{money(totalHighM)} M$)</span>. Ayrılan COP31 fonu {money(fundM)} M$, bu tahminin %{money(cover)} kadarı.
+        {totalOpexM > 0 && <span> Yıllık işletme-bakım yaklaşık {money(totalOpexM)} M$ (varsayılan oran).</span>}
+      </p>
+      <p className="mt-1 text-[10px] leading-snug text-slate-500">
+        Ön fizibilite tahminidir; kamulaştırma, enflasyon ve yerel keşif dahil değildir. Birim fiyatların kaynağı bütçe sekmesindeki maliyet panelindedir.
+      </p>
+    </div>
   );
 }

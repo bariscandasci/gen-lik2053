@@ -489,6 +489,8 @@ FMO değerleri, uyum yatırımları için literatürdeki aralıklarla (erken uya
 
 **Maliyet endeksi** (aynı işin yerel maliyeti, İstanbul = 1): Antalya 0,6 · Karabük 0,35 · Ankara 0,55 · İzmir 0,6 · Trabzon 0,4 · Konya 0,4 · Hatay 0,4 · haritada tıklanan nokta 0,6. Düşük maliyetli şehirlerde aynı bütçe daha hızlı doygunluğa ulaşır.
 
+Plandaki **Tahmini hesap özeti** ayrı bir hesaptır. Kartta görünen COP31 fon payı, kaydırıcıdaki fonun eyleme düşen dilimidir; şehrin fiziksel ihtiyacını fiyatlamaz. Tahmini tutar = kapsam × birim fiyat × maliyet endeksi. Kapsam, mikro bölge kaydındaki km², km, m³, ağaç sayısı veya şehir nüfusundan okunur. Kayıtta sayı yoksa geçirimsizlik, ekstrem yağış, ısı adası, su stresi ve kıyı maruziyeti, İstanbul'daki kayıtlı örneklere (Ayamama 40 km², Tarihi Yarımada 12 bin ağaç, Haliç yaklaşık 7 km) oranlanır. Birim fiyatlar `src/lib/costModel.ts` içindedir.
+
 **Canlı çıktılar:**
 
 - **2053'e kadar önlenen hasar** ve **ROI** (`1$ = önlenen_hasar / bütçe $`)
