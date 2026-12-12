@@ -208,6 +208,7 @@ src/
 │   ├── turkeyProvinces.ts      # 81 il poligonu (koroplet)
 │   ├── pm25.ts                 # İl bazlı aylık PM2.5 (µg/m³), 2013–2026, 81 il × 12 ay
 │   ├── temperature.ts          # İl bazlı yıllık ortalama sıcaklık (°C, ERA5), 1980–2026, 81 il
+│   ├── drought.ts              # İl bazlı yıllık şiddetli kuraklık ayı sayısı (CHIRPS SPI-12), 1982–2025
 │   ├── trPlaces.ts             # İl merkezleri + öne çıkan ilçeler (arama)
 │   └── presetCities.ts         # 8 şehir: koordinat, tarihî metafor, referans + yedek veri,
 │                               # maliyet endeksi, tarihsel olaylar, mikro bölgeler
@@ -216,6 +217,7 @@ src/
     ├── sfx.ts                  # WebAudio ile sentezlenen telemetri sesleri (varsayılan kapalı)
     ├── climateEngine.ts        # Open-Meteo istemcisi, skor algoritması, bütçe optimizatörü, plan üreteci
     ├── provinceScores.ts       # 81 il için toplu Open-Meteo verisi, il analizleri, koroplet skorları
+    ├── drought.ts              # Gözlenen kuraklık sapması: 2021–2025 referansı, 1982–2011 iklim normali
     ├── temperature.ts          # Gözlenen ΔT: ilin yıllık sıcaklığı, 2021–2025 referansı, geri tahmin ofseti
     ├── pm25.ts                 # PM2.5 yardımcıları: ölçüm, geri tahmin, projeksiyon, il bulma (`provinceAt`)
     ├── search.ts               # Aksan duyarsız il/ilçe/şehir araması
@@ -320,6 +322,17 @@ normal = 17·min(5, SuStresi + ΔSS)                     # WRI Aqueduct 0–5
 canlı  = 100·max(0, (ET₀·(1 + 0,04·ΔT) − Yağış) / ET₀)  # su açığı oranı
 K      = (0,75·normal + 0,25·canlı) · maruziyet
 ```
+
+**ΔSS (su stresi sapması) kaynağı** (`src/lib/drought.ts`, `src/data/drought.ts`; ham CSV: `data/kuraklik_chirps_spi12_81_il_1980_2026_uzun.csv`)
+
+`ΔSS = nüfus etkisi + 0,2 · (şiddetli_kuraklık_ayı(yıl) − şiddetli_kuraklık_ayı(2021–2025 ort.))`
+
+| Yıl aralığı | Tür | Yöntem |
+|---|---|---|
+| 1982–2025 | **Gerçek (CHIRPS SPI-12)** | İlin o yılki şiddetli kuraklık ayı sayısı (0–12). İl bilinmiyorsa 81 il ortalaması |
+| < 1982 | Geri tahmin | İlin 1982–2011 iklim normali (SPI-12 ilk 12 aydan sonra geçerli; 1980 veri yok, 1981 yalnızca 1 ay) |
+| 2026 | Güncel düzey | Sapma 0 (dosyadaki 2026 yalnızca 6 geçerli ay içerir, kısmi yıl) |
+| 2027–2053 | Senaryo tahmini | Mevcut senaryo `ΔSS` parametreleri (+0,8 / +0,35) |
 
 **Kıyı & Rakım Riski (R)**
 
