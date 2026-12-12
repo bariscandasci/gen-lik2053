@@ -8,6 +8,7 @@ import { CATEGORY_LABEL, SOURCES } from "@/data/sources";
 import type { Source, SourceCategory } from "@/data/sources";
 import { PRESET_BY_ID } from "@/data/presetCities";
 import { loadCachedAnalyses } from "@/lib/cache";
+import { isInTurkey } from "@/lib/inTurkey";
 import {
   DEFAULT_BUDGET_M,
   RISK_KEYS,
@@ -68,7 +69,7 @@ function readQuery(): Query {
   const q = new URLSearchParams(window.location.search);
   const city = q.get("city");
   const pt = q.get("pt")?.split(",").map(Number);
-  const hasPt = !!pt && pt.length === 2 && pt.every(Number.isFinite) && Math.abs(pt[0]) <= 90 && Math.abs(pt[1]) <= 180;
+  const hasPt = !!pt && pt.length === 2 && pt.every(Number.isFinite) && isInTurkey(pt[0], pt[1]);
   const year = Number(q.get("year"));
   const budget = Number(q.get("budget"));
   return {

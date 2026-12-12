@@ -17,6 +17,7 @@ import HotspotTargets from "@/components/HotspotTargets";
 import ClimateTimeline from "@/components/ClimateTimeline";
 import ProposalModal from "@/components/ProposalModal";
 import { reportHref } from "@/lib/reportUrl";
+import { isInTurkey } from "@/lib/inTurkey";
 import MapSearch from "@/components/MapSearch";
 import MapFocusHud, { type DrawerKey } from "@/components/MapFocusHud";
 import ProvinceRanking from "@/components/ProvinceRanking";
@@ -264,6 +265,10 @@ function CommandCenter() {
   const analyzePoint = useCallback(
     async (lat: number, lon: number, options?: { label?: string; retryOnWater?: boolean; dive?: boolean }) => {
       const label = options?.label;
+      if (!isInTurkey(lat, lon)) {
+        showNotice("Yalnızca Türkiye sınırları içinde analiz yapılabilir. Haritada bir il veya ilçe seçin.");
+        return;
+      }
       const attempts: readonly (readonly [number, number])[] = options?.retryOnWater
         ? [[0, 0], [1.5, 0], [0, 1.5], [-1.5, 0], [0, -1.5]]
         : [[0, 0]];
@@ -302,11 +307,15 @@ function CommandCenter() {
 
   const handleMapClick = useCallback(
     (lat: number, lon: number) => {
+      if (!isInTurkey(lat, lon)) {
+        showNotice("Yalnızca Türkiye sınırları içinde analiz yapılabilir. Haritada bir il veya ilçe seçin.");
+        return;
+      }
       const prov = provinceAt(lat, lon);
       if (prov) setPm25Province(prov);
       void analyzePoint(lat, lon);
     },
-    [analyzePoint],
+    [analyzePoint, showNotice],
   );
 
   /** Arama çubuğundan il/ilçe seçimi: haritada oraya uç, merkez noktasını analiz et. */
@@ -410,7 +419,7 @@ function CommandCenter() {
       setSelectedId(city);
       const c = PRESET_BY_ID[city];
       flyTo(c.lat, c.lon, 7, { dive: false });
-    } else if (pt && pt.length === 2 && pt.every(Number.isFinite) && Math.abs(pt[0]) <= 90 && Math.abs(pt[1]) <= 180) {
+    } else if (pt && pt.length === 2 && pt.every(Number.isFinite) && isInTurkey(pt[0], pt[1])) {
       flyTo(pt[0], pt[1], 10, { dive: false });
       void analyzePoint(pt[0], pt[1], { label: q.get("label") ?? undefined, dive: false });
     }

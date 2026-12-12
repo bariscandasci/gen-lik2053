@@ -90,7 +90,7 @@ export function pm25Annual(province: string): { year: number; value: number; nat
 /** Dönem etiketi: "2026 yıllık ortalama" veya "Mart 2026". */
 export const pm25PeriodLabel = (year: number, month: number) => (month >= 1 && month <= 12 ? `${MONTH_NAMES[month - 1]} ${year}` : `${year} yıllık ortalama`);
 
-function inRing(x: number, y: number, ring: number[][]): boolean {
+export function inRing(x: number, y: number, ring: number[][]): boolean {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [xi, yi] = ring[i];
