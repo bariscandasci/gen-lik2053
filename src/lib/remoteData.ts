@@ -66,6 +66,9 @@ function validate(p: unknown): Payload | null {
   return x;
 }
 
+/** Yalnızca testler için dışa açıktır. */
+export const validateRemotePayload = validate;
+
 function apply(p: Payload) {
   const byPm = new Map(p.pm25.map((r) => [r.il, r.seri]));
   for (const c of p.climate) {
