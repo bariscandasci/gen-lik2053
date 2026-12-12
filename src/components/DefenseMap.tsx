@@ -2,7 +2,7 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import { GeoJSONSource, Map as GLMap, Marker, Popup, setWorkerUrl, type MapLayerMouseEvent, type StyleSpecification } from "maplibre-gl";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import TransitionHud from "@/components/map/TransitionHud";
 import { TURKEY_BORDER } from "@/data/turkeyBorder";
 import { TURKEY_PROVINCES } from "@/data/turkeyProvinces";
@@ -260,6 +260,18 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
   const selected = cities.find((c) => c.id === selectedId);
   const basemap = basemapOf(isDark, satellite);
   const basemapRef = useRef(basemap);
+  /** Tek seferde yalnızca bir balon açık kalır; işaretçi (şehir/mikro bölge) balonu il balonundan önceliklidir. */
+  const activePopupRef = useRef<Popup | null>(null);
+  const overMarkerRef = useRef(false);
+  const openPopup = useCallback((map: GLMap, popup: Popup, lngLat: [number, number], html: string) => {
+    if (activePopupRef.current && activePopupRef.current !== popup) activePopupRef.current.remove();
+    popup.setLngLat(lngLat).setHTML(html).addTo(map);
+    activePopupRef.current = popup;
+  }, []);
+  const closePopup = useCallback((popup: Popup) => {
+    popup.remove();
+    if (activePopupRef.current === popup) activePopupRef.current = null;
+  }, []);
   const scoresRef = useRef(provinceScores);
   const showRef = useRef(showProvinces);
   const layerRef = useRef(provinceLayer);
@@ -449,24 +461,25 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
     const onMove = (e: MapLayerMouseEvent) => {
       const f = e.features?.[0];
       const score = Number(f?.state?.score ?? -1);
-      if (!f || score < 0 || !showRef.current) return popup.remove();
+      // İşaretçi üzerindeyken (fare olayları haritaya kabarcıklanır) il balonu açılmaz.
+      if (!f || score < 0 || !showRef.current || overMarkerRef.current) return closePopup(popup);
       const color = String(f.state?.color ?? "#94a3b8");
-      popup
-        .setLngLat(e.lngLat)
-        .setHTML(
-          `<div class="text-xs"><div class="font-bold">${escapeHtml(String(f.properties?.name))}</div><div style="color:color-mix(in srgb, ${color} var(--pop-mix), #000)">${escapeHtml(layerMetric(layerRef.current))} ${escapeHtml(layerValueText(layerRef.current, score))} · ${escapeHtml(String(f.state?.label ?? ""))}</div></div>`,
-        )
-        .addTo(map);
+      openPopup(
+        map,
+        popup,
+        [e.lngLat.lng, e.lngLat.lat],
+        `<div class="text-xs"><div class="font-bold">${escapeHtml(String(f.properties?.name))}</div><div style="color:color-mix(in srgb, ${color} var(--pop-mix), #000)">${escapeHtml(layerMetric(layerRef.current))} ${escapeHtml(layerValueText(layerRef.current, score))} · ${escapeHtml(String(f.state?.label ?? ""))}</div></div>`,
+      );
     };
-    const onLeave = () => popup.remove();
+    const onLeave = () => closePopup(popup);
     map.on("mousemove", "prov-fill", onMove);
     map.on("mouseleave", "prov-fill", onLeave);
     return () => {
       map.off("mousemove", "prov-fill", onMove);
       map.off("mouseleave", "prov-fill", onLeave);
-      popup.remove();
+      closePopup(popup);
     };
-  }, [ready]);
+  }, [ready, openPopup, closePopup]);
 
   // 2) Savunma halkası: seçili şehre ve senaryo rengine göre
   useEffect(() => {
@@ -493,17 +506,24 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
       const html = `<div class="text-xs"><div class="font-bold">${escapeHtml(c.flag)} ${escapeHtml(c.name)}</div>
         <div style="color:color-mix(in srgb, ${band.color} var(--pop-mix), #000)">Dayanıklılık ${result.score}/100 · ${escapeHtml(band.label)}</div>
         <div class="text-[10px]" style="opacity:.7">${c.indicators.currentTemp.toFixed(1)}°C · ${c.indicators.elevation.toFixed(0)} m rakım</div></div>`;
-      el.addEventListener("mouseenter", () => popup.setLngLat([c.lon, c.lat]).setHTML(html).addTo(map));
-      el.addEventListener("mouseleave", () => popup.remove());
+      el.addEventListener("mouseenter", () => {
+        overMarkerRef.current = true;
+        openPopup(map, popup, [c.lon, c.lat], html);
+      });
+      el.addEventListener("mouseleave", () => {
+        overMarkerRef.current = false;
+        closePopup(popup);
+      });
       return { marker: new Marker({ element: el }).setLngLat([c.lon, c.lat]).addTo(map), popup };
     });
     return () => {
+      overMarkerRef.current = false;
       for (const { marker, popup } of created) {
-        popup.remove();
+        closePopup(popup);
         marker.remove();
       }
     };
-  }, [ready, cities, scenario, selectedId]);
+  }, [ready, cities, scenario, selectedId, openPopup, closePopup]);
 
   // 4) Mikro bölge işaretçileri (yeterince yakınlaşınca)
   useEffect(() => {
@@ -517,17 +537,24 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
       const html = `<div class="text-xs"><div class="font-bold">#${h.rank} ${escapeHtml(h.name)}</div>
         <div style="color:color-mix(in srgb, ${RISK_META[h.risk].color} var(--pop-mix), #000)">${escapeHtml(RISK_META[h.risk].label)} · öncelik ${h.priority} · $${h.budgetM}M</div>
         <div class="text-[10px]" style="opacity:.7">${escapeHtml(h.intervention)}</div></div>`;
-      el.addEventListener("mouseenter", () => popup.setLngLat([h.lon, h.lat]).setHTML(html).addTo(map));
-      el.addEventListener("mouseleave", () => popup.remove());
+      el.addEventListener("mouseenter", () => {
+        overMarkerRef.current = true;
+        openPopup(map, popup, [h.lon, h.lat], html);
+      });
+      el.addEventListener("mouseleave", () => {
+        overMarkerRef.current = false;
+        closePopup(popup);
+      });
       return { marker: new Marker({ element: el }).setLngLat([h.lon, h.lat]).addTo(map), popup };
     });
     return () => {
+      overMarkerRef.current = false;
       for (const { marker, popup } of created) {
-        popup.remove();
+        closePopup(popup);
         marker.remove();
       }
     };
-  }, [ready, zoomedIn, hotspots, selectedId]);
+  }, [ready, zoomedIn, hotspots, selectedId, openPopup, closePopup]);
 
   // 5) Analiz bekleyen nokta
   useEffect(() => {
