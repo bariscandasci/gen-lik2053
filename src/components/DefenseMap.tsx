@@ -119,6 +119,8 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
       worldCopyJump
       scrollWheelZoom
       className="h-full w-full"
+      // Esri/CARTO karoları yüklenemezse harita beyaz/gri kalmasın; kalkanlar koyu zeminde görünür kalsın.
+      style={{ background: "#020617" }}
     >
       <BaseLayers />
       <FocusController focus={focus} />

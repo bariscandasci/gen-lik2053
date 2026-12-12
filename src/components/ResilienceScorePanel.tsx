@@ -58,7 +58,7 @@ export default function ResilienceScorePanel({ analysis, scenario, loading }: Pr
   const base = analysis.scenarios["2026"].score;
   const delta = result.score - base;
   const ind = analysis.indicators;
-  const live = analysis.source !== "fallback";
+  const live = analysis.source === "live" || analysis.source === "partial";
 
   return (
     <section className="panel p-4">
@@ -72,7 +72,7 @@ export default function ResilienceScorePanel({ analysis, scenario, loading }: Pr
           title={analysis.sourceNote}
         >
           {live ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-          {analysis.source === "live" ? "Canlı" : analysis.source === "partial" ? "Kısmi" : "Yedek"}
+          {analysis.source === "live" ? "Canlı" : analysis.source === "partial" ? "Kısmi" : analysis.source === "cached" ? "Önbellek" : "Yedek"}
         </span>
       </div>
 

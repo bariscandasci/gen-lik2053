@@ -122,6 +122,12 @@ export default function ComparisonArena({ options, pair, onPairChange, scenario 
         </div>
       </div>
 
+      {(a.id === "custom" || b.id === "custom") && (
+        <p className="mt-2 text-[10px] text-amber-300/80">
+          Özel Nokta, haritada her yeni tıklamada güncellenir; karşılaştırma yeni noktayı yansıtır.
+        </p>
+      )}
+
       <div className="mt-3 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-2">
         <div className="flex items-center gap-3">
           <span className="text-sm font-bold text-white">
