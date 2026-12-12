@@ -173,7 +173,7 @@ function Report({ a, q, ready }: { a: CityAnalysis; q: Query; ready: boolean }) 
 
   const detail: Record<RiskKey, { text: string; kind: string }> = {
     heat: { text: `Yıllık ortalama ${n(heat.annualMean, 1)} °C · güncel düzeye göre ${signed(heat.dT)} °C`, kind: heat.kind },
-    flood: { text: flood.records === null ? "Kayıt verisi yok; ilin ortalama düzeyi" : `${n(flood.records)} kayıtlı sel olayı (2007–2020 ort. ${n(flood.base, 1)})`, kind: flood.kind },
+    flood: { text: flood.records === null ? "Kayıt verisi yok; ilin ortalama düzeyi" : `${n(flood.records)} kayıtlı sel olayı (2007–2020 ort. ${n(flood.base, 1)}; kayıt kapsamı %${n(flood.coverage * 100)})`, kind: flood.kind },
     drought: { text: drought.months === null ? "Veri yok; iklim normali" : `${n(drought.months)} ay şiddetli kuraklık (SPI-12) · güncel ort. ${n(drought.base, 1)}`, kind: drought.kind },
     wind: { text: `Ortalama ${n(wind.mean, 1)} m/s · en yüksek aylık maksimum ${n(wind.peak, 1)} m/s`, kind: wind.kind },
     air: { text: `PM2.5 yıllık ${n(air.annual, 1)} µg/m³ (DSÖ rehberi ${PM25_WHO}) · kış tepe ayı ${n(air.peak, 1)}`, kind: air.kind },

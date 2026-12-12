@@ -2,7 +2,7 @@ import { PRESET_BY_ID, PRESET_CITIES } from "@/data/presetCities";
 import { genericHotspots, rankHotspots } from "@/lib/hotspots";
 import { currentEpoch } from "@/lib/dataEpoch";
 import { estimateWind, windMeanToRisk, windPeakToRisk } from "@/lib/wind";
-import { floodBase, floodDelta, floodRecordsOrEstimate, isFloodYear } from "@/lib/flood";
+import { floodBase, floodCoverage, floodDelta, floodExpected, floodRecordsOrEstimate, isFloodYear } from "@/lib/flood";
 import { droughtBase, droughtMonthsOrClimate, droughtStressDelta, isDroughtYear } from "@/lib/drought";
 import { TEMP_FIRST_YEAR, TEMP_LAST_YEAR, earlyDecadeDt, isTempYear, observedDt, tempBase } from "@/lib/temperature";
 import { airProvinceFor, estimatePm25, pm25PeakToRisk, pm25ToRisk, type Pm25Estimate } from "@/lib/pm25";
@@ -1206,11 +1206,11 @@ export function heatEstimate(ref: CityReference, year: number, path: PathKey): {
 export type FloodKind = "measured" | "backcast" | "estimate" | "now" | "projected";
 
 /** Seçili yıl için ilin kayıtlı sel sayısı (üst sınırlı), 2007–2020 referans düzeyi ve verinin türü. */
-export function floodEstimate(ref: CityReference, year: number): { records: number | null; base: number; kind: FloodKind } {
+export function floodEstimate(ref: CityReference, year: number): { records: number | null; base: number; coverage: number; expected: number; kind: FloodKind } {
   const province = ref.air?.province ?? null;
   const kind: FloodKind = isFloodYear(year) ? "measured" : year < 1980 ? "backcast" : year <= 2025 ? "estimate" : year === TODAY_YEAR ? "now" : "projected";
   const records = floodRecordsOrEstimate(province, year);
-  return { records: records === undefined ? null : records, base: floodBase(province), kind };
+  return { records: records === undefined ? null : records, base: floodBase(province), coverage: floodCoverage(year), expected: floodExpected(province, year), kind };
 }
 
 export type DroughtKind = "measured" | "backcast" | "now" | "projected";
