@@ -116,6 +116,7 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
     needs: ["Liman ve sur bakımı", "Deniz ticareti için güvenli demirleme", "Kıyıdaki yapıların deniz seviyesi ve dalga etkisine dayanıklılığı"],
     sources: ["ev-lp-harbour", "ev-turkisharch-antalya"],
     caveat: "1453 tarihine özgü bir olay değil; çizelgede dönemin işaretidir.",
+    image: { file: "Antalya Bucht.jpg", caption: "Kaleiçi Marina bugün (tarihî limanın yerinde)", license: "CC BY-SA 4.0", credit: "Wikimedia Commons katkıcısı (adı dosya sayfasında)" },
   },
   "antalya:1591": DROUGHT_1591("Antalya", "Antalya'ya özgü yerel kayıt bu çalışmada ayrıca doğrulanmadı."),
   "antalya:2021": {
@@ -124,6 +125,7 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
     needs: ["Erken yangın tespiti ve hava/kara müdahale kapasitesi", "Yerleşim-orman arası ara kuşak ve yakıt azaltma", "Yanan alanların yeniden ağaçlandırılması"],
     sources: ["ev-tuba-manavgat", "ev-bianet-yangin"],
     caveat: "Yanan alan kaynaklara göre 55 binden 75 bin hektara kadar değişiyor.",
+    image: { file: "Manavgatyangını2021(çolaklı).jpg", caption: "Manavgat yangını, Çolaklı, 2021", license: "Kamu malı", credit: "Wikimedia Commons" },
   },
 
   // ───── Karabük ─────
@@ -134,12 +136,14 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
     needs: ["Sanayi tesisi için su, enerji ve hammadde hattı", "İşçi konutu ve kent altyapısı", "Hava kirliliği denetimi ve filtreleme"],
     sources: ["ev-ataturk-kardemir", "ev-hurriyet-karabuk"],
     caveat: "Kaynaklar sanayi yoğunlaşmasıyla hava kirliliğinin arttığını belirtiyor; ölçüm verisi bu çalışmada eklenmedi.",
+    image: { file: "Kardemir 1250003.jpg", caption: "Kardemir (Karabük Demir-Çelik) tesisi, günümüz", license: "CC BY-SA 3.0", credit: "Wikimedia Commons katkıcısı (adı dosya sayfasında)" },
   },
   "karabuk:1994": {
     cause: "Safranbolu'nun 17. yüzyıldan kalan konak ve çarşı dokusu korunmuştu.",
     purpose: "17 Aralık 1994'te UNESCO Dünya Mirası Listesi'ne alındı (ölçüt ii, iv, v); kent bütünüyle sit ilan edildi. Sonrasında yüzlerce onarım ve restorasyon yapıldı.",
     needs: ["Koruma amaçlı imar planı ve denetim", "Geleneksel yapı ustası ve malzeme", "Turizm baskısı ve yangın/sel risklerine karşı bakım"],
     sources: ["ev-unesco-safranbolu"],
+    image: { file: "Safranbolu Evleri.jpg", caption: "Safranbolu'nun geleneksel Osmanlı evleri", license: "CC BY-SA 4.0", credit: "Wikimedia Commons katkıcısı (adı dosya sayfasında)" },
   },
   "karabuk:2021": {
     cause: "11 Ağustos 2021'de Kastamonu, Sinop ve Bartın'da aşırı yağış (örn. Küre'de 198 mm); dik arazi ve dere yataklarındaki yapılaşma etkiyi büyüttü.",
@@ -162,6 +166,7 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
     purpose: "Çubuk Barajı 1936'da açıldı: Cumhuriyet'in ilk betonarme barajı; içme suyu, sulama, taşkın kontrolü ve sanayi için tasarlandı, 1994'e kadar kente içme suyu verdi.",
     needs: ["Havza koruma", "Baraj bakımı ve çökelti yönetimi", "Artan talebe yeni kaynak eklenmesi"],
     sources: ["ev-ataturk-cubuk", "ev-wiki-cubuk"],
+    image: { file: "Çubuk-1 Barajı, panoroma.jpg", caption: "Çubuk-1 Barajı panoraması (bugünkü görünüm)", license: "CC BY-SA 4.0", credit: "Wikimedia Commons katkıcısı (adı dosya sayfasında)" },
   },
   "ankara:2007": {
     cause: "2007–08'de kar ve yağış rekor düşüklüğe indi, yaz sıcak geçti; baraj doluluğu birkaç yüzdeye geriledi.",
@@ -191,6 +196,7 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
     needs: ["Havza koruma", "Kuraklığa dayanıklı çeşitlendirilmiş su kaynağı", "Kayıp-kaçak azaltma"],
     sources: ["ev-izsu-tahtali"],
     caveat: "Barajın 1996 işletmeye alınma tarihi ve kapasitesi bu çalışmada doğrulanamadı.",
+    image: { file: "Tahtalibaraji.jpg", caption: "Tahtalı Barajı, İzmir (bugünkü görünüm)", license: "CC BY-SA 4.0", credit: "Wikimedia Commons katkıcısı (adı dosya sayfasında)" },
   },
   "izmir:2020": {
     cause: "30 Ekim 2020 Samos (Seferihisar) depremi, Mw 6,9–7,0; Bayraklı'daki kalın alüvyon zemin sarsıntıyı büyüttü, yapı zayıflıkları hasarı artırdı.",
@@ -260,6 +266,7 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
     needs: ["Sürekli kanal ve pompa bakımı", "Taşkın alanlarında yerleşim kısıtı", "Sulak alanın kısmen yeniden kazanılması seçenekleri"],
     sources: ["ev-acikbilim-amik", "ev-wiki-amik", "ev-cumhuriyet-amik"],
     caveat: "Kurutma tarihi kaynaklara göre 1954–1975 ile 1960'ların ortası–1970'lerin başı arasında değişiyor.",
+    image: { file: "Amik Ovası'nın Amanoslar'dan görünümü.jpg", caption: "Amik Ovası, Amanos Dağları'ndan görünüm (kurutulan gölün yeri)", license: "Kamu malı", credit: "Wikimedia Commons" },
   },
   "hatay:2023": {
     cause: "6 Şubat 2023 Kahramanmaraş merkezli depremler; Hatay en ağır yıkım yaşanan ilk iller arasındaydı.",
@@ -267,6 +274,7 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
     needs: ["Zemin etüdüne dayalı, depreme dayanıklı yeniden yapım", "Kalıcı konut ve altyapı (su, atık su, yol)", "Tarihî dokunun korunması ve nüfusun geri dönüşü"],
     sources: ["ev-ihd-hatay", "ev-medyascope-hatay"],
     caveat: "Rakamlar farklı tarihli geçici bilançolardır; güncel AFAD/Bakanlık verisiyle güncellenmeli.",
+    image: { file: "Antakya City Center after 7,8 magnitude earthquake in Turkiye.jpg", caption: "Depremden sonra Antakya şehir merkezi (2023)", license: "Kamu malı", credit: "Wikimedia Commons" },
   },
 };
 
