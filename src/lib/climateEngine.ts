@@ -10,6 +10,7 @@ import type {
   FinanceResult,
   GreenAIStats,
   HotspotDef,
+  PathKey,
   PresetCity,
   ProjectionPoint,
   RiskBreakdown,
@@ -17,6 +18,7 @@ import type {
   ScenarioKey,
   ScoreResult,
   SdgTag,
+  TimeState,
 } from "@/lib/types";
 
 /* ------------------------------------------------------------------ */
@@ -44,7 +46,11 @@ export const RISK_META: Record<RiskKey, { label: string; short: string; color: s
   coastal: { label: "Kıyı & Rakım Riski", short: "Kıyı", color: "#a78bfa" },
 };
 
-export const SCENARIO_META: Record<ScenarioKey, { label: string; sub: string; year: number }> = {
+export type PresetScenarioKey = Exclude<ScenarioKey, "year">;
+
+export const PRESET_SCENARIOS: PresetScenarioKey[] = ["2026", "2053-crisis", "2053-resilient"];
+
+export const SCENARIO_META: Record<PresetScenarioKey, { label: string; sub: string; year: number }> = {
   "2026": { label: "2026", sub: "Mevcut Durum", year: 2026 },
   "2053-crisis": { label: "2053", sub: "Önlem Alınmazsa · Kriz", year: 2053 },
   "2053-resilient": { label: "2053", sub: "SurHattı YZ Planı · Dirençli", year: 2053 },
@@ -74,6 +80,90 @@ const MODIFIERS: Record<"now" | "crisis" | "netZero", ScenarioModifiers> = {
   // 2053 Net Sıfır yolu (SSP1-2.6'ya yakın)
   netZero: { dT: 1.1, precipFactor: 1.1, waterStressDelta: 0.35, slrM: 0.2, years: 27, urbanDelta: 0.03, exposure: 1.04 },
 };
+
+/* ------------------------------------------------------------------ */
+/*  Zaman Makinesi: 1453 → 2053                                        */
+/* ------------------------------------------------------------------ */
+
+export const YEAR_MIN = 1453;
+export const TODAY_YEAR = 2026;
+export const YEAR_MAX = 2053;
+
+type Anchors = [year: number, value: number][];
+
+/** Çapalar arasında doğrusal ara değer; uçların dışında uç değeri döndürür. */
+function interp(anchors: Anchors, year: number) {
+  if (year <= anchors[0][0]) return anchors[0][1];
+  for (let i = 1; i < anchors.length; i++) {
+    const [y1, v1] = anchors[i];
+    if (year <= y1) {
+      const [y0, v0] = anchors[i - 1];
+      return v0 + ((v1 - v0) * (year - y0)) / (y1 - y0);
+    }
+  }
+  return anchors[anchors.length - 1][1];
+}
+
+/*
+ * Sadeleştirilmiş tarihsel çapalar (ölçüm değil, literatürdeki eğilimlerin yuvarlanmış hâli):
+ *  - Küresel sıcaklık anomalisi, 1850–1900 ortalamasına göre (°C): paleo-iklim yeniden
+ *    yapılandırmaları (Küçük Buzul Çağı) + HadCRUT/Berkeley Earth eğilimi.
+ *  - Küresel ortalama deniz seviyesi, 2026'ya göre (m): Holosen sonu + gelgit ölçer ve uydu kayıtları.
+ *  - Dünya nüfusu (milyar): HYDE / BM tahminleri.
+ */
+const TEMP_ANOMALY: Anchors = [
+  [1453, -0.3], [1600, -0.45], [1700, -0.4], [1800, -0.3], [1850, 0], [1900, -0.05],
+  [1950, 0.1], [1980, 0.4], [2000, 0.75], [2026, 1.5],
+];
+const SEA_LEVEL_M: Anchors = [[1453, -0.4], [1800, -0.32], [1900, -0.27], [1950, -0.19], [2000, -0.08], [2026, 0]];
+const WORLD_POP: Anchors = [[1453, 0.4], [1600, 0.55], [1800, 1.0], [1900, 1.65], [1950, 2.5], [2000, 6.1], [2026, 8.2]];
+
+/** Kara yüzeyi küresel ortalamadan ~%20 hızlı ısınır. */
+const LAND_WARMING_FACTOR = 1.2;
+/** Yer çökmesi (yeraltı suyu çekimi) belirgin biçimde son ~56 yılda birikti (~1970 sonrası). */
+const SUBSIDENCE_ONSET_YEARS = 56;
+
+/**
+ * Geçmiş yıllar: bugünün hava sinyali + tarihsel kayma (daha soğuk, daha düşük deniz seviyesi,
+ * daha az nüfus ve geçirimsiz yüzey, daha az yer çökmesi). 2026 için tam olarak `now` modifikatörüne eşittir.
+ */
+function historicalModifiers(year: number): ScenarioModifiers {
+  const dT = (interp(TEMP_ANOMALY, year) - interp(TEMP_ANOMALY, TODAY_YEAR)) * LAND_WARMING_FACTOR;
+  const popRatio = interp(WORLD_POP, year) / interp(WORLD_POP, TODAY_YEAR);
+  const lessPeople = 1 - Math.sqrt(popRatio);
+  return {
+    dT,
+    precipFactor: 1 + 0.08 * dT, // ~%8/°C: Clausius-Clapeyron'a yakın aşırı yağış duyarlılığı
+    waterStressDelta: -2.5 * lessPeople,
+    slrM: interp(SEA_LEVEL_M, year),
+    years: Math.max(year - TODAY_YEAR, -SUBSIDENCE_ONSET_YEARS),
+    urbanDelta: -0.6 * lessPeople,
+    exposure: 0.6 + 0.4 * Math.sqrt(popRatio),
+  };
+}
+
+function lerpModifiers(a: ScenarioModifiers, b: ScenarioModifiers, w: number): ScenarioModifiers {
+  const l = (x: number, y: number) => x + (y - x) * w;
+  return {
+    dT: l(a.dT, b.dT),
+    precipFactor: l(a.precipFactor, b.precipFactor),
+    waterStressDelta: l(a.waterStressDelta, b.waterStressDelta),
+    slrM: l(a.slrM, b.slrM),
+    years: l(a.years, b.years),
+    urbanDelta: l(a.urbanDelta, b.urbanDelta),
+    exposure: l(a.exposure, b.exposure),
+  };
+}
+
+/** 2026 → 2053 ilerleme oranı (0–1). */
+const futureProgress = (year: number) => clamp01((year - TODAY_YEAR) / (YEAR_MAX - TODAY_YEAR));
+
+function modifiersForYear(year: number, path: PathKey): ScenarioModifiers {
+  if (year <= TODAY_YEAR) return historicalModifiers(year);
+  const target = path === "crisis" ? MODIFIERS.crisis : MODIFIERS.netZero;
+  // Isınma başta yavaş, sonra hızlanır (t^1.3); 2053'te hazır senaryo değerlerine tam eşit.
+  return lerpModifiers(MODIFIERS.now, target, Math.pow(futureProgress(year), 1.3));
+}
 
 export const SCENARIO_CLIMATE = {
   crisis: { dT: MODIFIERS.crisis.dT, precipFactor: MODIFIERS.crisis.precipFactor },
@@ -561,6 +651,8 @@ function buildScenarios({ name, ref, ind, budgetM, costIndex, hotspotDefs, lat, 
     "2026": toResult(nowRisks),
     "2053-crisis": toResult(crisisRisks, crisisScore),
     "2053-resilient": toResult(current, resilientScore),
+    // "year" yer tutucudur; seçilen yılın gerçek sonucunu arayüz `scoreForYear` ile üstüne yazar.
+    year: toResult(nowRisks),
   };
   return { scenarios, plan, finance, hotspots };
 }
@@ -731,20 +823,60 @@ export async function analyzeLocation(target: AnalyzeTarget): Promise<CityAnalys
 /*  Projeksiyon & Yeşil YZ                                             */
 /* ------------------------------------------------------------------ */
 
-export function projectTrajectory(a: CityAnalysis): ProjectionPoint[] {
-  const s0 = a.scenarios["2026"].score;
-  const sc = a.scenarios["2053-crisis"].score;
-  const sr = a.scenarios["2053-resilient"].score;
-  const points: ProjectionPoint[] = [];
-  for (let year = 2026; year <= 2053; year += 3) {
-    const t = (year - 2026) / 27;
-    points.push({
-      year,
-      crisis: Math.round(s0 + (sc - s0) * Math.pow(t, 1.3)),
-      resilient: Math.round(s0 + (sr - s0) * (1 - Math.pow(1 - t, 2))),
+/**
+ * Seçilen yıl için tam skor ve alt risk dökümü.
+ * - Yıl ≤ 2026: geçmiş modeli (yol seçimi etkisiz).
+ * - Yıl > 2026: `path` ile kriz ya da SurHattı planı; plan etkisi hızlı başlar, 2053'te tam olur.
+ *   Plan etkisi COP31 bütçe optimizatörünün her eyleme ayırdığı tutardan (`plan.actions[i].amountM`)
+ *   aynı doygunluk formülüyle yeniden kurulur; bütçe değişince uçlar yine hazır senaryoyla birebir kalır.
+ * 2026, 2053-kriz ve 2053-dirençli uçları hazır senaryo sonuçlarıyla birebir aynıdır.
+ */
+export function scoreForYear(a: CityAnalysis, year: number, path: PathKey): ScoreResult {
+  let risks = computeRisks(a.reference, a.indicators, modifiersForYear(year, path));
+  if (path === "resilient" && year > TODAY_YEAR) {
+    const t = futureProgress(year);
+    const ramp = 1 - Math.pow(1 - t, 2);
+    const [r0, r1] = a.plan.topRisks;
+    [ACTION_LIBRARY[r0], ACTION_LIBRARY[r1], ACTION_LIBRARY.warning].forEach((tpl, i) => {
+      const amountM = a.plan.actions[i]?.amountM ?? 0;
+      risks = applyReductions(risks, tpl.maxReductions, saturationOf(amountM, tpl.costScaleM * a.costIndex) * ramp);
     });
   }
+  return toResult(risks);
+}
+
+export function projectTrajectory(a: CityAnalysis): ProjectionPoint[] {
+  const points: ProjectionPoint[] = [];
+  for (let year = TODAY_YEAR; year <= YEAR_MAX; year += 3) {
+    points.push({ year, crisis: scoreForYear(a, year, "crisis").score, resilient: scoreForYear(a, year, "resilient").score });
+  }
   return points;
+}
+
+export function eraOf(year: number): string {
+  if (year <= 1700) return "Küçük Buzul Çağı";
+  if (year <= 1850) return "Küçük Buzul Çağı'nın sonu";
+  if (year <= 1950) return "Sanayi Devrimi";
+  if (year <= 2000) return "Büyük İvme · nüfus ve fosil yakıt";
+  if (year < TODAY_YEAR) return "Hızlı ısınma dönemi";
+  if (year === TODAY_YEAR) return "Bugün";
+  return "Gelecek tahmini";
+}
+
+/** Seçilen yılın veri niteliği: kullanıcıya neyin ölçüm, neyin model olduğunu açıkça söyler. */
+export function dataQuality(year: number): { label: string; tone: "past" | "now" | "future" } {
+  if (year < 1850) return { label: "Paleo-iklim yeniden yapılandırması · belirsizlik yüksek", tone: "past" };
+  if (year < TODAY_YEAR) return { label: "Gözlem eğilimlerinden türetilmiş model", tone: "past" };
+  if (year === TODAY_YEAR) return { label: "Bugün · canlı veri", tone: "now" };
+  return { label: "Projeksiyon · belirsizlik yıl ilerledikçe artar", tone: "future" };
+}
+
+/** Hazır senaryolar için sabit meta; serbest yıl için seçilen zamandan üretilir. */
+export function scenarioMeta(scenario: ScenarioKey, time: TimeState): { label: string; sub: string; year: number } {
+  if (scenario !== "year") return SCENARIO_META[scenario];
+  const sub =
+    time.year > TODAY_YEAR ? (time.path === "crisis" ? "Önlem Alınmazsa · Kriz" : "SurHattı YZ Planı · Dirençli") : eraOf(time.year);
+  return { label: String(time.year), sub, year: time.year };
 }
 
 export function greenAISavings(analyses: number): GreenAIStats {

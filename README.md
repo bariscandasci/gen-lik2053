@@ -250,7 +250,25 @@ Dirençli 2053 = Kriz 2053 + Net Sıfır katkısı + Eylem₁ + Eylem₂ + Eylem
 
 Eylem katkıları seçilen COP31 bütçesine bağlıdır. Örnek, İstanbul ve varsayılan 60 M$ bütçe: `Kriz 43 + Net Sıfır 8 + Eylemler 16 = 67`
 
-Projeksiyon eğrisi 2026 ile 2053 arasında 3 yıllık adımlarla çizilir. Kriz yolu hızlanan bir eğri (`t^1,3`), plan yolu ise erken yatırımla hızla iyileşen bir eğri (`1 − (1 − t)²`) izler.
+Projeksiyon eğrisi 2026 ile 2053 arasında 3 yıllık adımlarla çizilir. Her yıl için iklim değişkenleri (sıcaklık, yağış, deniz seviyesi vb.) bugünden senaryo uç değerine `t^1,3` ile hızlanarak ilerler. Plan yolunda eylemlerin etkisi ayrıca erken yatırımla hızla artar (`1 − (1 − t)²`) ve 2053'te tam olur.
+
+### Zaman Makinesi (1453 → 2053)
+
+Üstteki kaydırıcıyla 1453 ile 2053 arasında herhangi bir yıl seçilir; skorlar, harita kalkanları, radar ve plan kartı o yıla göre güncellenir. 2026'dan sonra **Önlem Alınmazsa** ve **SurHattı YZ Planı** yolları arasında geçiş yapılır. "Geçmişle karşılaştır" paneli seçilen yılı, bugünü ve seçtiğiniz bir karşılaştırma yılını skor ve dört alt risk bazında yan yana koyar.
+
+**Önemli:** 1453–2026 arası değerler **ölçüm değildir**. Skor motoru bugünün hava sinyalini aynen kullanır, üzerine tarihsel bir kayma uygular:
+
+| Değişken | Geçmiş modeli (`climateEngine.ts`) |
+| --- | --- |
+| Sıcaklık | Küçük Buzul Çağı'ndan bugüne küresel anomali çapaları (1850–1900'e göre), kara için ×1,2 |
+| Aşırı yağış | Sıcaklıkla birlikte ~%8/°C |
+| Deniz seviyesi | 1453'te yaklaşık −40 cm, bugüne doğru doğrusal çapalar |
+| Nüfus ve geçirimsiz yüzey | Dünya nüfusu çapalarından türetilen maruziyet, su stresi ve kentleşme katsayıları |
+| Yer çökmesi | Yalnızca son ~56 yılda (≈1970 sonrası) birikmiş sayılır |
+
+Çapalar literatürdeki eğilimlerin yuvarlanmış hâlidir; 1850 öncesi belirsizlik yüksektir ve arayüzde bu şekilde etiketlenir. 2026 ve 2053 uçları hazır senaryo skorlarıyla (seçili COP31 bütçesi dahil) birebir aynıdır.
+
+Aşağıdaki **600 Yıllık İklim & Dayanıklılık Eğrisi** paneli farklı bir yöntemdir: ERA5 gözlemi ve şehre özel tarihsel olay kayıtlarına dayanır. Zaman Makinesi ise tüm panoyu (harita, skor, radar, plan) seçilen yıla göre değiştiren iklim fiziği kaymasıdır. Geçmiş yıllarda iki panelin skorları birebir aynı çıkmaz; seçilen yıl 600 yıllık eğride dikey çizgiyle işaretlenir.
 
 ---
 

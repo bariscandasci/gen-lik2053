@@ -2,8 +2,8 @@
 
 import { Activity, Droplets, Flame, Gauge, Info, Mountain, Waves, Wifi, WifiOff } from "lucide-react";
 import AnimatedNumber from "@/components/AnimatedNumber";
-import { BASELINE_WEIGHT, LIVE_WEIGHT, RISK_KEYS, RISK_META, RISK_WEIGHTS, SCENARIO_META, scoreBand } from "@/lib/climateEngine";
-import type { CityAnalysis, RiskKey, ScenarioKey } from "@/lib/types";
+import { BASELINE_WEIGHT, LIVE_WEIGHT, RISK_KEYS, RISK_META, RISK_WEIGHTS, scenarioMeta, scoreBand } from "@/lib/climateEngine";
+import type { CityAnalysis, RiskKey, ScenarioKey, TimeState } from "@/lib/types";
 
 const RISK_ICONS: Record<RiskKey, typeof Flame> = {
   heat: Flame,
@@ -17,6 +17,7 @@ const RISK_LETTER: Record<RiskKey, string> = { heat: "H", flood: "S", drought: "
 interface Props {
   analysis: CityAnalysis;
   scenario: ScenarioKey;
+  time: TimeState;
   loading: boolean;
 }
 
@@ -53,8 +54,9 @@ function ScoreGauge({ score }: { score: number }) {
   );
 }
 
-export default function ResilienceScorePanel({ analysis, scenario, loading }: Props) {
+export default function ResilienceScorePanel({ analysis, scenario, time, loading }: Props) {
   const result = analysis.scenarios[scenario];
+  const meta = scenarioMeta(scenario, time);
   const base = analysis.scenarios["2026"].score;
   const delta = result.score - base;
   const ind = analysis.indicators;
@@ -84,12 +86,12 @@ export default function ResilienceScorePanel({ analysis, scenario, loading }: Pr
           </div>
           <div className="text-xs text-slate-400">{analysis.country}</div>
           <div className="mt-2 font-mono text-[11px] text-slate-300">
-            {SCENARIO_META[scenario].label} · {SCENARIO_META[scenario].sub}
+            {meta.label} · {meta.sub}
           </div>
           {scenario !== "2026" && (
             <div className={`mt-1 font-mono text-sm font-bold ${delta >= 0 ? "text-emerald-300" : "text-red-400"}`}>
               {delta >= 0 ? "▲ +" : "▼ "}
-              {delta} puan <span className="text-[10px] font-normal text-slate-400">(2026: {base})</span>
+              {delta} puan <span className="text-[10px] font-normal text-slate-400">(bugün 2026: {base})</span>
             </div>
           )}
           <div className="mt-2 flex items-center gap-1 text-[10px] text-slate-500">
