@@ -29,7 +29,8 @@ import {
 } from "@/lib/climateEngine";
 import { estimateCosts } from "@/lib/costModel";
 import { PM25_WHO, pm25Annual } from "@/lib/pm25";
-import { useRemoteData } from "@/lib/remoteData";
+import DataUnavailable from "@/components/DataUnavailable";
+import { useRemoteStatus } from "@/lib/remoteData";
 import { estimateWind } from "@/lib/wind";
 import type { CityAnalysis, PathKey, RiskKey } from "@/lib/types";
 
@@ -96,7 +97,8 @@ function Section({ no, title, children }: { no: number; title: string; children:
 }
 
 export default function ReportPage() {
-  const ready = useRemoteData();
+  const status = useRemoteStatus();
+  const ready = status === "ready";
   const [query, setQuery] = useState<Query | null>(null);
   const [base, setBase] = useState<CityAnalysis | null>(null);
   const [settled, setSettled] = useState(false);
@@ -138,6 +140,8 @@ export default function ReportPage() {
     const t = setTimeout(() => window.print(), 900);
     return () => clearTimeout(t);
   }, [settled, a, query?.print]);
+
+  if (status === "unavailable") return <DataUnavailable />;
 
   if (!query || !a) {
     return (

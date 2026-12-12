@@ -41,14 +41,14 @@ from il_iklim_yillik where il = 'Ankara' and yil in (2000, 2025);
 
 ## Notlar
 
-- PM2.5 değerleri CSV'deki 3 ondalıkla saklanır; uygulamanın gömülü yedeği 1 ondalıktır (fark < 0,05 µg/m³).
+- PM2.5 değerleri CSV'deki 3 ondalıkla saklanır; statik yedek (`public/data/iklim-yedek.json`) de aynı 3 ondalığı taşır.
 - Uygulama bağlantısı için yalnızca proje URL'si ve **anon / publishable** anahtar gerekir. `service_role` anahtarını depoya veya sohbete koymayın.
 
 ## Uygulama nasıl kullanır (`src/lib/remoteData.ts`)
 
-- Açılışta `il_iklim_seri` ve `pm25_il_seri` görünümlerini okur (2 istek, ~81 satır) ve bellekteki gömülü verinin üzerine yazar.
-- **Güvenlik ağı:** Gömülü veri yedek olarak pakette durur. Supabase erişilemezse, 8 sn içinde yanıt vermezse veya gelen veri beklenen ille/uzunluklarla birebir uyuşmazsa (eksik il, yanlış dizi uzunluğu, sayı olmayan değer) hiçbir şey uygulanmaz; uygulama gömülü veriyle çalışır.
+- Açılışta `il_iklim_seri` ve `pm25_il_seri` görünümlerini okur (2 istek, ~81 satır) ve bellekteki veri depolarına yazar. Veri pakete gömülü değildir.
+- **Güvenlik ağı:** Yedek, aynı siteden sunulan `public/data/iklim-yedek.json` dosyasıdır (`generate.py` üretir). Supabase erişilemezse, 1,5 sn (ilk ziyaret) içinde yanıt vermezse veya gelen veri beklenen ille/uzunluklarla birebir uyuşmazsa (eksik il, yanlış dizi uzunluğu, sayı olmayan değer) yedek kullanılır. İkisi de yoksa uygulama hata ekranı gösterir.
 - **Önbellek:** Son başarılı yanıt tarayıcıda (`surhatti:remote:v1`) saklanır. İlk ziyarette en fazla 1,5 sn beklenir; sonraki açılışlarda önbellek anında uygulanır ve Supabase arka planda yenilenir (yeni veri bir sonraki açılışta etkin olur).
-- **Veri güncelleme:** Supabase'de `il_iklim_yillik` veya `pm25_aylik` satırlarını güncellemek yeterli; yeniden yayına gerek yoktur. Dizi uzunlukları değişirse (ör. yeni yıl eklenirse) gömülü veri ve görünümler birlikte güncellenmelidir.
+- **Veri güncelleme:** Supabase'de `il_iklim_yillik` veya `pm25_aylik` satırlarını güncellemek yeterli; yeniden yayına gerek yoktur. Dizi uzunlukları değişirse (ör. yeni yıl eklenirse) `src/data/*.ts` içindeki yıl sabitleri, görünümler ve `generate.py` birlikte güncellenmelidir.
 - İl sınırları (`il_sinirlari`) veritabanında durur, uygulama şimdilik gömülü sınırları kullanır.
 - Ortam değişkenleri (isteğe bağlı): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Verilmezse bu projenin genel (publishable) anahtarı kullanılır.

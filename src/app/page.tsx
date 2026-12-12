@@ -1,6 +1,7 @@
 "use client";
 
-import { useRemoteData } from "@/lib/remoteData";
+import DataUnavailable from "@/components/DataUnavailable";
+import { useRemoteStatus } from "@/lib/remoteData";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Crosshair, Download, FileText, Globe2, Landmark, Check, Layers, Loader2, Maximize2, MousePointerClick, RefreshCw, Satellite, Share2, ShieldCheck, Target, Wallet, Wifi, WifiOff, type LucideIcon } from "lucide-react";
@@ -895,8 +896,9 @@ function CommandCenter() {
 }
 
 export default function Page() {
-  const ready = useRemoteData();
-  if (!ready) {
+  const status = useRemoteStatus();
+  if (status === "unavailable") return <DataUnavailable />;
+  if (status === "loading") {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-950 text-sm text-slate-400" role="status" aria-live="polite">
         SurHattı 2053 · veriler yükleniyor…

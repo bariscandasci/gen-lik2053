@@ -20,8 +20,13 @@ export function watch(page: Page): Watch {
   return w;
 }
 
-export async function openApp(page: Page, query = "") {
+/**
+ * `before`: engelleme kurallarından sonra, sayfa açılmadan önce çalışır. Playwright'ta en son eklenen kural önce işlenir;
+ * bu yüzden belirli adresleri (ör. Supabase) yanıtlayan kurallar burada eklenmelidir.
+ */
+export async function openApp(page: Page, query = "", before?: () => Promise<void>) {
   await page.route(BLOCKED, (r) => r.abort());
+  await before?.();
   const q = new URLSearchParams(query);
   q.set("demo", "1");
   await page.goto(`/?${q.toString()}`);

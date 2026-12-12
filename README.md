@@ -205,13 +205,19 @@ npm run test:watch
 | `climateEngine.test.ts` | Ağırlık toplamı = 1, skor bantları, 8 hazır şehirde skor/risk aralıkları ve `100 − Σ ağırlık·risk` uyumu, yıl/yol senaryoları, bütçe, Yeşil YZ sayacı |
 | `datasets.test.ts` | 81 il × 5 veri seti: il adları, dizi uzunlukları, değer aralıkları; sıcaklık/kuraklık/sel/rüzgar/PM2.5 yıl türleri (ölçüm, geri tahmin, projeksiyon) ve formüller |
 | `geo.test.ts` | `provinceAt` (kıyı toleransı dahil), Türkçe arama, `tr-provinces.json` çözme ve doğrulama |
-| `remoteData.test.ts` | Supabase yük doğrulaması: eksik il, yanlış uzunluk, sayı olmayan değer reddedilir (gömülü veriye düşme güvencesi) |
+| `remoteData.test.ts` | Supabase yük doğrulaması: eksik il, yanlış uzunluk, sayı olmayan değer reddedilir (statik yedeğe düşme güvencesi), yedek dosyanın geçerliliği, veri depolarının pakete gömülmemesi ve veri yüklenince türetilmiş değerlerin tazelenmesi |
 | `provinceScores.test.ts` | İl katmanları ve 81 il tahmini |
 | `reportUrl.test.ts` | `/rapor` adresinin parametreleri (hazır şehir, özel nokta, `print`, `demo`) |
 
+### Veri yükleme ve paket boyutu
+
+İl bazlı veri setleri (sıcaklık, kuraklık, sel, rüzgar, PM2.5; ~150 KB ham) JavaScript paketine gömülü değildir. `src/data/{temperature,drought,flood,wind,pm25}.ts` yalnızca sabitleri ve boş veri depolarını tutar; `src/lib/remoteData.ts` açılışta bunları şu sırayla doldurur: tarayıcı önbelleği → Supabase (ilk ziyarette en fazla 1,5 sn) → statik yedek `public/data/iklim-yedek.json`. Hiçbiri yanıt vermezse uygulama sahte veriyle çalışmaz, "Veri yüklenemedi" ekranı gösterir. Ana sayfanın ilk yük JS'i 403 kB → 359 kB, `/rapor` 324 kB → 280 kB oldu.
+
+Yedek dosya Supabase görünümleriyle aynı biçimdedir ve `python3 supabase/generate.py` ile CSV'lerden üretilir; CSV değişince hem SQL dosyalarını hem yedeği yeniden üretin.
+
 ### Uçtan uca testler (Playwright)
 
-`e2e/` altındaki testler üretim derlemesini (`next start`) gerçek bir Chromium'da sürer; dış ağ (harita karoları, Open-Meteo, Supabase) kesilir ve uygulama `?demo=1` ile gömülü veriyle açılır, yani testler ağdan bağımsızdır.
+`e2e/` altındaki testler üretim derlemesini (`next start`) gerçek bir Chromium'da sürer; dış ağ (harita karoları, Open-Meteo, Supabase) kesilir ve uygulama `?demo=1` ile statik yedek veriyle açılır, yani testler ağdan bağımsızdır.
 
 ```bash
 npm run build
@@ -298,7 +304,7 @@ Harita `next/dynamic` ile `ssr: false` olarak yüklenir; MapLibre `window` ve We
 - `https://api.open-meteo.com/v1/elevation`: noktanın deniz seviyesinden yüksekliği (rakım).
 - `https://archive-api.open-meteo.com/v1/archive`: 1940'tan geçen yıla **ERA5** yeniden analizi; günlük `temperature_2m_mean` ve `precipitation_sum` (600 yıllık zaman ikizinin gözlem dönemi). Seri yılda bir değiştiği için tarayıcıda `localStorage`'a yazılır; bu, ücretsiz kotanın (HTTP 429) tekrar tekrar harcanmasını önler. Arşive ulaşılamazsa rozet **Trend modeli (yedek)** olur.
 
-**Gömülü veri seti (ağ gerektirmez):** `src/data/pm25.ts`, il bazlı aylık PM2.5 ortalamalarıdır (2013–2026, 81 il × 12 ay, µg/m³). Kaynak dosya `data/pm25_il_aylik_uzun.csv` olarak depoda tutulur. Hava Kirliliği alt riski ve PM2.5 katmanı bu veriyi kullanır; ölçüm olmayan yıllar tahminle doldurulur ve arayüzde `TAHMİN` etiketiyle işaretlenir.
+**Veri seti (pakete gömülü değil):** `public/data/iklim-yedek.json` (yedek) ve Supabase, il bazlı aylık PM2.5 ortalamalarını içerir (2013–2026, 81 il × 12 ay, µg/m³). Kaynak dosya `data/pm25_il_aylik_uzun.csv` olarak depoda tutulur. Hava Kirliliği alt riski ve PM2.5 katmanı bu veriyi kullanır; ölçüm olmayan yıllar tahminle doldurulur ve arayüzde `TAHMİN` etiketiyle işaretlenir.
 
 Bu 37 günlük pencereden şu göstergeler türetilir: ortalama/zirve Tmax, 30°C üstü gün sayısı, toplam ve en yüksek günlük yağış, 20 mm üstü yağışlı gün sayısı, toplam evapotranspirasyon (ET₀), en yüksek rüzgâr ve rakım.
 
