@@ -33,7 +33,7 @@ export function buildExecutiveSummaryPrompt(a: CityAnalysis, history: CityHistor
     `Yatırım ve Net Sıfır ile 2053 skoru: ${sr}/100`,
     `2026–2053 önlenen afet hasarı: ${n(f.avoidedDamageM)} milyon dolar (her 1 dolar ${n(f.roi, 1)} dolar koruma sağlar)`,
     `Yıllık tutulan su: ${n(f.waterM3PerYear)} m³; yıllık karbon etkisi: ${n(f.co2TPerYear)} ton CO₂`,
-    `1453'ten bugüne ısınma: ${signed(s.warmingSince1453)}°C; 2053 projeksiyonu SSP5-8.5 ile ${signed(s.crisis2053)}°C, Net Sıfır ile ${signed(s.plan2053)}°C`,
+    `1453'ten bugüne yaklaşık ısınma: ${signed(s.warmingSince1453)}°C (tarihsel yeniden yapılandırma, kesin ölçüm değil); 2053 projeksiyonu SSP5-8.5 ile ${signed(s.crisis2053)}°C, Net Sıfır ile ${signed(s.plan2053)}°C`,
     `Tarihsel iklim profili: ${history.profile}`,
   ];
 

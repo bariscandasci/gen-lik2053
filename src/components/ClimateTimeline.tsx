@@ -3,6 +3,7 @@
 import { Hourglass, Loader2, Satellite } from "lucide-react";
 import { useMemo, useState } from "react";
 import { eventDetail } from "@/data/eventDetails";
+import { HISTORY_SCOPE_NOTE } from "@/data/provinceHistory";
 import { SOURCE_BY_ID } from "@/data/sources";
 import InfoTip from "@/components/InfoTip";
 import { useChartColors } from "@/lib/theme";
@@ -57,7 +58,7 @@ const METRICS: Record<Metric, { label: string; axis: string; unit: string; keys:
 
 const seriesFor = (c: ReturnType<typeof useChartColors>) => [
   { name: "Tarihsel model", color: c.history, dash: undefined, width: 2 },
-  { name: "Gözlem", color: c.observed, dash: undefined, width: 2.2 },
+  { name: "ERA5 yeniden analiz", color: c.observed, dash: undefined, width: 2.2 },
   { name: "SSP5-8.5 · Önlemsiz", color: "#dc2626", dash: "6 4", width: 2.5 },
   { name: "SurHattı Uyum Planı", color: c.plan, dash: undefined, width: 3 },
 ];
@@ -120,6 +121,12 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
 
   const end = points[points.length - 1];
   const s0 = analysis.scenarios["2026"].score;
+  // Yerel/bölgesel olaylar numaralanır; küresel referanslar ayrı satırda ve numarasızdır.
+  const localNo = useMemo(() => {
+    let n = 0;
+    return events.map((e) => (e.scope === "kuresel" ? 0 : ++n));
+  }, [events]);
+  const localCount = localNo.filter(Boolean).length;
 
   return (
     <section className="panel p-4">
@@ -128,9 +135,9 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
           <h2 className="panel-title">
             <Hourglass className="h-4 w-4" /> 600 Yıllık İklim & Dayanıklılık Eğrisi (1453–2053)
             <InfoTip label="Yöntem notu" align="left" width="w-96">
-              1453–1940: PAGES 2k / Mann vd. Kuzey Yarımküre yeniden yapılandırması × bölgesel katsayı ({history.regionalFactor}). 1940–2025: ERA5 yıllık ortalama ve Rx1day,
+              1453–1940: PAGES 2k / Mann vd. Kuzey Yarımküre yeniden yapılandırması × bölgesel katsayı ({history.regionalFactor}); bu kesim ölçüm değil tarihsel yeniden yapılandırmadır. 1940–2025: ERA5 yeniden analizi (doğrudan il istasyonu ölçümü değil), yıllık ortalama ve Rx1day,
         9 yıllık hareketli ortalama. 2026–2053: SSP5-8.5 ve Net Sıfır parametreleri, yeşil skor eğrisi seçilen proje bütçesine göre. Tarihsel dayanıklılık
-        endeksi, olay kayıtlarına dayanan anlatı tabanlı bir modeldir ve 2026&apos;da canlı skora sabitlenir.
+        endeksi, olay kayıtlarına dayanan anlatı tabanlı bir modeldir (olay etki değerleri ekip varsayımıdır) ve 2026&apos;da canlı skora sabitlenir. 2053 değerleri senaryo projeksiyonudur.
             </InfoTip>
           </h2>
           <p className="mt-1 text-xs text-slate-400">
@@ -231,11 +238,11 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
                   key={`${e.year}-${e.title}`}
                   x={e.pos}
                   y={eventValues[i]}
-                  r={7}
-                  fill={EVENT_COLORS[e.kind]}
+                  r={localNo[i] ? 7 : 4}
+                  fill={localNo[i] ? EVENT_COLORS[e.kind] : "#94a3b8"}
                   stroke={cc.dotStroke}
                   strokeWidth={1.5}
-                  label={{ value: String(i + 1), fill: "#020617", fontSize: 8, fontWeight: 800 }}
+                  label={localNo[i] ? { value: String(localNo[i]), fill: "#020617", fontSize: 8, fontWeight: 800 } : undefined}
                 />
               ),
             )}
@@ -245,26 +252,27 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-lg border border-amber-400/20 bg-amber-500/5 px-3 py-2">
-          <div className="text-[10px] uppercase tracking-wider text-amber-200/80">Küçük Buzul Çağı dibi</div>
-          <div className="font-mono text-sm font-bold text-white">
-            {summary.liaMin.year} · {signed(summary.liaMin.value)}°C
-          </div>
+          <div className="text-[10px] uppercase tracking-wider text-amber-200/80">Küçük Buzul Çağı · 15.–19. yüzyıllar</div>
+          <div className="text-xs font-semibold leading-snug text-white">Bölgesel soğuma ve iklim değişkenliği</div>
+          <div className="text-[10px] text-slate-500">Tarihsel yeniden yapılandırma; tek yıl ya da sıcaklık değeri verilmez</div>
         </div>
         <div className="rounded-lg border border-slate-600/40 bg-slate-800/30 px-3 py-2">
           <div className="text-[10px] uppercase tracking-wider text-slate-400">1453 → bugün / 1940 → bugün</div>
           <div className="font-mono text-sm font-bold text-white">
-            {signed(summary.warmingSince1453)}°C / {signed(summary.warmingSince1940)}°C
+            ≈{signed(summary.warmingSince1453)}°C / {signed(summary.warmingSince1940)}°C
           </div>
-          <div className="text-[10px] text-slate-500">Ekstrem yağış 1940&apos;tan beri {pct(summary.rainChangeSince1940)}</div>
+          <div className="text-[10px] text-slate-500">
+            1453 tabanlı değer tarihsel yeniden yapılandırmadır (kesin ölçüm değil); 1940 tabanlı değer ERA5 yeniden analizidir. Ekstrem yağış 1940&apos;tan beri {pct(summary.rainChangeSince1940)}
+          </div>
         </div>
         <div className="rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-2">
-          <div className="text-[10px] uppercase tracking-wider text-red-300/80">2053 · SSP5-8.5 önlemsiz</div>
+          <div className="text-[10px] uppercase tracking-wider text-red-300/80">2053 · SSP5-8.5 önlemsiz (senaryo)</div>
           <div className="font-mono text-sm font-bold text-white">
             {signed(summary.crisis2053)}°C · skor {end.scoreCrisis}
           </div>
         </div>
         <div className="rounded-lg border border-emerald-400/30 bg-emerald-500/5 px-3 py-2">
-          <div className="text-[10px] uppercase tracking-wider text-emerald-300/80">2053 · SurHattı Planı</div>
+          <div className="text-[10px] uppercase tracking-wider text-emerald-300/80">2053 · SurHattı Planı (projeksiyon)</div>
           <div className="font-mono text-sm font-bold text-white">
             {signed(summary.plan2053)}°C · skor {end.scorePlan}
             <span className="text-emerald-300"> ({signed((end.scorePlan ?? s0) - s0, 0)})</span>
@@ -273,29 +281,47 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
       </div>
 
       <p className="mt-3 text-xs leading-relaxed text-slate-300">{history.profile}</p>
-      <ol className="mt-2 flex flex-wrap gap-1.5">
-        {events.map((e, i) => {
-          const active = openEvent === i;
-          return (
-            <li key={`${e.year}-${e.title}`}>
-              <button
-                type="button"
-                aria-expanded={active}
-                onClick={() => setOpenEvent(active ? null : i)}
-                title={`${EVENT_KIND_LABEL[e.kind]} — ayrıntı için tıklayın`}
-                className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-left text-[11px] transition-colors ${
-                  active ? "border-emerald-400/60 bg-emerald-500/10 text-white" : "border-slate-700/70 bg-slate-900/60 text-slate-300 hover:border-slate-500"
-                }`}
-              >
-                <span className="grid h-4 w-4 place-items-center rounded-full text-[9px] font-black text-[#020617]" style={{ background: EVENT_COLORS[e.kind] }}>
-                  {i + 1}
-                </span>
-                <span className="font-mono text-slate-400">{e.year}</span> {e.title}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+      {localCount === 0 && (
+        <p className="mt-2 rounded-md border border-slate-700/70 bg-slate-900/50 px-2.5 py-1.5 text-[11px] text-slate-400">
+          Bu il için yerel tarihsel olay henüz eklenmedi; yalnızca küresel referanslar gösterilir.
+        </p>
+      )}
+      {(["yerel", "kuresel"] as const).map((group) => {
+        const items = events.map((e, i) => ({ e, i })).filter(({ e }) => (group === "kuresel") === (e.scope === "kuresel"));
+        if (items.length === 0) return null;
+        return (
+          <div key={group} className="mt-2">
+            {group === "kuresel" && <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Küresel referanslar (yerel olay değildir)</div>}
+            <ol className="flex flex-wrap gap-1.5">
+              {items.map(({ e, i }) => {
+                const active = openEvent === i;
+                return (
+                  <li key={`${e.year}-${e.title}`}>
+                    <button
+                      type="button"
+                      aria-expanded={active}
+                      onClick={() => setOpenEvent(active ? null : i)}
+                      title={`${EVENT_KIND_LABEL[e.kind]} — ayrıntı için tıklayın`}
+                      className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-left text-[11px] transition-colors ${
+                        active ? "border-emerald-400/60 bg-emerald-500/10 text-white" : "border-slate-700/70 bg-slate-900/60 text-slate-300 hover:border-slate-500"
+                      }`}
+                    >
+                      {localNo[i] ? (
+                        <span className="grid h-4 w-4 place-items-center rounded-full text-[9px] font-black text-[#020617]" style={{ background: EVENT_COLORS[e.kind] }}>
+                          {localNo[i]}
+                        </span>
+                      ) : (
+                        <span className="h-2 w-2 rounded-full bg-slate-400" aria-hidden />
+                      )}
+                      <span className="font-mono text-slate-400">{e.when ?? e.year}</span> {e.title}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        );
+      })}
       {openEvent !== null && events[openEvent] && (() => {
         const e = events[openEvent];
         const d = eventDetail(analysis.id, e.year);
@@ -303,13 +329,34 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
           <div className="mt-2 rounded-lg border border-slate-700/70 bg-slate-900/70 p-3 text-xs leading-relaxed text-slate-300">
             <div className="flex items-start justify-between gap-2">
               <div className="font-semibold text-white">
-                <span className="font-mono text-slate-400">{e.year}</span> · {e.title}
-                <span className="ml-2 text-[10px] font-normal text-slate-500">{EVENT_KIND_LABEL[e.kind]}</span>
+                <span className="font-mono text-slate-400">{e.when ?? e.year}</span> · {e.title}
+                <span className="ml-2 text-[10px] font-normal text-slate-500">
+                  {e.scope === "kuresel" ? "Küresel referans" : e.scope === "bolgesel" ? `Bölgesel · ${EVENT_KIND_LABEL[e.kind]}` : EVENT_KIND_LABEL[e.kind]}
+                </span>
               </div>
               <button type="button" onClick={() => setOpenEvent(null)} className="text-[11px] text-slate-400 hover:text-white">
                 Kapat
               </button>
             </div>
+            {e.text && <p className="mt-2">{e.text}</p>}
+            {e.note && <p className="mt-1 text-[11px] text-amber-200/80">Not: {e.note}</p>}
+            {e.refs && e.refs.length > 0 && !(d && e.refs.every((ref) => !ref.u)) && (
+              <p className="mt-1 text-[11px] text-slate-400">
+                Kaynak:{" "}
+                {e.refs.map((ref, k) => (
+                  <span key={ref.l}>
+                    {k > 0 && " · "}
+                    {ref.u ? (
+                      <a href={ref.u} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline-offset-2 hover:underline">
+                        {ref.l}
+                      </a>
+                    ) : (
+                      <span>{ref.l} <span className="text-slate-500">(bağlantı eklenecek)</span></span>
+                    )}
+                  </span>
+                ))}
+              </p>
+            )}
             {d ? (
               <div className="mt-2 grid gap-2 md:grid-cols-3">
                 <div>
@@ -363,12 +410,13 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
                   · <a href="/kaynaklar" className="text-sky-300 underline-offset-2 hover:underline">tüm kaynaklar</a>. Kaynaklar arama özetlerinden derlendi; birincil metinle doğrulanmalıdır.
                 </p>
               </div>
-            ) : (
+            ) : !e.text ? (
               <p className="mt-2 text-slate-400">Bu olay için kaynaklı ayrıntı henüz eklenmedi.</p>
-            )}
+            ) : null}
           </div>
         );
       })()}
+      <p className="mt-3 text-[10px] leading-relaxed text-slate-500">{HISTORY_SCOPE_NOTE}</p>
     </section>
   );
 }
