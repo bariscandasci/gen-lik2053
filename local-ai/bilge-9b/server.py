@@ -19,6 +19,11 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import List, Optional, Union
 
+# transformers 5.x varsayılan olarak Hub'dan hızlandırıcı çekirdekler (ör. liger) indirir;
+# bunlar Windows'ta olmayan triton'a ihtiyaç duyar ve yükleme sonunda çöker.
+os.environ.setdefault("USE_HUB_KERNELS", "0")
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+
 import torch
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -69,11 +74,12 @@ def load_model() -> None:
             offload_folder=str(OFFLOAD_DIR),
             dtype=torch.float16,
             low_cpu_mem_usage=True,
+            use_kernels=False,
         )
         device = f"cuda ({torch.cuda.get_device_name(0)})"
     else:
         print("UYARI: CUDA bulunamadı, model CPU'da nicemlemesiz yükleniyor (çok yavaş).")
-        model = AutoModelForCausalLM.from_pretrained(MODEL_PATH, dtype=torch.float32, low_cpu_mem_usage=True)
+        model = AutoModelForCausalLM.from_pretrained(MODEL_PATH, dtype=torch.float32, low_cpu_mem_usage=True, use_kernels=False)
         device = "cpu"
 
     model.eval()
