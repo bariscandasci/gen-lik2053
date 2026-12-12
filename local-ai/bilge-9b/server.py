@@ -28,6 +28,7 @@ import torch
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
 from accelerate import init_empty_weights
 from pydantic import BaseModel, Field
 from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
@@ -195,7 +196,11 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Bilge-9B Yerel API", version="1.0.0", lifespan=lifespan)
+class UTF8JSONResponse(JSONResponse):
+    media_type = "application/json; charset=utf-8"
+
+
+app = FastAPI(title="Bilge-9B Yerel API", version="1.0.0", lifespan=lifespan, default_response_class=UTF8JSONResponse)
 
 
 class ChatMessage(BaseModel):

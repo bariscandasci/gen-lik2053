@@ -23,6 +23,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 $ApiUrl = "http://localhost:8000/v1/chat/completions"
 $ApiKey = "local-bilge-9b"
 $ModelId = "bilge-9b"
@@ -30,6 +31,14 @@ $ModelId = "bilge-9b"
 function Step($n, $text) { Write-Host "`n[$n/4] $text" -ForegroundColor Cyan }
 function Ok($text) { Write-Host "  OK  $text" -ForegroundColor Green }
 function Fail($text) { Write-Host "  HATA  $text" -ForegroundColor Red; exit 1 }
+
+# Windows PowerShell 5.1, charset belirtilmeyen yanitlari Latin-1 sanar; govde her zaman UTF-8 cozulur.
+function Invoke-Json([string]$Uri, [string]$Method = "Get", [string]$Body = "", [hashtable]$Headers = @{}, [int]$TimeoutSec = 10) {
+  $params = @{ Uri = $Uri; Method = $Method; Headers = $Headers; TimeoutSec = $TimeoutSec; UseBasicParsing = $true }
+  if ($Body) { $params.Body = [Text.Encoding]::UTF8.GetBytes($Body); $params.ContentType = "application/json; charset=utf-8" }
+  $r = Invoke-WebRequest @params
+  return ([Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) | ConvertFrom-Json)
+}
 
 function Find-Python {
   foreach ($v in @("3.12", "3.11", "3.10")) {
@@ -147,7 +156,7 @@ if ($NoStart) { Write-Host "`n-NoStart: sunucu baslatilmadi."; exit 0 }
 Step 4 "Bilge-9B sunucusu ayri pencerede baslatiliyor"
 $already = $false
 try {
-  $h = Invoke-RestMethod "http://127.0.0.1:8000/health" -TimeoutSec 3
+  $h = Invoke-Json "http://127.0.0.1:8000/health" -TimeoutSec 3
   if ($h.status -eq "ready") { Ok "Sunucu zaten calisiyor ($($h.device))"; $already = $true }
 } catch {}
 
@@ -169,7 +178,7 @@ if (-not $already) {
     Start-Sleep -Seconds 5
     if ($proc.HasExited) { Fail "Sunucu penceresi kapandi. Hata icin pencereyi elle calistirin: `"$venvPy`" `"$serverPy`"" }
     try {
-      $h = Invoke-RestMethod "http://127.0.0.1:8000/health" -TimeoutSec 3
+      $h = Invoke-Json "http://127.0.0.1:8000/health" -TimeoutSec 3
       if ($h.status -eq "ready") { $ready = $true; break }
     } catch {}
     Write-Host "  ...bekleniyor"
@@ -185,8 +194,7 @@ $body = @{
   temperature = 0.3
 } | ConvertTo-Json -Depth 5
 $started = Get-Date
-$res = Invoke-RestMethod $ApiUrl -Method Post -ContentType "application/json; charset=utf-8" `
-  -Headers @{ Authorization = "Bearer $ApiKey" } -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 600
+$res = Invoke-Json $ApiUrl -Method Post -Headers @{ Authorization = "Bearer $ApiKey" } -Body $body -TimeoutSec 900
 $secs = [math]::Round(((Get-Date) - $started).TotalSeconds, 1)
 Ok "Ornek yanit ($secs sn, $($res.usage.completion_tokens) token):"
 Write-Host "  $($res.choices[0].message.content)" -ForegroundColor White
