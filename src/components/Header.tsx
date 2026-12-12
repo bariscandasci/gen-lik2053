@@ -2,12 +2,15 @@
 
 import { Cpu, Droplets, Leaf, ShieldHalf, Zap } from "lucide-react";
 import AnimatedNumber from "@/components/AnimatedNumber";
-import { PRESET_SCENARIOS, SCENARIO_META, greenAISavings, type PresetScenarioKey } from "@/lib/climateEngine";
+import { PRESET_SCENARIOS, SCENARIO_META, YEAR_MIN, eraOf, greenAISavings, type PresetScenarioKey } from "@/lib/climateEngine";
 import type { ScenarioKey } from "@/lib/types";
 
 interface Props {
   scenario: ScenarioKey;
   onScenarioChange: (s: ScenarioKey) => void;
+  /** Zaman Makinesi'nde seçili yıl; "1453" kısayolunun etkin olup olmadığını belirler. */
+  year: number;
+  onYearPick: (year: number) => void;
   analysisCount: number;
 }
 
@@ -17,7 +20,7 @@ const SCENARIO_STYLES: Record<PresetScenarioKey, string> = {
   "2053-resilient": "border-emerald-400/70 bg-emerald-400/15 text-emerald-50 shadow-neon",
 };
 
-export default function Header({ scenario, onScenarioChange, analysisCount }: Props) {
+export default function Header({ scenario, onScenarioChange, year, onYearPick, analysisCount }: Props) {
   const stats = greenAISavings(analysisCount);
 
   return (
@@ -38,6 +41,20 @@ export default function Header({ scenario, onScenarioChange, analysisCount }: Pr
       </div>
 
       <div role="radiogroup" aria-label="Zaman ve senaryo simülatörü" className="flex flex-wrap gap-2 rounded-xl border border-slate-700/60 bg-slate-900/60 p-1.5">
+        <button
+          role="radio"
+          aria-checked={year === YEAR_MIN}
+          onClick={() => onYearPick(YEAR_MIN)}
+          title="Zaman Makinesi: İstanbul'un fethi yılına git (1453 → 2053 arası herhangi bir yıl için aşağıdaki kaydırıcıyı kullanın)"
+          className={`flex flex-col items-start rounded-lg border px-3 py-1.5 text-left transition-all duration-300 ${
+            year === YEAR_MIN
+              ? "border-amber-300/70 bg-amber-300/15 text-amber-100 shadow-gold"
+              : "border-transparent text-slate-400 hover:bg-slate-800/70 hover:text-slate-200"
+          }`}
+        >
+          <span className="font-mono text-sm font-bold leading-tight">{YEAR_MIN}</span>
+          <span className="text-[10px] font-medium leading-tight">Fetih · {eraOf(YEAR_MIN)}</span>
+        </button>
         {PRESET_SCENARIOS.map((key) => {
           const meta = SCENARIO_META[key];
           const active = key === scenario;

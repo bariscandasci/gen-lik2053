@@ -258,7 +258,16 @@ export default function CommandCenter() {
 
   return (
     <main className="mx-auto flex max-w-[1680px] flex-col gap-4 p-3 sm:p-4">
-      <Header scenario={scenario} onScenarioChange={handleScenario} analysisCount={analysisCount} />
+      <Header
+        scenario={scenario}
+        onScenarioChange={handleScenario}
+        year={year}
+        onYearPick={(y) => {
+          setYear(y);
+          countYearAnalysis();
+        }}
+        analysisCount={analysisCount}
+      />
 
       <TimeMachine analysis={selected} time={time} onYearChange={setYear} onYearCommit={countYearAnalysis} onPathChange={setPath} />
 
