@@ -13,14 +13,34 @@ const ROLES: Role[] = ["system", "user", "assistant"];
 const MAX_MESSAGES = 40;
 const MAX_CHARS = 16000;
 // Bilge-9B, RTX 3050'de kısmen CPU'ya taşındığı için uzun yanıtlar dakikalar sürebilir.
-const TIMEOUT_MS = 180_000;
+const DEFAULT_TIMEOUT_MS = 25_000;
+const MAX_TIMEOUT_MS = 180_000;
+// Sunum güvenliği: aynı istem (şehir + bütçe + soru) için yanıtlar sunucu belleğinde tutulur.
+const CACHE_MAX = 300;
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const serverCache = new Map<string, { at: number; value: Record<string, unknown> }>();
+
+function cacheGet(key: string) {
+  const hit = serverCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > CACHE_TTL_MS) {
+    serverCache.delete(key);
+    return null;
+  }
+  return hit.value;
+}
+
+function cacheSet(key: string, value: Record<string, unknown>) {
+  if (serverCache.size >= CACHE_MAX) serverCache.delete(serverCache.keys().next().value as string);
+  serverCache.set(key, { at: Date.now(), value });
+}
 // Akışta toplam süre sınırı yok; yalnızca sunucunun yanıt başlıklarını göndermesi beklenir.
-const STREAM_CONNECT_MS = 30_000;
+const STREAM_CONNECT_MS = 25_000;
 
 function config() {
-  const url = process.env.BILGEM_AI_API_URL;
-  if (!url) return null;
-  return { url, key: process.env.BILGEM_AI_API_KEY ?? "", model: process.env.BILGEM_AI_MODEL ?? "bilge-9b" };
+  // Varsayılan: yerel Bilge-9B sunucusu (RTX 3050).
+  const url = process.env.BILGEM_AI_API_URL || "http://127.0.0.1:8000/v1/chat/completions";
+  return { url, key: process.env.BILGEM_AI_API_KEY ?? "local-bilge-9b", model: process.env.BILGEM_AI_MODEL ?? "bilge-9b" };
 }
 
 function healthUrl(apiUrl: string) {
@@ -58,7 +78,7 @@ export async function GET() {
   }
 }
 
-/** OpenAI uyumlu sohbet isteğini anahtarı tarayıcıya göstermeden yerel Bilge-9B'ye iletir. */
+/** OpenAI uyumlu sohbet isteğini anahtarı tarayıcıya göstermeden yerel Bilge-9B'ye iletir (25 sn zaman aşımı + sunucu önbelleği). */
 export async function POST(req: Request) {
   const cfg = config();
   if (!cfg) return NextResponse.json({ error: "BILGEM_AI_API_URL tanımlı değil (.env.local)" }, { status: 503 });
@@ -74,16 +94,24 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `messages: 1–${MAX_MESSAGES} mesaj, rol system/user/assistant, toplam en fazla ${MAX_CHARS} karakter` }, { status: 400 });
   }
 
+  const stop = Array.isArray(payload.stop) ? payload.stop.filter((x): x is string => typeof x === "string").slice(0, 4) : undefined;
   const upstreamBody = {
     model: cfg.model,
     messages,
+    ...(stop?.length ? { stop } : {}),
     max_tokens: Math.round(clampNum(payload.max_tokens, 1, 1024, 400)),
     temperature: clampNum(payload.temperature, 0, 1.5, 0.6),
     ...(typeof payload.repetition_penalty === "number" ? { repetition_penalty: clampNum(payload.repetition_penalty, 1, 2, 1.1) } : {}),
   };
   const headers = { "Content-Type": "application/json", ...(cfg.key ? { Authorization: `Bearer ${cfg.key}` } : {}) };
 
+  const timeoutMs = Math.round(clampNum(payload.timeout_ms, 1000, MAX_TIMEOUT_MS, DEFAULT_TIMEOUT_MS));
+  const cacheKey = typeof payload.cache_key === "string" && payload.cache_key ? `${payload.cache_key}|${JSON.stringify(upstreamBody)}` : null;
+
   if (payload.stream === true) return streamCompletion(req, cfg.url, headers, upstreamBody);
+
+  const cached = cacheKey ? cacheGet(cacheKey) : null;
+  if (cached) return NextResponse.json({ ...cached, cached: true });
 
   try {
     const res = await fetch(cfg.url, {
@@ -91,18 +119,20 @@ export async function POST(req: Request) {
       headers,
       body: JSON.stringify(upstreamBody),
       cache: "no-store",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const data = await res.json().catch(() => null);
     if (!res.ok || !data) {
       return NextResponse.json({ error: data?.detail ?? `Bilge-9B sunucusu ${res.status} döndürdü` }, { status: 502 });
     }
-    return NextResponse.json({
+    const result = {
       model: cfg.model,
       content: data.choices?.[0]?.message?.content ?? "",
       finishReason: data.choices?.[0]?.finish_reason ?? null,
       usage: data.usage ?? null,
-    });
+    };
+    if (cacheKey && result.content.trim()) cacheSet(cacheKey, result);
+    return NextResponse.json({ ...result, cached: false });
   } catch (e) {
     const timeout = e instanceof Error && e.name === "TimeoutError";
     return NextResponse.json(

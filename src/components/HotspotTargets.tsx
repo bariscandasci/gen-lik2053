@@ -4,14 +4,18 @@ import { useInk } from "@/lib/theme";
 import { Crosshair, LocateFixed, Users, Wrench } from "lucide-react";
 import { RISK_META } from "@/lib/climateEngine";
 import { PHASE1_SHARE } from "@/lib/hotspots";
-import type { CityAnalysis } from "@/lib/types";
+import { BilgeBadge, BilgeStatusLine, useBilgeStrategy } from "@/components/BilgeUi";
+import type { CityAnalysis, CityHistory } from "@/lib/types";
 
 interface Props {
   analysis: CityAnalysis;
+  history: CityHistory;
+  offline: boolean;
   onFocus: (lat: number, lon: number) => void;
 }
 
-export default function HotspotTargets({ analysis, onFocus }: Props) {
+export default function HotspotTargets({ analysis, history, offline, onFocus }: Props) {
+  const strategy = useBilgeStrategy(analysis, history, !offline);
   const generic = !analysis.isPreset;
   const ink = useInk();
 
@@ -27,6 +31,23 @@ export default function HotspotTargets({ analysis, onFocus }: Props) {
         Bütçenin ilk harcanması gereken 3 bölge. Öncelik = 2053 kriz riski × yerel şiddet.
         {generic && " Bu nokta için hazır havza verisi olmadığından risk profiline göre genel bölge şablonları kullanıldı."}
       </p>
+
+      <div className="mt-3 rounded-xl border border-sky-400/25 bg-sky-950/20 p-3">
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-300">Önceliklendirme gerekçesi</span>
+          <BilgeBadge />
+        </div>
+        {strategy.parts.hotspots ? (
+          <p className="text-xs leading-relaxed text-slate-200">{strategy.parts.hotspots}</p>
+        ) : strategy.phase !== "loading" ? (
+          <p className="text-xs leading-relaxed text-slate-300">
+            Sıralama, 2053 kriz riski ile yerel şiddetin çarpımından (öncelik skoru) çıkar; Faz-1 bütçesi bu sırayla dağıtılır.
+          </p>
+        ) : null}
+        <div className="mt-1.5">
+          <BilgeStatusLine view={strategy} />
+        </div>
+      </div>
 
       <ol className="mt-3 space-y-2.5">
         {analysis.hotspots.map((h) => {

@@ -13,6 +13,7 @@ import HotspotTargets from "@/components/HotspotTargets";
 import ClimateTimeline from "@/components/ClimateTimeline";
 import ProposalModal from "@/components/ProposalModal";
 import MapSearch from "@/components/MapSearch";
+import { BilgeAdvisor, BilgeBadge } from "@/components/BilgeUi";
 import { useTheme } from "@/lib/theme";
 import type { MapFocus } from "@/components/DefenseMap";
 import type { CameraPhase } from "@/lib/cameraSequence";
@@ -315,6 +316,7 @@ export default function CommandCenter() {
               <Target className="h-4 w-4" /> Küresel Savunma Haritası
             </h2>
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+              <BilgeBadge className="mr-1" />
               <span className="mr-1 flex items-center gap-1.5">
                 {anyLoading ? <Loader2 className="h-3 w-3 animate-spin text-amber-300" /> : <span className="h-2 w-2 rounded-full bg-emerald-500" />}
                 {liveCount}/{PRESET_CITIES.length} canlı
@@ -442,7 +444,10 @@ export default function CommandCenter() {
           className={`transition-all duration-500 lg:col-span-2 ${transitioning ? "pointer-events-none translate-x-4 opacity-0" : "translate-x-0 opacity-100"}`}
           aria-hidden={transitioning}
         >
-          <ResilienceScorePanel analysis={selected} scenario={scenario} time={time} loading={Boolean(loading[selected.id])} />
+          <div className="flex flex-col gap-4">
+            <ResilienceScorePanel analysis={selected} scenario={scenario} time={time} loading={Boolean(loading[selected.id])} />
+            <BilgeAdvisor analysis={selected} history={history} offline={demoMode} />
+          </div>
         </div>
       </div>
 
@@ -480,11 +485,11 @@ export default function CommandCenter() {
         </div>
         <div className="tab-body p-4 sm:p-5" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
           {tab === "plan" ? (
-            <DefensePlanCard analysis={selected} scenario={scenario} time={time} onActivatePlan={() => handleScenario("2053-resilient")} />
+            <DefensePlanCard analysis={selected} history={history} offline={demoMode} scenario={scenario} time={time} onActivatePlan={() => handleScenario("2053-resilient")} />
           ) : (
             <div className="grid gap-6 lg:grid-cols-2">
               <BudgetOptimizer analysis={selected} budgetM={budgetM} onBudgetChange={handleBudget} />
-              <HotspotTargets analysis={selected} onFocus={(lat, lon) => flyTo(lat, lon, 12)} />
+              <HotspotTargets analysis={selected} history={history} offline={demoMode} onFocus={(lat, lon) => flyTo(lat, lon, 12)} />
             </div>
           )}
         </div>

@@ -1,4 +1,5 @@
 import { RISK_META, scoreBand } from "@/lib/climateEngine";
+import { PRESET_BY_ID } from "@/data/presetCities";
 import type { CityAnalysis, CityHistory, TimelineSummary } from "@/lib/types";
 
 const n = (v: number, d = 0) => v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -54,7 +55,95 @@ export function buildExecutiveSummaryPrompt(a: CityAnalysis, history: CityHistor
 /** Model çıktısındaki boşluk ve rol etiketi kalıntılarını temizler. */
 export function tidyModelText(text: string) {
   return text
-    .replace(/^\s*(###\s*)?(Asistan|Bilge|Yönetici Özeti)\s*:\s*/i, "")
+    .replace(/^\s*(###\s*)?(Asistan|Bilge|Yönetici Özeti|Cevap)\s*:\s*/i, "")
+    .replace(/\s*(\[SON\]|SORU:)[\s\S]*$/i, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+// ───────────────────────── Canlı strateji (base model için tamamlanacak şablonlar) ─────────────────────────
+
+export type StrategySection = "history" | "plan" | "hotspots";
+export type StrategyParts = Partial<Record<StrategySection, string>>;
+
+const HEADERS: Record<StrategySection, string> = {
+  history: "TARİHSEL İLHAM",
+  plan: "YZ SAVUNMA PLANI",
+  hotspots: "MİKRO-BÖLGE GEREKÇESİ",
+};
+
+export const BILGE_STOP = ["[SON]", "\n###", "\n=== "];
+
+const BILGE_SYSTEM =
+  "Sen TÜBİTAK BİLGEM'in geliştirdiği Bilge adlı Türkçe yapay zekâ asistanısın; belediyeler için iklim uyum stratejisi yazan deneyimli bir uzmansın. " +
+  "Resmî, kısa ve somut yazarsın. Yalnızca verilen rakamları ve yer adlarını kullanırsın; yeni rakam, kurum ya da kaynak uydurmazsın.";
+
+function cityFacts(a: CityAnalysis, history: CityHistory) {
+  const f = a.finance;
+  const now = a.scenarios["2026"];
+  const risks = (Object.keys(RISK_META) as (keyof typeof RISK_META)[])
+    .map((k) => ({ label: RISK_META[k].label, value: now.risks[k].value }))
+    .sort((x, y) => y.value - x.value);
+  const alloc = [...f.allocations].sort((x, y) => y.amountM - x.amountM).slice(0, 3);
+  const defense = PRESET_BY_ID[a.id]?.historicDefense;
+  return [
+    `Şehir: ${a.name} (${a.country})`,
+    `2026 dayanıklılık skoru: ${now.score}/100 (${scoreBand(now.score).label})`,
+    `Riskler: ${risks.map((r) => `${r.label} ${n(r.value)}/100`).join(", ")}`,
+    `Önlem alınmazsa 2053 skoru: ${a.scenarios["2053-crisis"].score}/100; plan ve Net Sıfır ile: ${a.scenarios["2053-resilient"].score}/100`,
+    `Seçilen COP31 uyum bütçesi: ${f.budgetM} milyon dolar (önlenen hasar ${n(f.avoidedDamageM)} milyon dolar, getiri ${n(f.roi, 1)} kat)`,
+    `Bütçe kalemleri: ${alloc.map((x) => `${x.title} ${n(x.amountM, 1)} M$`).join("; ")}`,
+    `Mikro bölgeler (öncelik sırasıyla): ${a.hotspots.map((h) => `${h.rank}. ${h.name} [${RISK_META[h.risk].label}, öncelik ${h.priority}, ${n(h.budgetM, 1)} M$, ${h.exposed}]`).join("; ")}`,
+    `Tarihsel iklim profili: ${history.profile}`,
+    ...(defense ? [`Tarihsel savunma örneği: ${defense.title} — ${defense.story}`] : []),
+  ];
+}
+
+/** Tarihsel İlham + YZ Savunma Planı + mikro-bölge gerekçesi: tek çağrıda, başlıklı metin olarak. */
+export function buildStrategyPrompt(a: CityAnalysis, history: CityHistory) {
+  const user =
+    "Aşağıdaki iklim savunma dosyası yarım kalmıştır. Dosyayı, verilere dayanarak ve yazım kurallarına uyarak kaldığı yerden tamamla.\n\n" +
+    "=== YAZIM KURALLARI ===\n" +
+    "- Üç bölüm yazılır: [TARİHSEL İLHAM] 2–3 cümle (şehrin tarihsel savunma örneğinin bugünkü plana ilham verişi), " +
+    "[YZ SAVUNMA PLANI] 3–4 cümle (seçilen bütçeyle ne yapılacak, 2053 skoru nasıl değişir), " +
+    "[MİKRO-BÖLGE GEREKÇESİ] 2–3 cümle (neden bu mikro bölgeler öncelikli).\n" +
+    "- Madde işareti kullanma; her bölüm düz paragraftır. Son bölümden sonra [SON] yaz.\n\n" +
+    `=== VERİLER ===\n${cityFacts(a, history).map((x) => `- ${x}`).join("\n")}\n\n` +
+    `=== İKLİM SAVUNMA DOSYASI: ${a.name.toLocaleUpperCase("tr-TR")} · ${a.finance.budgetM} M$ ===\n` +
+    `[${HEADERS.history}]\n`;
+  return [
+    { role: "system" as const, content: BILGE_SYSTEM },
+    { role: "user" as const, content: user },
+  ];
+}
+
+/** Base modelin ürettiği `[BAŞLIK] metin` bloklarını ayrıştırır (başlık ilk bölüm için istemde açılmıştır). */
+export function parseStrategy(raw: string): StrategyParts {
+  const text = `[${HEADERS.history}]\n${raw}`;
+  const out: StrategyParts = {};
+  (Object.keys(HEADERS) as StrategySection[]).forEach((key) => {
+    const m = text.match(new RegExp(`\\[${HEADERS[key]}\\]\\s*([\\s\\S]*?)(?=\\n?\\s*\\[(?:${Object.values(HEADERS).join("|")}|SON)\\]|$)`, "i"));
+    const body = m ? tidyModelText(m[1]).replace(/\[SON\][\s\S]*$/i, "").trim() : "";
+    if (body.length >= 20 && !(key in out)) out[key] = body;
+  });
+  return out;
+}
+
+/** Hazır 3 strateji sorusu. */
+export const QUICK_QUESTIONS = [
+  "Bu bütçeyle ilk 12 ayda hangi üç eylemi başlatmalıyız?",
+  "Önlem alınmazsa 2053'te bu şehri en çok hangi risk tehdit eder?",
+  "COP31 jürisini ikna edecek en güçlü üç argüman nedir?",
+];
+
+/** Serbest soru-cevap: şehir verisi + soru, "CEVAP:" ile açılan tamamlama şablonu. */
+export function buildQaPrompt(a: CityAnalysis, history: CityHistory, question: string) {
+  const user =
+    "Aşağıdaki şehir verilerine dayanarak soruyu 3–5 cümleyle, somut ve resmî bir Türkçe ile yanıtla. Veride olmayan rakam uydurma.\n\n" +
+    `=== VERİLER ===\n${cityFacts(a, history).map((x) => `- ${x}`).join("\n")}\n\n` +
+    `=== STRATEJİ DANIŞMANLIĞI ===\nSORU: ${question.trim()}\nCEVAP:`;
+  return [
+    { role: "system" as const, content: BILGE_SYSTEM },
+    { role: "user" as const, content: user },
+  ];
 }

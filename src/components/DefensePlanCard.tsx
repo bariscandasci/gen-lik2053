@@ -4,10 +4,13 @@ import { BellRing, Castle, CheckCircle2, Download, Droplets, Globe2, Landmark, L
 import { GREEN_AI, RISK_META, greenAISavings } from "@/lib/climateEngine";
 import { downloadPlanJson } from "@/lib/planExport";
 import { PRESET_BY_ID } from "@/data/presetCities";
-import type { CityAnalysis, DefenseAction, ScenarioKey, SdgTag, TimeState } from "@/lib/types";
+import { BilgeBadge, BilgeStatusLine, useBilgeStrategy } from "@/components/BilgeUi";
+import type { CityAnalysis, CityHistory, DefenseAction, ScenarioKey, SdgTag, TimeState } from "@/lib/types";
 
 interface Props {
   analysis: CityAnalysis;
+  history: CityHistory;
+  offline: boolean;
   scenario: ScenarioKey;
   time: TimeState;
   onActivatePlan: () => void;
@@ -82,7 +85,8 @@ function ActionItem({ action, index, applied }: { action: DefenseAction; index: 
   );
 }
 
-export default function DefensePlanCard({ analysis, scenario, time, onActivatePlan }: Props) {
+export default function DefensePlanCard({ analysis, history, offline, scenario, time, onActivatePlan }: Props) {
+  const strategy = useBilgeStrategy(analysis, history, !offline);
   const applied = time.year > 2026 && time.path === "resilient";
   const preset = PRESET_BY_ID[analysis.id];
   const plan = analysis.plan;
@@ -110,14 +114,19 @@ export default function DefensePlanCard({ analysis, scenario, time, onActivatePl
         )}
       </div>
 
-      {preset && (
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <BilgeBadge />
+        <BilgeStatusLine view={strategy} />
+      </div>
+
+      {(preset || strategy.parts.history) && (
         <div className="mt-3 rounded-xl border border-amber-400/20 bg-gradient-to-br from-amber-500/10 to-transparent p-3">
-          <div className="text-xs font-bold text-amber-200">{preset.historicDefense.title}</div>
-          <p className="mt-1 text-[11px] leading-relaxed text-slate-300">{preset.historicDefense.story}</p>
+          <div className="text-xs font-bold text-amber-200">{preset?.historicDefense.title ?? "Tarihsel ilham"}</div>
+          <p className="mt-1 text-[11px] leading-relaxed text-slate-300">{strategy.parts.history ?? preset?.historicDefense.story}</p>
         </div>
       )}
 
-      <p className="mt-3 text-xs leading-relaxed text-slate-300">{plan.summary}</p>
+      <p className="mt-3 text-xs leading-relaxed text-slate-300">{strategy.parts.plan ?? plan.summary}</p>
 
       <div className="mt-3 flex items-center gap-2 rounded-lg border border-slate-700/60 bg-slate-900/60 px-3 py-2 font-mono text-[11px]">
         <span className="text-red-300">Kriz {crisis}</span>

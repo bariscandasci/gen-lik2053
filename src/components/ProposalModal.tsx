@@ -4,6 +4,7 @@ import { Check, Copy, FileText, Loader2, Printer, Sparkles, Square, X } from "lu
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { buildExecutiveSummaryPrompt, tidyModelText } from "@/lib/bilgePrompt";
+import { BILGE_TIMEOUT_MS, bilgeKey, readBilgeCache, writeBilgeCache } from "@/lib/bilgeClient";
 import { RISK_META, scoreBand } from "@/lib/climateEngine";
 import type { CityAnalysis, CityHistory, GreenAIStats, TimelineSummary } from "@/lib/types";
 
@@ -153,7 +154,18 @@ export default function ProposalModal({ analysis: a, history, summary, green, pe
     abortRef.current = ctrl;
     setBilgeText("");
     setBilgeError("");
+    const cacheKey = bilgeKey("proposal", a);
+    const hit = readBilgeCache(cacheKey);
+    if (hit) {
+      // Aynı şehir + bütçe: anında göster.
+      setBilgeText(hit);
+      setBilgePhase("done");
+      return;
+    }
     setBilgePhase("writing");
+    // İlk belirteç 25 sn içinde gelmezse akışı kes; kural tabanlı özet zaten altta duruyor.
+    let firstToken = false;
+    const guard = setTimeout(() => !firstToken && ctrl.abort(new DOMException("timeout", "TimeoutError")), BILGE_TIMEOUT_MS);
     try {
       const res = await fetch("/api/bilge", {
         method: "POST",
@@ -177,12 +189,19 @@ export default function ProposalModal({ analysis: a, history, summary, green, pe
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
+        firstToken = true;
         raw += decoder.decode(value, { stream: true });
         setBilgeText(tidyModelText(raw));
       }
       if (!tidyModelText(raw)) throw new Error("Bilge boş yanıt döndürdü");
+      writeBilgeCache(cacheKey, tidyModelText(raw));
       setBilgePhase("done");
     } catch (e) {
+      if (ctrl.signal.aborted && !firstToken && ctrl.signal.reason instanceof DOMException && ctrl.signal.reason.name === "TimeoutError") {
+        setBilgeError("Bilge-9B 25 sn içinde yanıt vermedi; kural tabanlı özet kullanılıyor.");
+        setBilgePhase("error");
+        return;
+      }
       if (ctrl.signal.aborted) {
         setBilgePhase((p) => (p === "writing" ? "idle" : p));
         return;
@@ -190,6 +209,7 @@ export default function ProposalModal({ analysis: a, history, summary, green, pe
       setBilgeError(e instanceof Error ? e.message : "Bilge'ye ulaşılamadı");
       setBilgePhase("error");
     } finally {
+      clearTimeout(guard);
       if (abortRef.current === ctrl) abortRef.current = null;
     }
   }, [a, history, summary]);
