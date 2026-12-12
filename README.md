@@ -502,6 +502,8 @@ risk_çarpanı = Σ (azaltımₖ · kriz_riskiₖ) / Σ azaltımₖ / 60
 
 **Açgözlü optimum dağıtım.** Bütçe 0,5 M$'lık dilimlerle, o anda marjinal faydası `FMO · risk_çarpanı · e^(−b/C)` en yüksek olan eyleme verilir. Fayda fonksiyonu içbükey olduğu için bu yöntem optimum dağıtımı bulur. Bir sonraki doların getirisi (marjinal ROI) 1,5'in altına düşerse panel "doygunluk" uyarısı gösterir.
 
+**Hangi kart açılır.** 2053 kriz riski 0–100'dür. 25'in altı plana girmez: %10'luk bir rüzgar için türbin kartı açılmaz. 25–54 orta banttır (sokak ağacı, mevcut bacaya filtre, çatı tipi küçük türbin, sade sarnıç veya yalnızca geçirgen kaplama). 55 ve üzeri yüksek banttır (kent ormanı, filtre ile birlikte YZ tesis yer seçimi, türbin ve fırtına kalkanı, tam sünger şehir veya gri su). Sel ve kuraklık birlikte 25'in üstündeyse iki ayrı kart açılmaz; taşkın suyu çökeltmeden sonra kuraklık deposuna bağlanır ve bu kart üçlüye her zaman girer. Kalan yerlere en yüksek riskler gelir. En fazla üç önlem ve bir erken uyarı vardır. Uyarı yalnızca eşiği geçen başlıklara bakılır.
+
 | Eylem | Maliyet ölçeği (M$) | FMO | Su (m³/yıl, M$ başına) | CO₂ (t/yıl, M$ başına) |
 | --- | --- | --- | --- | --- |
 | Serin Sur Koridorları | 35 | 3,2 | 6.000 | 140 |

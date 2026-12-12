@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Calculator, Castle, CheckCircle2, Download, Droplets, Globe2, Landmark, Leaf, Sparkles, Sprout, Waves, Zap } from "lucide-react";
+import { BellRing, Calculator, Castle, CheckCircle2, Download, Droplets, Globe2, Landmark, Leaf, Sparkles, Sprout, Waves, Wind, Zap } from "lucide-react";
 import { useMemo } from "react";
 import { GREEN_AI, RISK_META, greenAISavings } from "@/lib/climateEngine";
 import { estimateCosts, workBreakdown } from "@/lib/costModel";
@@ -29,7 +29,9 @@ const ACTION_ICONS: Record<string, typeof Sprout> = {
   "cool-corridors": Sprout,
   "sponge-city": Waves,
   "digital-cistern": Droplets,
+  "flood-harvest": Droplets,
   "golden-horn-chain": Castle,
+  "wind-shield": Wind,
   "early-warning": BellRing,
 };
 
@@ -47,8 +49,8 @@ const WORK_BASIS: Record<WorkLine["basis"], { text: string; cls: string; hint: s
   varsayim: { text: "ekip varsayımı", cls: "border-amber-400/60 text-amber-300", hint: "Bu birim fiyat için kaynak bulunamadı; ekip varsayımıdır" },
 };
 
-function WorkList({ actionId, amountM, costIndex }: { actionId: string; amountM: number; costIndex: number }) {
-  const bill = workBreakdown(actionId, amountM, costIndex);
+function WorkList({ actionId, amountM, costIndex, intensity }: { actionId: string; amountM: number; costIndex: number; intensity?: DefenseAction["intensity"] }) {
+  const bill = workBreakdown(actionId, amountM, costIndex, intensity);
   if (!bill) return null;
   return (
     <div className="mt-2 rounded-lg border border-slate-700/70 bg-slate-950/40 px-2.5 py-2">
@@ -142,7 +144,7 @@ function ActionItem({
             </div>
           )}
           <p className="mt-1.5 text-xs leading-relaxed text-slate-300">{action.description}</p>
-          <WorkList actionId={action.id} amountM={action.amountM} costIndex={costIndex} />
+          <WorkList actionId={action.id} amountM={action.amountM} costIndex={costIndex} intensity={action.intensity} />
           <p className="mt-1.5 flex items-start gap-1 text-[11px] italic text-amber-200/70">
             <Landmark className="mt-0.5 h-3 w-3 shrink-0" />
             Tarihsel ilham: {action.historicInspiration}
