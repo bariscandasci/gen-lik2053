@@ -78,8 +78,9 @@ const noThinkingOff = new Set<string>();
 const geminiKey = () => process.env.GEMINI_API_KEY || "";
 
 /** Yerel Bilge-9B sunucusunun durumu (+ isteğe bağlı Gemini motorunun tanımlı olup olmadığı; anahtar asla döndürülmez). */
-export async function GET() {
+export async function GET(req: Request) {
   const gemini = Boolean(geminiKey());
+  if (new URL(req.url).searchParams.get("probe") === "gemini") return probeGemini();
   const cfg = config();
   if (!cfg) return NextResponse.json({ configured: false, status: "not-configured", gemini });
   try {
@@ -113,6 +114,31 @@ async function discoverGeminiModels(key: string): Promise<string[]> {
   }
 }
 
+/** Tanı: erişilebilir Gemini modellerinin gerçek yanıt süresini ölçer (anahtar döndürülmez). Kullanım: GET /api/bilge?probe=gemini */
+async function probeGemini() {
+  const key = geminiKey();
+  if (!key) return NextResponse.json({ error: "GEMINI_API_KEY tanımlı değil" }, { status: 503 });
+  const models = await discoverGeminiModels(key);
+  const out: { model: string; status: number | string; ms: number; thoughtTokens?: number }[] = [];
+  for (const m of models.slice(0, 6)) {
+    const t0 = Date.now();
+    try {
+      const r = await fetch(modelUrl(m), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Merhaba de." }] }], generationConfig: { maxOutputTokens: 20 } }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(20_000),
+      });
+      const d = await r.json().catch(() => null);
+      out.push({ model: m, status: r.status, ms: Date.now() - t0, thoughtTokens: d?.usageMetadata?.thoughtsTokenCount });
+    } catch {
+      out.push({ model: m, status: "zaman aşımı/ağ", ms: Date.now() - t0 });
+    }
+  }
+  return NextResponse.json({ current: geminiModel, results: out });
+}
+
 /** Google Gemini (ücretsiz AI Studio API) ile hızlı yanıt. Anahtar yalnızca sunucuda, `x-goog-api-key` başlığında. */
 async function geminiCompletion(messages: ChatMessage[], payload: Record<string, unknown>) {
   const key = geminiKey();
@@ -130,6 +156,7 @@ async function geminiCompletion(messages: ChatMessage[], payload: Record<string,
     maxOutputTokens: Math.round(clampNum(payload.max_tokens, 1, GEMINI_MAX_TOKENS, 300)),
     temperature: clampNum(payload.temperature, 0, 1.5, 0.5),
   };
+  const t0 = Date.now();
   const call = (model: string, thinkingOff: boolean) =>
     fetch(modelUrl(model), {
       method: "POST",
@@ -233,6 +260,7 @@ async function geminiCompletion(messages: ChatMessage[], payload: Record<string,
             : `Gemini ${res.status} döndürdü`;
       return NextResponse.json({ error: detail ? `${msg} — ${detail}` : msg }, { status: 502 });
     }
+    console.log(`[bilge] Gemini ${geminiModel} ${Date.now() - t0} ms, çıktı ${data.usageMetadata?.candidatesTokenCount ?? "?"} belirteç, düşünme ${data.usageMetadata?.thoughtsTokenCount ?? 0}`);
     const parts: { text?: string }[] = data.candidates?.[0]?.content?.parts ?? [];
     const content = parts.map((p) => p.text ?? "").join("").trim();
     if (!content) return NextResponse.json({ error: "Gemini boş yanıt döndürdü (içerik filtresi olabilir)" }, { status: 502 });
