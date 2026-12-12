@@ -90,7 +90,7 @@ export async function askBilge(
       signal: ctrl.signal,
     });
     const body = await res.json().catch(() => null);
-    if (!res.ok || !body) throw new Error(body?.error ?? `Bilge-9B ${res.status} döndürdü`);
+    if (!res.ok || !body) throw new Error(body?.error ?? (opts.engine === "gemini" ? `Gemini isteği ${res.status} ile başarısız (sunucu yanıtı geçersiz; birkaç saniye sonra tekrar deneyin)` : `Bilge-9B ${res.status} döndürdü`));
     const text = (opts.clean ? opts.clean(String(body.content ?? "")) : String(body.content ?? "")).trim();
     if (!text) throw new Error("Bilge-9B boş yanıt döndürdü");
     writeBilgeCache(key, text);
