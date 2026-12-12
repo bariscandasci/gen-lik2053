@@ -6,28 +6,23 @@
   color-scheme: dark;
 }
 
+/* Taktiksel/sade tema: düz koyu zemin, gradyan ve ızgara yok. */
 html,
 body {
-  background: #020617;
-  color: #e2e8f0;
+  background: #09090b;
+  color: #e4e4e7;
 }
 
 body {
-  background-image:
-    radial-gradient(circle at 15% 0%, rgba(16, 185, 129, 0.12), transparent 40%),
-    radial-gradient(circle at 90% 10%, rgba(245, 196, 81, 0.08), transparent 35%),
-    linear-gradient(rgba(57, 255, 136, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(57, 255, 136, 0.025) 1px, transparent 1px);
-  background-size: auto, auto, 32px 32px, 32px 32px;
   min-height: 100vh;
 }
 
 @layer components {
   .panel {
-    @apply relative rounded-2xl border border-emerald-500/15 bg-slate-950/70 backdrop-blur-md shadow-[0_0_0_1px_rgba(16,185,129,0.04),0_20px_50px_-20px_rgba(0,0,0,0.8)];
+    @apply relative rounded-xl border border-white/[0.12] bg-zinc-950/75 backdrop-blur-md;
   }
   .panel-title {
-    @apply flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-300/80;
+    @apply flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-300;
   }
   .chip {
     @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider;
@@ -203,11 +198,7 @@ body {
 
 /* ---------- Genel ---------- */
 .scan-line {
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
+  display: none; /* sade tema: tarama çizgisi efekti kapalı */
 }
 .scan-line::after {
   content: "";

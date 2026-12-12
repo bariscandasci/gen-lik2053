@@ -21,9 +21,10 @@ const config: Config = {
         display: ["ui-sans-serif", "system-ui", "Segoe UI", "Roboto", "sans-serif"],
         mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
+      // Sade tema: eski neon/altın parlamaları kapalı (bileşenler sınıf adını hâlâ kullanıyor).
       boxShadow: {
-        neon: "0 0 18px rgba(57,255,136,0.35)",
-        gold: "0 0 18px rgba(245,196,81,0.35)",
+        neon: "none",
+        gold: "none",
       },
       keyframes: {
         scan: {

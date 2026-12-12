@@ -21,7 +21,7 @@ interface Props {
   loading: boolean;
 }
 
-function ScoreGauge({ score }: { score: number }) {
+export function ScoreGauge({ score }: { score: number }) {
   const band = scoreBand(score);
   const r = 52;
   const circ = 2 * Math.PI * r;
@@ -40,7 +40,7 @@ function ScoreGauge({ score }: { score: number }) {
           strokeWidth="10"
           strokeLinecap="round"
           strokeDasharray={`${filled} ${circ}`}
-          style={{ transition: "stroke-dasharray 0.8s ease, stroke 0.5s ease", filter: `drop-shadow(0 0 6px ${band.color})` }}
+          style={{ transition: "stroke-dasharray 0.8s ease, stroke 0.5s ease" }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">

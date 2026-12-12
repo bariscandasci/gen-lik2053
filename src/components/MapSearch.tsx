@@ -12,6 +12,8 @@ interface Props {
   busy?: boolean;
   onPickCity: (id: string) => void;
   onPickCountry: (place: PlaceResult) => void;
+  /** Üst barda satır içi kullanım: konum sınıfı üst bileşende, açılır liste aşağıya taşar. */
+  inline?: boolean;
 }
 
 /** Boş girişte gösterilen örnek aramalar. */
@@ -21,7 +23,7 @@ const QUICK_QUERIES = ["İstanbul", "Türkiye", "Almanya", "ABD", "Japonya", "Br
  * Harita üzerindeki arama çubuğu: ülke adı ya da hazır şehir yazarak haritada
  * o noktaya uçar. Ülke seçilirse ülke merkezinde anlık analiz başlatılır.
  */
-export default function MapSearch({ cities, busy = false, onPickCity, onPickCountry }: Props) {
+export default function MapSearch({ cities, busy = false, onPickCity, onPickCountry, inline = false }: Props) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -99,7 +101,7 @@ export default function MapSearch({ cities, busy = false, onPickCity, onPickCoun
   };
 
   return (
-    <div ref={boxRef} className="absolute right-3 top-3 z-[900] w-[252px] sm:w-[320px]">
+    <div ref={boxRef} className={inline ? "relative w-full" : "absolute right-3 top-3 z-[900] w-[252px] sm:w-[320px]"}>
       <div
         className={`flex items-center gap-2 rounded-xl border bg-slate-950/90 px-2.5 py-1.5 backdrop-blur transition-colors ${
           open ? "border-emerald-400/60 shadow-[0_0_18px_rgba(16,185,129,0.25)]" : "border-slate-700/80 hover:border-emerald-400/40"
@@ -145,7 +147,11 @@ export default function MapSearch({ cities, busy = false, onPickCity, onPickCoun
       </div>
 
       {open && (
-        <div className="mt-1 overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950/95 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.9)] backdrop-blur">
+        <div
+          className={`mt-1 overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950/95 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.9)] backdrop-blur ${
+            inline ? "absolute left-0 top-full z-50 w-full min-w-[280px]" : ""
+          }`}
+        >
           {searching ? (
             results.length > 0 ? (
               <ul id="map-search-results" role="listbox" aria-label="Arama sonuçları" className="max-h-[232px] overflow-y-auto py-1">

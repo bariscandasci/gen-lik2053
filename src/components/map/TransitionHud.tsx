@@ -69,7 +69,7 @@ export default function TransitionHud({ phase, label, lat, lon, soundOn, onToggl
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-none absolute bottom-3 left-1/2 z-[403] -translate-x-1/2 rounded-md border border-white/[0.12] bg-zinc-950/75 px-3 py-1.5 text-center font-mono text-[10px] uppercase tracking-[0.16em] text-amber-200 backdrop-blur-md"
+          className="pointer-events-none absolute left-1/2 top-[4.75rem] z-[403] -translate-x-1/2 rounded-md border border-white/[0.12] bg-zinc-950/75 px-3 py-1.5 text-center font-mono text-[10px] uppercase tracking-[0.16em] text-amber-200 backdrop-blur-md"
         >
           <div className="font-bold">{text.title}</div>
           <div className="text-zinc-400">
@@ -82,7 +82,7 @@ export default function TransitionHud({ phase, label, lat, lon, soundOn, onToggl
         onClick={onToggleSound}
         aria-pressed={soundOn}
         title="Telemetri sesleri (varsayılan kapalı)"
-        className="absolute left-3 top-[3.25rem] z-[403] flex items-center gap-1 rounded-md border border-white/[0.12] bg-zinc-950/75 px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-300 backdrop-blur-md hover:text-white"
+        className="absolute left-3 top-[4.75rem] z-[403] flex items-center gap-1 rounded-md border border-white/[0.12] bg-zinc-950/75 px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-300 backdrop-blur-md hover:text-white"
       >
         {soundOn ? <Volume2 className="h-3 w-3 text-amber-300" /> : <VolumeX className="h-3 w-3" />} Ses {soundOn ? "açık" : "kapalı"}
       </button>
