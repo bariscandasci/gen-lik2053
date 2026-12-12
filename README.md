@@ -40,11 +40,11 @@ Tek ekranlık bir **Komuta Merkezi**, iklim riskini ölçmekten bunu bir **COP31
 | **Açık / Koyu Tema** | İlk açılış her zaman açık mod; sağ üstteki Güneş/Ay düğmesiyle koyu moda geçilir ve tercih `localStorage` (`surhatti-theme`) içinde kalıcıdır. Harita altlığı da temaya uyar |
 | **Paylaşılabilir URL** | Şehir/nokta, yıl, senaryo, bütçe ve görünüm adrese yazılır; **Paylaş** düğmesi bağlantıyı kopyalar (bkz. [Paylaşılabilir URL](#paylaşılabilir-url)) |
 | **Harita Arama Çubuğu** | 81 il + öne çıkan ilçeler ve hazır şehirler üzerinde **çevrimdışı arama** (aksan duyarsız: "gumushane" → Gümüşhane); seçince harita oraya uçar ve merkez noktasını anlık analiz eder · `/` kısayolu |
-| **XAI Skor Motoru + Savunma Planı** | 0–100 Dayanıklılık Skoru, 4 alt riskin ağırlıklı katkısı, iklim normali/canlı sinyal ayrıştırması, tarihsel ilhamlı 3 maddelik eylem planı, SKH/COP31 etiketleri, maddelerin puan katkısı ve fon tutarı |
+| **XAI Skor Motoru + Savunma Planı** | 0–100 Dayanıklılık Skoru, 5 alt riskin (sıcak, sel, kuraklık, kıyı, **hava kirliliği**) ağırlıklı katkısı, iklim normali/canlı sinyal ayrıştırması, tarihsel ilhamlı 3 maddelik eylem planı, SKH/COP31 etiketleri, maddelerin puan katkısı ve fon tutarı |
 | **COP31 İklim Uyum Bütçesi** | **$10M – $150M** kaydırıcı, YZ bütçe optimizatörü, canlı **önlenen hasar / ROI (1$ = X$)**, yıllık su (m³) ve CO₂ (t) etkisi, kazanılan dayanıklılık puanı |
 | **Nokta Atışı Mikro Bölge Hedefleme** | Her şehrin en kritik 3 mikro bölgesi, bölgeye özgü mühendislik müdahalesi, Faz-1 bütçe payı ve "Haritada göster" |
 | **600 Yıllık İklim & Dayanıklılık Eğrisi** | 1453–2053: tarihsel dönem (Küçük Buz Çağı, afetler, vakıf su altyapısı), 1940–2025 **ERA5 gözlemi** ve 2026–2053 SSP5-8.5 / SurHattı+COP31 projeksiyonu |
-| **Şehir Karşılaştırma Arenası** | İki şehir (varsayılan **İstanbul vs. Ankara**) için 4 eksenli **Radar Grafiği** ve 2026 → 2053 **Dayanıklılık Projeksiyon Eğrisi** |
+| **Şehir Karşılaştırma Arenası** | İki şehir (varsayılan **İstanbul vs. Ankara**) için 5 eksenli **Radar Grafiği** ve 2026 → 2053 **Dayanıklılık Projeksiyon Eğrisi** |
 | **COP31 Uyum Fonu Teklif Özeti** | Tek tıkla kurumsal fizibilite özeti; panoya kopyalanabilir ve yazdırılabilir / PDF |
 
 Senaryo anahtarı veya bütçe değiştiğinde skorlar, harita kalkan renkleri, plan, ROI, mikro bölge bütçeleri, zaman ikizi ve karşılaştırma grafikleri anında güncellenir. Bütçe değişimi yeni API çağrısı yapmaz; aynı veri üzerinde tarayıcıda yeniden hesaplanır.
@@ -104,6 +104,8 @@ Harita **MapLibre GL JS** ile çizilir; kendi `style` objesini (`DefenseMap.tsx`
 - **Zaman:** Yıl kaydırıcısı ve "Önlem alınmazsa / SurHattı YZ Planı" seçimi renkleri `scoreForYear` ile anında günceller. Koroplet varsayılan bütçeyle hesaplanır.
 - **Arayüz:** Harita araç çubuğunda ve Odak modu dock'unda *İl renkleri* anahtarı; üzerine gelince ad + skor balonu; Odak modunda *İller* çekmecesi 81 ili sıralar, satıra tıklayınca ile uçar ve analiz eder.
 
+**Katmanlar:** `Skor`, `Sıcak`, `Sel`, `Kuraklık`, `Kıyı`, `Hava` (hava kirliliği riski, yıl ve yola göre; 2013–2026 ölçüm, diğer yıllar tahmin) ve `PM2.5` (yalnızca 2013–2026 gerçek ölçüm: yıl ve ay seçici, µg/m³; ≤10 yeşil · 10–20 turuncu · >20 kırmızı). `PM2.5` katmanı seçilince harita altında il seçimli **Hava Kalitesi** paneli açılır: aylık seri, Türkiye ortalaması, DSÖ/AB eşikleri ve 2013–2053 yıllık ölçüm + tahmin grafiği.
+
 ### Odak modu
 
 Harita başlığındaki **Odak** düğmesi aynı harita örneğini tam ekrana alır (yeniden yükleme yok; `ResizeObserver` tuvali yeniden ölçer). `MapFocusHud.tsx` şeffaf kontrol katmanını çizer: şehir seçici, zaman paneli (yıl, hızlı yıllar, yol seçimi, renk anahtarı), dock ve sağ çekmece. `Esc` önce çekmeceyi, sonra odak modunu kapatır.
@@ -123,6 +125,7 @@ Durum `history.replaceState` ile adrese yazılır ve açılışta okunur; yalnı
 | `pt`, `label` | Haritadan seçilen nokta / il / ilçe: `pt=40.1234,30.5000&label=Bolu` |
 | `year`, `path` | Zaman Makinesi yılı (1453–2053) ve `crisis` / `resilient` yolu |
 | `budget` | COP31 bütçesi (10–150 M$) |
+| `layer`, `py`, `pm`, `pp` | Harita katmanı (`heat`, `flood`, `drought`, `coastal`, `air`, `pm25`); PM2.5 için yıl (2013–2026), ay (1–12; yoksa yıllık ortalama) ve il |
 | `view=focus`, `sat=1`, `prov=0`, `tab=budget` | Odak modu · uydu · il renkleri kapalı · bütçe sekmesi |
 
 Örnek: `/?city=izmir&year=2053&path=resilient&budget=90&view=focus`. **Paylaş** düğmesi bağlantıyı panoya kopyalar; `demo=1` paylaşılan bağlantıdan çıkarılır.
@@ -187,6 +190,8 @@ src/
 │   ├── InfoTip.tsx             # (i) tooltip bileşeni
 │   ├── MapFocusHud.tsx         # Odak modu: şehirler, zaman paneli, dock, yan çekmece
 │   ├── ProvinceRanking.tsx     # 81 il sıralaması (koroplet)
+│   ├── Pm25Panel.tsx           # PM2.5: aylık seri, DSÖ/AB eşikleri, 2013–2053 ölçüm + tahmin
+│   ├── Pm25Controls.tsx        # PM2.5 katmanı yıl/ay seçici
 │   ├── MapSearch.tsx           # İl/ilçe + hazır şehir araması
 │   ├── DefenseMap.tsx          # MapLibre altlıklar + 3D arazi, Türkiye maskesi, koroplet, Sur Kalkanı, Sky-Zoom
 │   ├── map/TransitionHud.tsx   # Geçiş katmanı: vinyet, kilitlenme çerçevesi, telemetri, SES düğmesi
@@ -201,6 +206,7 @@ src/
 ├── data/
 │   ├── turkeyBorder.ts         # Türkiye kara sınırı (Natural Earth 1:50m)
 │   ├── turkeyProvinces.ts      # 81 il poligonu (koroplet)
+│   ├── pm25.ts                 # İl bazlı aylık PM2.5 (µg/m³), 2013–2026, 81 il × 12 ay
 │   ├── trPlaces.ts             # İl merkezleri + öne çıkan ilçeler (arama)
 │   └── presetCities.ts         # 8 şehir: koordinat, tarihî metafor, referans + yedek veri,
 │                               # maliyet endeksi, tarihsel olaylar, mikro bölgeler
@@ -209,6 +215,7 @@ src/
     ├── sfx.ts                  # WebAudio ile sentezlenen telemetri sesleri (varsayılan kapalı)
     ├── climateEngine.ts        # Open-Meteo istemcisi, skor algoritması, bütçe optimizatörü, plan üreteci
     ├── provinceScores.ts       # 81 il için toplu Open-Meteo verisi, il analizleri, koroplet skorları
+    ├── pm25.ts                 # PM2.5 yardımcıları: ölçüm, geri tahmin, projeksiyon, il bulma (`provinceAt`)
     ├── search.ts               # Aksan duyarsız il/ilçe/şehir araması
     ├── theme.tsx               # ThemeProvider, FOUC scripti, grafik/vurgu renk yardımcıları
     ├── hotspots.ts             # Mikro bölge önceliklendirme ve genel şablonlar
@@ -227,6 +234,8 @@ Harita `next/dynamic` ile `ssr: false` olarak yüklenir; MapLibre `window` ve We
 - `https://api.open-meteo.com/v1/forecast`: anlık sıcaklık, nem ve rüzgâr; son 30 gün + 7 günlük tahmin için günlük `temperature_2m_max`, `precipitation_sum`, `wind_speed_10m_max`, `et0_fao_evapotranspiration`.
 - `https://api.open-meteo.com/v1/elevation`: noktanın deniz seviyesinden yüksekliği (rakım).
 - `https://archive-api.open-meteo.com/v1/archive`: 1940'tan geçen yıla **ERA5** yeniden analizi; günlük `temperature_2m_mean` ve `precipitation_sum` (600 yıllık zaman ikizinin gözlem dönemi). Seri yılda bir değiştiği için tarayıcıda `localStorage`'a yazılır; bu, ücretsiz kotanın (HTTP 429) tekrar tekrar harcanmasını önler. Arşive ulaşılamazsa rozet **Trend modeli (yedek)** olur.
+
+**Gömülü veri seti (ağ gerektirmez):** `src/data/pm25.ts`, il bazlı aylık PM2.5 ortalamalarıdır (2013–2026, 81 il × 12 ay, µg/m³). Kaynak dosya `data/pm25_il_aylik_uzun.csv` olarak depoda tutulur. Hava Kirliliği alt riski ve PM2.5 katmanı bu veriyi kullanır; ölçüm olmayan yıllar tahminle doldurulur ve arayüzde `TAHMİN` etiketiyle işaretlenir.
 
 Bu 37 günlük pencereden şu göstergeler türetilir: ortalama/zirve Tmax, 30°C üstü gün sayısı, toplam ve en yüksek günlük yağış, 20 mm üstü yağışlı gün sayısı, toplam evapotranspirasyon (ET₀), en yüksek rüzgâr ve rakım.
 
@@ -256,15 +265,16 @@ Kara kutu yoktur. Her sayı arayüzde ve aşağıda açıkça görülür.
 ### Ana formül
 
 ```
-Dayanıklılık Skoru = 100 − (0,25·H + 0,30·S + 0,20·K + 0,25·R)
+Dayanıklılık Skoru = 100 − (0,22·H + 0,25·S + 0,18·K + 0,20·R + 0,15·A)
 ```
 
 | Sembol | Alt risk (0–100, yüksek = kötü) | Ağırlık |
 | --- | --- | --- |
-| **H** | Aşırı Sıcak | 0,25 |
-| **S** | Sel & Taşkın | 0,30 |
-| **K** | Kuraklık & Su Stresi | 0,20 |
-| **R** | Kıyı & Rakım Riski | 0,25 |
+| **H** | Aşırı Sıcak | 0,22 |
+| **S** | Sel & Taşkın | 0,25 |
+| **K** | Kuraklık & Su Stresi | 0,18 |
+| **R** | Kıyı & Rakım Riski | 0,20 |
+| **A** | Hava Kirliliği (PM2.5) | 0,15 |
 
 Isı, sel ve kuraklık riskleri **%75 iklim normali + %25 canlı Open-Meteo sinyali** olarak harmanlanır. Böylece skor hem uzun dönemli iklimi yansıtır hem de canlı veriye tepki verir. Ardından senaryonun maruziyet çarpanı uygulanır ve sonuç 0–100 aralığına kırpılır.
 
@@ -309,17 +319,38 @@ R           = (temel + fırtına) · maruziyet
 
 `E`: kıyı maruziyeti (0–1). Rakım Open-Meteo Elevation API'sinden canlı alınır.
 
+**Hava Kirliliği (A)** — PM2.5, il bazlı gerçek ölçüm veri setinden (`src/data/pm25.ts`)
+
+```
+yıllık = (PM2.5_yıllık_ort − 5) / (35 − 5) · 100       # DSÖ 2021 rehberi 5 → 0, DSÖ ara hedef-1 (35) → 100
+tepe   = (PM2.5_en_yüksek_ay − 10) / (60 − 10) · 100
+A      = (0,75·yıllık + 0,25·tepe) · maruziyet
+```
+
+Koordinat, düştüğü ilin serisiyle eşleşir (`provinceAt`); il dışındaki noktalar Türkiye (81 il) ortalamasını kullanır. Değerler 0–100'e kırpılır.
+
+#### PM2.5 verisi ve tahmin modeli
+
+| Dönem | Kaynak | Arayüzde |
+| --- | --- | --- |
+| **2013–2026** | Gerçek ölçüm: 81 il × 12 ay, kullanıcının sağladığı aylık veri seti | etiket yok |
+| **2013 öncesi** (Zaman Makinesi) | **Geri tahmin:** 2013 düzeyi × tarihsel oran (1453: 0,42 · 1800: 0,50 · 1900: 0,65 · 1950: 0,95 · 1980: 1,40 · 2000: 1,30), doğal arka plan alt sınırı 3 µg/m³ | `TAHMİN` etiketi |
+| **2026 sonrası** | **Projeksiyon:** son 3 yıl ortalaması + doygunluğa giden il trendi (`eğim · 8 · (1 − e^(−t/8))`, eğim ±0,5 µg/m³/yıl ile sınırlı) × iklim cezası (`1 + 0,05·ΔT`) × politika çarpanı (Net Sıfır yolu 2053'te 0,80) | `TAHMİN` etiketi |
+
+Tarihsel oranlar ve trend uzatması ölçüm değildir; yalnızca ölçüm verisi olmayan yıllarda görünürlük için kullanılan şeffaf varsayımlardır. Aylık tepe, ilin ölçüm yıllarındaki ortalama tepe/yıllık oranıyla tahmin edilir.
+
 ### Örnek: İstanbul (2026, canlı veri)
 
 | Alt risk | Değer | × Ağırlık | Katkı |
 | --- | --- | --- | --- |
-| Aşırı Sıcak | 36 | 0,25 | −8,9 |
-| Sel & Taşkın | 54 | 0,30 | −16,3 |
-| Kuraklık | 48 | 0,20 | −9,7 |
-| Kıyı & Rakım | 33 | 0,25 | −8,3 |
-| **Skor** | | | **100 − 43 = 57** |
+| Aşırı Sıcak | 33 | 0,22 | −7,3 |
+| Sel & Taşkın | 53 | 0,25 | −13,3 |
+| Kuraklık | 48 | 0,18 | −8,6 |
+| Kıyı & Rakım | 33 | 0,20 | −6,6 |
+| Hava Kirliliği | 16 | 0,15 | −2,4 |
+| **Skor** | | | **100 − 38 = 62** |
 
-Değerler canlı veriye göre küçük farklılıklar gösterebilir.
+Örnek çevrimdışı referans veriyle hesaplanmıştır; canlı veride sıcak, sel ve kuraklık değerleri küçük farklılıklar gösterebilir. Hava Kirliliği değeri ölçüm verisinden gelir.
 
 ---
 
@@ -334,6 +365,7 @@ Değerler canlı veriye göre küçük farklılıklar gösterebilir.
 | Yer çökmesi birikimi | 0 | 27 yıl | 27 yıl |
 | Kentleşme (KIA/geçirimsizlik) | 0 | +0,10 | +0,03 |
 | Maruziyet çarpanı | 1,00 | 1,12 | 1,04 |
+| Hava politikası çarpanı (PM2.5) | 1,00 | 1,00 | 0,80 |
 
 - **2026 (Mevcut Durum):** canlı veri ve iklim normalleri.
 - **2053 (Önlem Alınmazsa):** kriz parametreleri.
@@ -345,7 +377,7 @@ Dirençli senaryo skoru şeffaf biçimde toplanır:
 Dirençli 2053 = Kriz 2053 + Net Sıfır katkısı + Eylem₁ + Eylem₂ + Eylem₃
 ```
 
-Eylem katkıları seçilen COP31 bütçesine bağlıdır. Örnek, İstanbul ve varsayılan 60 M$ bütçe: `Kriz 43 + Net Sıfır 8 + Eylemler 16 = 67`
+Eylem katkıları seçilen COP31 bütçesine bağlıdır. Örnek, İstanbul ve varsayılan 60 M$ bütçe: `Kriz 49 + Net Sıfır 9 + Eylemler 14 = 72`
 
 Projeksiyon eğrisi 2026 ile 2053 arasında 3 yıllık adımlarla çizilir. Her yıl için iklim değişkenleri (sıcaklık, yağış, deniz seviyesi vb.) bugünden senaryo uç değerine `t^1,3` ile hızlanarak ilerler. Plan yolunda eylemlerin etkisi ayrıca erken yatırımla hızla artar (`1 − (1 − t)²`) ve 2053'te tam olur.
 
@@ -465,7 +497,7 @@ endeks(y) = taban + Σ olay_etkisi(y)
 Sağ panelin altındaki **"COP31 Uyum Fonu Teklif Özeti Oluştur"** düğmesi, kurumsal fizibilite raporu formatında bir özet açar:
 
 1. Yönetici özeti (bugünkü skor, talep edilen fon, beklenen 2053 skoru, önlenen hasar)
-2. Mevcut risk profili (4 alt risk, Open-Meteo canlı)
+2. Mevcut risk profili (5 alt risk, Open-Meteo canlı + PM2.5 veri seti)
 3. 600 yıllık trend analizi (Küçük Buz Çağı dibi, 1453 ve 1940'tan bugüne ısınma, 2053 projeksiyonu)
 4. Bütçe dağılımı (YZ ROI optimizasyonu)
 5. Öncelikli mikro bölgeler (Faz-1)

@@ -1,4 +1,5 @@
 import { TR_PLACES } from "@/data/trPlaces";
+import { pm25Band } from "@/lib/pm25";
 import { PRESET_CITIES } from "@/data/presetCities";
 import {
   DEFAULT_BUDGET_M,
@@ -164,7 +165,7 @@ export function buildProvinceAnalyses(inputs: ProvinceInputs): Record<string, Ci
 }
 
 /** Harita katmanı: toplam dayanıklılık skoru ya da tek bir alt risk (yüksek = kötü). */
-export type ProvinceLayer = "score" | RiskKey;
+export type ProvinceLayer = "score" | RiskKey | "pm25";
 
 export const PROVINCE_LAYERS: { key: ProvinceLayer; label: string; short: string }[] = [
   { key: "score", label: "Toplam dayanıklılık skoru", short: "Skor" },
@@ -172,16 +173,44 @@ export const PROVINCE_LAYERS: { key: ProvinceLayer; label: string; short: string
   { key: "flood", label: RISK_META.flood.label, short: RISK_META.flood.short },
   { key: "drought", label: RISK_META.drought.label, short: RISK_META.drought.short },
   { key: "coastal", label: RISK_META.coastal.label, short: RISK_META.coastal.short },
+  { key: "air", label: RISK_META.air.label, short: RISK_META.air.short },
+  { key: "pm25", label: "PM2.5 ölçümü (2013–2026)", short: "PM2.5" },
 ];
+
+/** Harita göstergesi: katmana göre renk sınıfları. */
+export function layerLegend(layer: ProvinceLayer): { c: string; l: string }[] {
+  if (layer === "score")
+    return [
+      { c: "#ef4444", l: "< 45 Kritik gedik" },
+      { c: "#f59e0b", l: "45–70 Baskı altında" },
+      { c: "#10b981", l: "> 70 Sur sağlam" },
+    ];
+  if (layer === "pm25")
+    return [
+      { c: "#ef4444", l: "> 20 µg/m³ yüksek" },
+      { c: "#f59e0b", l: "10–20 orta" },
+      { c: "#10b981", l: "≤ 10 düşük" },
+    ];
+  return [
+    { c: "#ef4444", l: "> 55 Yüksek risk" },
+    { c: "#f59e0b", l: "30–55 Orta risk" },
+    { c: "#10b981", l: "< 30 Düşük risk" },
+  ];
+}
 
 export const isProvinceLayer = (v: string | null): v is ProvinceLayer => PROVINCE_LAYERS.some((l) => l.key === v);
 
 /** Katmanın metrik adı (balon ve açıklamalar için). */
-export const layerMetric = (layer: ProvinceLayer): string => (layer === "score" ? "Dayanıklılık" : `${RISK_META[layer].label} riski`);
+export const layerMetric = (layer: ProvinceLayer): string => (layer === "score" ? "Dayanıklılık" : layer === "pm25" ? "PM2.5" : `${RISK_META[layer].label} riski`);
+
+/** Değerin gösterim metni: skorlar /100, PM2.5 µg/m³. */
+export const layerValueText = (layer: ProvinceLayer, value: number): string =>
+  layer === "pm25" ? `${value.toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} µg/m³` : `${value}/100`;
 
 /** Değere göre renk ve etiket: risk katmanlarında ölçek ters çevrilir (yüksek risk = kırmızı). */
 export function layerBand(layer: ProvinceLayer, value: number): { label: string; color: string } {
   if (layer === "score") return scoreBand(value);
+  if (layer === "pm25") return pm25Band(value);
   const b = scoreBand(100 - value);
   return { color: b.color, label: b.tone === "green" ? "Düşük risk" : b.tone === "orange" ? "Orta risk" : "Yüksek risk" };
 }
@@ -192,7 +221,7 @@ export function provinceScoresFor(
   year: number,
   path: PathKey,
   overrides: Record<string, ScoreResult>,
-  layer: ProvinceLayer = "score",
+  layer: Exclude<ProvinceLayer, "pm25"> = "score",
 ): Record<string, number> {
   const out: Record<string, number> = {};
   for (const [name, a] of Object.entries(analyses)) {

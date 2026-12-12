@@ -149,7 +149,7 @@ export default function ComparisonArena({ options, pair, onPairChange, scenario,
 
       <div className="mt-3 grid gap-4 lg:grid-cols-5">
         <div className="lg:col-span-2">
-          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">4 Eksenli Risk Radarı (yüksek = kötü)</div>
+          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">5 Eksenli Risk Radarı (yüksek = kötü)</div>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <RadarChart data={radarData} outerRadius="72%">

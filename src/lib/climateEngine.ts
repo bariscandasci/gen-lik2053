@@ -1,5 +1,6 @@
 import { PRESET_BY_ID, PRESET_CITIES } from "@/data/presetCities";
 import { genericHotspots, rankHotspots } from "@/lib/hotspots";
+import { airProvinceFor, estimatePm25, pm25PeakToRisk, pm25ToRisk, type Pm25Estimate } from "@/lib/pm25";
 import type {
   CityAnalysis,
   CityReference,
@@ -25,14 +26,15 @@ import type {
 /*  Sabitler                                                           */
 /* ------------------------------------------------------------------ */
 
-export const RISK_KEYS: RiskKey[] = ["heat", "flood", "drought", "coastal"];
+export const RISK_KEYS: RiskKey[] = ["heat", "flood", "drought", "coastal", "air"];
 
 /** Skor = 100 − Σ (ağırlık × alt risk). Ağırlıkların toplamı 1'dir. */
 export const RISK_WEIGHTS: Record<RiskKey, number> = {
-  heat: 0.25,
-  flood: 0.3,
-  drought: 0.2,
-  coastal: 0.25,
+  heat: 0.22,
+  flood: 0.25,
+  drought: 0.18,
+  coastal: 0.2,
+  air: 0.15,
 };
 
 /** Isı, sel ve kuraklık riskleri: %75 iklim normali + %25 canlı Open-Meteo sinyali. */
@@ -44,6 +46,7 @@ export const RISK_META: Record<RiskKey, { label: string; short: string; color: s
   flood: { label: "Sel & Taşkın", short: "Sel", color: "#38bdf8" },
   drought: { label: "Kuraklık & Su Stresi", short: "Kuraklık", color: "#f5c451" },
   coastal: { label: "Kıyı & Rakım Riski", short: "Kıyı", color: "#a78bfa" },
+  air: { label: "Hava Kirliliği", short: "Hava", color: "#94a3b8" },
 };
 
 export type PresetScenarioKey = Exclude<ScenarioKey, "year">;
@@ -71,14 +74,18 @@ interface ScenarioModifiers {
   urbanDelta: number;
   /** Nüfus & varlık maruziyeti çarpanı */
   exposure: number;
+  /** Hava kirliliği için takvim yılı (ölçüm 2013–2026, öncesi geri tahmin, sonrası projeksiyon) */
+  airYear: number;
+  /** Temiz hava politikası çarpanı (1: mevcut; <1: Net Sıfır yolunun ortak yararı) */
+  airPolicy: number;
 }
 
 const MODIFIERS: Record<"now" | "crisis" | "netZero", ScenarioModifiers> = {
-  now: { dT: 0, precipFactor: 1, waterStressDelta: 0, slrM: 0, years: 0, urbanDelta: 0, exposure: 1 },
+  now: { dT: 0, precipFactor: 1, waterStressDelta: 0, slrM: 0, years: 0, urbanDelta: 0, exposure: 1, airYear: 2026, airPolicy: 1 },
   // IPCC AR6 SSP5-8.5 orta-yüzyıl bölgesel değerlerinin sadeleştirilmiş hâli
-  crisis: { dT: 2.4, precipFactor: 1.25, waterStressDelta: 0.8, slrM: 0.4, years: 27, urbanDelta: 0.1, exposure: 1.12 },
+  crisis: { dT: 2.4, precipFactor: 1.25, waterStressDelta: 0.8, slrM: 0.4, years: 27, urbanDelta: 0.1, exposure: 1.12, airYear: 2053, airPolicy: 1 },
   // 2053 Net Sıfır yolu (SSP1-2.6'ya yakın)
-  netZero: { dT: 1.1, precipFactor: 1.1, waterStressDelta: 0.35, slrM: 0.2, years: 27, urbanDelta: 0.03, exposure: 1.04 },
+  netZero: { dT: 1.1, precipFactor: 1.1, waterStressDelta: 0.35, slrM: 0.2, years: 27, urbanDelta: 0.03, exposure: 1.04, airYear: 2053, airPolicy: 0.8 },
 };
 
 /* ------------------------------------------------------------------ */
@@ -139,6 +146,8 @@ function historicalModifiers(year: number): ScenarioModifiers {
     years: Math.max(year - TODAY_YEAR, -SUBSIDENCE_ONSET_YEARS),
     urbanDelta: -0.6 * lessPeople,
     exposure: 0.6 + 0.4 * Math.sqrt(popRatio),
+    airYear: year,
+    airPolicy: 1,
   };
 }
 
@@ -152,6 +161,8 @@ function lerpModifiers(a: ScenarioModifiers, b: ScenarioModifiers, w: number): S
     years: l(a.years, b.years),
     urbanDelta: l(a.urbanDelta, b.urbanDelta),
     exposure: l(a.exposure, b.exposure),
+    airYear: l(a.airYear, b.airYear),
+    airPolicy: l(a.airPolicy, b.airPolicy),
   };
 }
 
@@ -162,7 +173,8 @@ function modifiersForYear(year: number, path: PathKey): ScenarioModifiers {
   if (year <= TODAY_YEAR) return historicalModifiers(year);
   const target = path === "crisis" ? MODIFIERS.crisis : MODIFIERS.netZero;
   // Isınma başta yavaş, sonra hızlanır (t^1.3); 2053'te hazır senaryo değerlerine tam eşit.
-  return lerpModifiers(MODIFIERS.now, target, Math.pow(futureProgress(year), 1.3));
+  // Hava kirliliğinde yıl doğrusal ilerler (ısınma eğrisinden bağımsız); politika etkisi 2053'e doğru artar.
+  return { ...lerpModifiers(MODIFIERS.now, target, Math.pow(futureProgress(year), 1.3)), airYear: year };
 }
 
 export const SCENARIO_CLIMATE = {
@@ -379,12 +391,24 @@ function coastalRisk(ref: CityReference, ind: ClimateIndicators, m: ScenarioModi
   return { baseline, live, value: clamp((baseline + live) * m.exposure) };
 }
 
+/**
+ * Hava kirliliği riski (PM2.5): %75 yıllık ortalama (DSÖ 5 → 0, 35 → 100) + %25 kış tepe ayı (10 → 0, 60 → 100).
+ * 2013–2026 gerçek ölçüm; diğer yıllar `estimatePm25` tahmini.
+ */
+export function airRisk(ref: CityReference, m: ScenarioModifiers): RiskBreakdown {
+  const est = estimatePm25(ref.air?.province ?? null, m.airYear, { dT: m.dT, policy: m.airPolicy });
+  const baseline = pm25ToRisk(est.annual);
+  const live = pm25PeakToRisk(est.peak);
+  return { baseline, live, value: clamp((BASELINE_WEIGHT * baseline + LIVE_WEIGHT * live) * m.exposure) };
+}
+
 function computeRisks(ref: CityReference, ind: ClimateIndicators, m: ScenarioModifiers): Record<RiskKey, RiskBreakdown> {
   return {
     heat: heatRisk(ref, ind, m),
     flood: floodRisk(ref, ind, m),
     drought: droughtRisk(ref, ind, m),
     coastal: coastalRisk(ref, ind, m),
+    air: airRisk(ref, m),
   };
 }
 
@@ -503,12 +527,34 @@ const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
       return `2053'te etkin rakım ${elev.toFixed(1)} m; +${MODIFIERS.crisis.slrM * 100} cm deniz seviyesi ve ${driver} kıyı şeridini tehdit ediyor. Mangrov/tuz bataklığı kuşağı, hareketli taşkın kapakları ve YZ ile gelgit-fırtına kabarması tahmini.`;
     },
   },
+  air: {
+    id: "clean-air-ring",
+    category: "Temiz Hava",
+    title: "Temiz Hava Surları: Düşük Emisyon Kuşağı",
+    historicInspiration: "Osmanlı kentlerinin rüzgâr koridorları, bahçe ve su kuşakları: şehrin nefes alan yeşil surları",
+    maxReductions: { air: 0.5, heat: 0.08 },
+    costScaleM: 28,
+    bcr: 4.1,
+    waterM3PerM: 1500,
+    co2TPerM: 220,
+    tags: [
+      { tag: "SKH 11", detail: "11.6 Kentlerde hava kalitesi" },
+      { tag: "SKH 13", detail: "13.2 İklim ve hava kalitesi ortak yararı" },
+      { tag: "COP31", detail: "Temiz hava & iklim ortak yararı" },
+    ],
+    describe: ({ name, ref }) => {
+      const province = ref.air?.province ?? null;
+      const now = estimatePm25(province, TODAY_YEAR);
+      const crisis = estimatePm25(province, YEAR_MAX, { dT: MODIFIERS.crisis.dT });
+      return `${name} için yıllık PM2.5 ${now.annual.toFixed(1)} µg/m³ (DSÖ rehberi 5, AB sınırı 25); önlem alınmazsa 2053'te ~${crisis.annual.toFixed(1)} µg/m³ tahmin ediliyor. Düşük emisyon bölgeleri, kömür/odun ısıtmadan ısı pompasına geçiş, sanayi bacalarında sensörlü denetim ve rüzgâr koridoru koruyan yeşil kuşaklar; YZ, ölçüm ağından kış tepe saatlerini öngörüp mahalle bazlı uyarı üretir.`;
+    },
+  },
   warning: {
     id: "early-warning",
     category: "Erken Uyarı Sistemi",
     title: "Sur Gözcüleri: YZ Erken Uyarı Ağı",
     historicInspiration: "Galata ve Beyazıt yangın kuleleri; surlardaki gözcü burçları",
-    maxReductions: { heat: 0.2, flood: 0.22, drought: 0.1, coastal: 0.15 },
+    maxReductions: { heat: 0.2, flood: 0.22, drought: 0.1, coastal: 0.15, air: 0.1 },
     costScaleM: 8,
     bcr: 9,
     waterM3PerM: 0,
@@ -738,6 +784,8 @@ export function buildAnalysis(
   const shortLabel = customLabel && customLabel.length > 18 ? `${customLabel.slice(0, 17)}…` : customLabel;
   const name = p?.name ?? customLabel ?? `Özel Nokta (${target.lat.toFixed(2)}, ${target.lon.toFixed(2)})`;
   const costIndex = p?.economy.costIndex ?? CUSTOM_COST_INDEX;
+  // Hava profili: koordinatın düştüğü il (PM2.5 veri seti); önbellekteki referansta varsa korunur.
+  if (!reference.air) reference = { ...reference, air: { province: airProvinceFor(target.lat, target.lon, customLabel) } };
   const { scenarios, plan, finance, hotspots } = buildScenarios({
     name: p?.shortName ?? shortLabel ?? "Bu bölge",
     ref: reference,
@@ -891,6 +939,14 @@ export function dataQuality(year: number): { label: string; tone: "past" | "now"
 }
 
 /** Hazır senaryolar için sabit meta; serbest yıl için seçilen zamandan üretilir. */
+/** Seçili yıl ve yol için PM2.5 değeri (ölçüm / geri tahmin / projeksiyon) ve türü; panel ve grafikler kullanır. */
+export function airEstimateFor(province: string | null, year: number, path: PathKey): Pm25Estimate {
+  const m = modifiersForYear(year, path);
+  return estimatePm25(province, m.airYear, { dT: m.dT, policy: m.airPolicy });
+}
+
+export const airEstimate = (ref: CityReference, year: number, path: PathKey): Pm25Estimate => airEstimateFor(ref.air?.province ?? null, year, path);
+
 export function scenarioMeta(scenario: ScenarioKey, time: TimeState): { label: string; sub: string; year: number } {
   if (scenario !== "year") return SCENARIO_META[scenario];
   const sub =
