@@ -19,12 +19,19 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import List, Optional, Union
 
+# transformers 5.x varsayılan olarak Hub'dan hızlandırıcı çekirdekler (ör. liger) indirir;
+# bunlar Windows'ta olmayan triton'a ihtiyaç duyar ve yükleme sonunda çöker.
+os.environ.setdefault("USE_HUB_KERNELS", "0")
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+
 import torch
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+from accelerate import init_empty_weights
 from pydantic import BaseModel, Field
-from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = os.environ.get("BILGE_MODEL_PATH", str(BASE_DIR))
@@ -45,6 +52,99 @@ state: dict = {"model": None, "tokenizer": None, "device": None, "loaded_at": No
 generate_lock = threading.Lock()
 
 
+def parse_memory(value: str) -> int:
+    units = {"KIB": 2**10, "MIB": 2**20, "GIB": 2**30, "KB": 10**3, "MB": 10**6, "GB": 10**9}
+    v = value.strip().upper()
+    for unit, factor in units.items():
+        if v.endswith(unit):
+            return int(float(v[: -len(unit)]) * factor)
+    return int(v)
+
+
+# NF4 ağırlık 0,5 bayt + blok ölçekleri (double quant ile) ≈ 0,53 bayt/parametre.
+NF4_BYTES = 0.53
+FP16_BYTES = 2
+
+
+def plan_device_map() -> tuple[dict, str]:
+    """
+    Katman dağılımını yüklemeden önce hesaplar. transformers 5.x, device_map="auto" ile
+    katmanları önce 4-bit'e çevirip sonra CPU'ya taşıdığı için CPU katmanları boş (meta)
+    tensörlerde kalır ve bitsandbytes çöker. Hazır bir harita verildiğinde CPU'daki
+    katmanlar nicemlenmeden (llm_int8_enable_fp32_cpu_offload) yüklenir.
+    """
+    config = AutoConfig.from_pretrained(MODEL_PATH)
+    with init_empty_weights():
+        meta = AutoModelForCausalLM.from_config(config)
+
+    lists = [(n, m) for n, m in meta.named_modules() if isinstance(m, torch.nn.ModuleList) and len(m) > 0]
+    layers_name, _ = max(lists, key=lambda x: sum(p.numel() for p in x[1].parameters()))
+
+    blocks: list[tuple[str, torch.nn.Module, bool]] = []
+
+    def walk(prefix: str, module: torch.nn.Module) -> None:
+        for name, child in module.named_children():
+            full = f"{prefix}{name}"
+            if full == layers_name:
+                blocks.extend((f"{full}.{i}", layer, True) for i, layer in enumerate(child))
+            elif layers_name.startswith(full + "."):
+                walk(full + ".", child)
+            elif any(True for _ in child.parameters()) or any(True for _ in child.buffers()):
+                blocks.append((full, child, False))
+
+    walk("", meta)
+
+    quantized = {
+        id(m.weight) for n, m in meta.named_modules() if isinstance(m, torch.nn.Linear) and n.split(".")[-1] != "lm_head"
+    }
+    seen: set[int] = set()
+
+    def size(module: torch.nn.Module, on_gpu: bool) -> int:
+        total = 0.0
+        for p in module.parameters():
+            if id(p) in seen:
+                continue
+            seen.add(id(p))
+            total += p.numel() * (NF4_BYTES if on_gpu and id(p) in quantized else FP16_BYTES)
+        return int(total)
+
+    gpu_budget, cpu_budget = parse_memory(GPU_MAX_MEMORY), parse_memory(CPU_MAX_MEMORY)
+    device_map: dict = {}
+    gpu_used = 0
+    for name, module, is_layer in blocks:
+        if not is_layer:
+            device_map[name] = 0
+            gpu_used += size(module, True)
+
+    cpu_used, gpu_layers, cpu_layers, spill = 0, 0, 0, False
+    for name, module, is_layer in blocks:
+        if not is_layer:
+            continue
+        if not spill:
+            s = size(module, True)
+            if gpu_used + s <= gpu_budget:
+                device_map[name] = 0
+                gpu_used += s
+                gpu_layers += 1
+                continue
+            seen.difference_update(id(p) for p in module.parameters())
+            spill = True
+        device_map[name] = "cpu"
+        cpu_used += size(module, False)
+        cpu_layers += 1
+
+    if cpu_used > cpu_budget:
+        raise RuntimeError(
+            f"Model sığmıyor: CPU'ya {cpu_used / 2**30:.1f} GiB gerekiyor, sınır {CPU_MAX_MEMORY}. "
+            "BILGE_CPU_MAX_MEMORY veya BILGE_GPU_MAX_MEMORY değerini artırın."
+        )
+    summary = (
+        f"GPU: {gpu_layers} katman (~{gpu_used / 2**20:.0f} MiB, 4-bit) · "
+        f"CPU: {cpu_layers} katman (~{cpu_used / 2**20:.0f} MiB, fp16)"
+    )
+    return device_map, summary
+
+
 def load_model() -> None:
     started = time.time()
     tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
@@ -61,19 +161,22 @@ def load_model() -> None:
             llm_int8_enable_fp32_cpu_offload=True,
         )
         OFFLOAD_DIR.mkdir(exist_ok=True)
+        device_map, split = plan_device_map()
+        print(f"Katman dağılımı · {split}")
         model = AutoModelForCausalLM.from_pretrained(
             MODEL_PATH,
             quantization_config=quant,
-            device_map="auto",
+            device_map=device_map,
             max_memory={0: GPU_MAX_MEMORY, "cpu": CPU_MAX_MEMORY},
             offload_folder=str(OFFLOAD_DIR),
             dtype=torch.float16,
             low_cpu_mem_usage=True,
+            use_kernels=False,
         )
-        device = f"cuda ({torch.cuda.get_device_name(0)})"
+        device = f"cuda ({torch.cuda.get_device_name(0)}) · {split}"
     else:
         print("UYARI: CUDA bulunamadı, model CPU'da nicemlemesiz yükleniyor (çok yavaş).")
-        model = AutoModelForCausalLM.from_pretrained(MODEL_PATH, dtype=torch.float32, low_cpu_mem_usage=True)
+        model = AutoModelForCausalLM.from_pretrained(MODEL_PATH, dtype=torch.float32, low_cpu_mem_usage=True, use_kernels=False)
         device = "cpu"
 
     model.eval()
@@ -93,7 +196,11 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Bilge-9B Yerel API", version="1.0.0", lifespan=lifespan)
+class UTF8JSONResponse(JSONResponse):
+    media_type = "application/json; charset=utf-8"
+
+
+app = FastAPI(title="Bilge-9B Yerel API", version="1.0.0", lifespan=lifespan, default_response_class=UTF8JSONResponse)
 
 
 class ChatMessage(BaseModel):

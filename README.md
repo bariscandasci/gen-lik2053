@@ -34,6 +34,7 @@ Tek ekranlık bir **Komuta Merkezi**, iklim riskini ölçmekten bunu bir **COP31
 | --- | --- |
 | **Üst Kontrol Barı** | Logo, **2026 → 2053 Zaman & Senaryo Anahtarı** (Mevcut · Kriz · Dirençli) ve **Yeşil YZ su/enerji tasarruf sayacı** |
 | **Küresel Savunma Haritası** | MapLibre uydu + 3D arazi haritası, şehir geçişlerinde GTA V tarzı **Sky-Zoom** kamera sekansı, 6 hazır şehir, **haritada herhangi bir noktaya tıklayarak anlık analiz**, skora göre renk değiştiren ve nabız atan **Sur Kalkanı** çemberleri; yakınlaştırınca mikro bölge pinleri |
+| **Harita Arama Çubuğu** | 250 ülke + hazır şehirler üzerinde **çevrimdışı arama** (Türkçe/İngilizce ad, aksan duyarsız); ülke seçince harita o ülkeye uçar ve merkez noktasını anlık analiz eder · `/` kısayolu |
 | **XAI Skor Motoru + Savunma Planı** | 0–100 Dayanıklılık Skoru, 4 alt riskin ağırlıklı katkısı, iklim normali/canlı sinyal ayrıştırması, tarihsel ilhamlı 3 maddelik eylem planı, SKH/COP31 etiketleri, maddelerin puan katkısı ve fon tutarı |
 | **COP31 İklim Uyum Bütçesi** | **$10M – $150M** kaydırıcı, YZ bütçe optimizatörü, canlı **önlenen hasar / ROI (1$ = X$)**, yıllık su (m³) ve CO₂ (t) etkisi, kazanılan dayanıklılık puanı |
 | **Nokta Atışı Mikro Bölge Hedefleme** | Her şehrin en kritik 3 mikro bölgesi, bölgeye özgü mühendislik müdahalesi, Faz-1 bütçe payı ve "Haritada göster" |
@@ -101,7 +102,7 @@ powershell -ExecutionPolicy Bypass -File .\local-ai\bilge-9b\setup-windows.ps1
 Betik sırasıyla şunları yapar:
 
 1. `server.py` dosyasını model klasörüne kopyalar (varsayılan `%USERPROFILE%\Desktop\Bilge-9B-base`).
-2. Model klasöründe `.venv` oluşturur. CUDA destekli `torch` (cu121) ile `fastapi`, `uvicorn`, `transformers`, `accelerate` ve `bitsandbytes` paketlerini kurar, ardından GPU'nun görüldüğünü doğrular.
+2. Model klasöründe `.venv` oluşturur. `nvidia-smi`'deki sürücü CUDA sürümüne göre uygun PyTorch indeksini seçer (cu130, cu126, cu124 veya cu121) ve CUDA destekli `torch` kurar. Sürümü sabitler, böylece `accelerate` onu PyPI'daki CPU sürümüyle değiştiremez. Ardından `fastapi`, `uvicorn`, `transformers`, `accelerate` ve `bitsandbytes` paketlerini kurar ve GPU'nun görüldüğünü doğrular.
 3. Projenin `.env.local` dosyasına `BILGEM_AI_API_URL`, `BILGEM_AI_API_KEY` ve `BILGEM_AI_MODEL` değişkenlerini yazar. Dosyadaki diğer değişkenler korunur.
 4. Sunucuyu ayrı bir pencerede başlatır, `/health` uç noktası `ready` olana kadar bekler ve örnek bir sohbet isteğiyle doğrular.
 
