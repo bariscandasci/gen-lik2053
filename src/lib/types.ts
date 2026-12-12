@@ -186,6 +186,8 @@ export interface DefenseAction {
   tags: { tag: SdgTag; detail: string }[];
   scoreGain: number;
   amountM: number;
+  /** Bu eylemin neden seçildiği: şehrin 2053 kriz senaryosundaki risk sırası ve bütçe payı. */
+  reason: string;
 }
 
 export interface DefensePlan {

@@ -110,6 +110,9 @@ function ActionItem({
                 {index + 1}. {action.category}
               </div>
               <div className="text-sm font-bold text-white">{action.title}</div>
+              <div className="mt-0.5 text-[11px] leading-snug text-emerald-200/90">
+                <span className="font-semibold text-emerald-300">Neden bu eylem?</span> {action.reason}
+              </div>
             </div>
             <div
               className={`shrink-0 rounded-lg px-2 py-1 text-center font-mono ${applied ? "bg-emerald-400 text-slate-950" : "bg-emerald-400/10 text-emerald-300"}`}

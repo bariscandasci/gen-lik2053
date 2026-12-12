@@ -707,12 +707,24 @@ function buildScenarios({ name, ref, ind, budgetM, costIndex, hotspotDefs, lat, 
     const s = Math.round(rawScore(current));
     const gain = s - prevScore;
     prevScore = s;
+    const targets = (Object.keys(t.maxReductions) as RiskKey[]).filter((k) => (t.maxReductions[k] ?? 0) >= 0.3);
+    const riskText = (k: RiskKey) => `${RISK_META[k].label} ${Math.round(crisisRisks[k].value)}/100`;
+    const sharePart = budgetM > 0 && amountM > 0 ? ` Bütçenin %${Math.round((amountM / budgetM) * 100)}'i bu eyleme ayrıldı.` : amountM === 0 ? " Bu bütçede öncelik dışı kaldı." : "";
+    const reason =
+      t.id === ACTION_LIBRARY.warning.id
+        ? `Önlem alınmazsa 2053'te ${riskText(topRisks[0])} ve ${riskText(topRisks[1])}. Erken uyarı, risk hangisi öne çıkarsa çıksın zararı azaltır ve her planda yer alır.${sharePart}`
+        : (() => {
+            const own = [...targets].sort((a, b) => byPriority.indexOf(a) - byPriority.indexOf(b))[0] ?? topRisks[0];
+            const rank = byPriority.indexOf(own) + 1;
+            return `${name} için 2053 kriz senaryosunda ${riskText(own)} ile ${rank}. öncelikli risk; bu eylem onu doğrudan azaltır.${sharePart}`;
+          })();
     return {
       id: t.id,
       category: t.category,
       title: t.title,
       historicInspiration: t.historicInspiration,
       description: t.describe(ctx),
+      reason,
       targetRisks: (Object.keys(t.maxReductions) as RiskKey[]).filter((k) => (t.maxReductions[k] ?? 0) >= 0.3),
       tags: t.tags,
       scoreGain: gain,
