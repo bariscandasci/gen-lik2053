@@ -1,5 +1,6 @@
 import { SCENARIO_CLIMATE } from "@/lib/climateEngine";
-import type { CityAnalysis, CityHistory, HistoryEvent, ObservedSeries, TimelinePoint, TimelineSummary } from "@/lib/types";
+import { PM25_SCENARIO, WHO_PM25_GUIDELINE, bundledAirQuality, countryToIso3, histPm25 } from "@/lib/airQuality";
+import type { AirQualitySeries, CityAnalysis, CityHistory, HistoryEvent, ObservedSeries, TimelinePoint, TimelineSummary } from "@/lib/types";
 
 /* ------------------------------------------------------------------ */
 /*  Parçalı zaman ekseni: 487 yıllık tarih, 86 yıllık gözlem ve 27     */
@@ -229,7 +230,7 @@ export interface TimelineResult {
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
-export function buildTimeline(a: CityAnalysis, history: CityHistory, observed: ObservedSeries): TimelineResult {
+export function buildTimeline(a: CityAnalysis, history: CityHistory, observed: ObservedSeries, air?: AirQualitySeries): TimelineResult {
   const rf = history.regionalFactor;
   const offset = globalHistoricAnomaly(1940) * rf;
   const smoothT = rollingMean(observed.tempAnomaly, 9).map((v) => v + offset);
@@ -238,6 +239,13 @@ export function buildTimeline(a: CityAnalysis, history: CityHistory, observed: O
   const obsR = new Map(observed.years.map((y, i) => [y, smoothR[i]]));
   const firstObs = observed.years[0];
   const lastObs = observed.years[observed.years.length - 1];
+
+  /* WHO PM2.5: 2010–güncel gerçek kentsel ölçüm; 2010 öncesi yeniden yapılandırma. */
+  const airSeries = air ?? bundledAirQuality(countryToIso3(a.country));
+  const pmByYear = new Map(airSeries.years.map((y, i) => [y, airSeries.pm25[i]]));
+  const lastPmYear = airSeries.years[airSeries.years.length - 1];
+  const pmLast = pmByYear.get(lastPmYear) ?? airSeries.pm25[airSeries.pm25.length - 1];
+  const pm2010 = pmByYear.get(2010) ?? airSeries.pm25[0];
 
   const t1940 = obsT.get(1940) ?? smoothT[0];
   const r1940 = obsR.get(1940) ?? smoothR[0];
@@ -264,6 +272,7 @@ export function buildTimeline(a: CityAnalysis, history: CityHistory, observed: O
       pos: yearToPos(year),
       tempHist: r2(tempHist(year)),
       rainHist: Math.round(rainHist(year)),
+      pmHist: r2(histPm25(year, airSeries.iso3)),
       scoreHist: Math.round(historicScore(history, year)),
     });
   });
@@ -275,15 +284,25 @@ export function buildTimeline(a: CityAnalysis, history: CityHistory, observed: O
     tempObs: r2(t1940),
     rainHist: Math.round(r1940),
     rainObs: Math.round(r1940),
+    pmHist: r2(histPm25(1940, airSeries.iso3)),
     scoreHist: Math.round(historicScore(history, 1940)),
     scoreObs: Math.round(historicScore(history, 1940)),
   });
 
-  for (let year = Math.max(1941, firstObs); year < 2026; year++) {
+  const modernYears = new Set<number>();
+  for (let year = Math.max(1941, firstObs); year < 2026; year++) modernYears.add(year);
+  airSeries.years.forEach((year) => {
+    if (year > 1940 && year < 2026) modernYears.add(year);
+  });
+  [...modernYears].sort((x, y) => x - y).forEach((year) => {
     const t = obsT.get(year) ?? t2026;
     const r = obsR.get(year) ?? r2026;
-    points.push({ year, pos: yearToPos(year), tempObs: r2(t), rainObs: Math.round(r), scoreObs: Math.round(modernScore(year)) });
-  }
+    const pm = pmByYear.get(year);
+    const point: TimelinePoint = { year, pos: yearToPos(year), tempObs: r2(t), rainObs: Math.round(r), scoreObs: Math.round(modernScore(year)) };
+    if (pm !== undefined) point.pmObs = r2(pm);
+    else if (year < 2010) point.pmHist = r2(histPm25(year, airSeries.iso3));
+    points.push(point);
+  });
 
   const { crisis, netZero } = SCENARIO_CLIMATE;
   for (let year = 2026; year <= 2053; year++) {
@@ -297,12 +316,15 @@ export function buildTimeline(a: CityAnalysis, history: CityHistory, observed: O
       tempPlan: r2(t2026 + netZero.dT * planShape),
       rainCrisis: Math.round(r2026 * (1 + (crisis.precipFactor - 1) * crisisShape)),
       rainPlan: Math.round(r2026 * (1 + (netZero.precipFactor - 1) * planShape)),
+      pmCrisis: r2(Math.max(WHO_PM25_GUIDELINE, pmLast * (1 + (PM25_SCENARIO.crisis - 1) * crisisShape))),
+      pmPlan: r2(Math.max(WHO_PM25_GUIDELINE, pmLast * (1 - (1 - PM25_SCENARIO.netZero) * planShape))),
       scoreCrisis: Math.round(s0 + (sc - s0) * Math.pow(t, 1.3)),
       scorePlan: Math.round(s0 + (sr - s0) * (1 - Math.pow(1 - t, 2))),
     };
     if (year === 2026) {
       p.tempObs = r2(t2026);
       p.rainObs = Math.round(r2026);
+      p.pmObs = r2(pmLast);
       p.scoreObs = s0;
     }
     points.push(p);
@@ -316,6 +338,13 @@ export function buildTimeline(a: CityAnalysis, history: CityHistory, observed: O
     if (p.tempHist !== undefined && p.year < 1940 && p.tempHist < liaMin.value) liaMin = { year: p.year, value: p.tempHist };
   }
   const end = points[points.length - 1];
+  let guidelineYear: number | null = null;
+  for (const p of points) {
+    if (p.pmPlan !== undefined && p.pmPlan <= WHO_PM25_GUIDELINE) {
+      guidelineYear = p.year;
+      break;
+    }
+  }
   const summary: TimelineSummary = {
     liaMin,
     warmingSince1453: r2(t2026 - tempHist(1453)),
@@ -324,6 +353,19 @@ export function buildTimeline(a: CityAnalysis, history: CityHistory, observed: O
     plan2053: end.tempPlan ?? t2026,
     rainChangeSince1940: Math.round(r2026 - r1940),
     source: observed.source,
+    pm25: {
+      iso3: airSeries.iso3,
+      guideline: WHO_PM25_GUIDELINE,
+      v2010: r2(pm2010),
+      v2023: r2(pmLast),
+      changeSince2010: Math.round((pmLast / pm2010 - 1) * 100),
+      changeSince1453: Math.round((pmLast / histPm25(1453, airSeries.iso3) - 1) * 100),
+      yearsOverGuideline: airSeries.pm25.filter((v) => v > WHO_PM25_GUIDELINE).length,
+      sampleYears: airSeries.years.length,
+      crisis2053: end.pmCrisis ?? r2(pmLast * PM25_SCENARIO.crisis),
+      plan2053: end.pmPlan ?? r2(pmLast * PM25_SCENARIO.netZero),
+      guidelineYear,
+    },
   };
   return { points, events, summary };
 }

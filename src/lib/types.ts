@@ -128,6 +128,10 @@ export interface TimelinePoint {
   rainObs?: number;
   rainCrisis?: number;
   rainPlan?: number;
+  pmHist?: number;
+  pmObs?: number;
+  pmCrisis?: number;
+  pmPlan?: number;
   scoreHist?: number;
   scoreObs?: number;
   scoreCrisis?: number;
@@ -141,6 +145,34 @@ export interface ObservedSeries {
   rainIndex: number[];
 }
 
+/** WHO GHO SDGPM25 kentsel PM2.5 serisi (µg/m³, 2010–güncel). */
+export interface AirQualitySeries {
+  source: "who";
+  /** Ülke kodu; null ise WHO küresel kentsel ortalaması kullanıldı. */
+  iso3: string | null;
+  years: number[];
+  pm25: number[];
+}
+
+export interface AirQualitySummary {
+  iso3: string | null;
+  /** WHO 2021 kılavuz değeri (5 µg/m³). */
+  guideline: number;
+  v2010: number;
+  v2023: number;
+  /** 2010 → son WHO yılı yüzde değişimi. */
+  changeSince2010: number;
+  /** 1453 yeniden yapılandırmasına göre yüzde değişim. */
+  changeSince1453: number;
+  /** WHO kılavuzunu aşan örnek yıl sayısı. */
+  yearsOverGuideline: number;
+  sampleYears: number;
+  crisis2053: number;
+  plan2053: number;
+  /** SurHattı + COP31 eğrisinin kılavuza indiği ilk yıl (yoksa null). */
+  guidelineYear: number | null;
+}
+
 export interface TimelineSummary {
   liaMin: { year: number; value: number };
   warmingSince1453: number;
@@ -149,6 +181,7 @@ export interface TimelineSummary {
   plan2053: number;
   rainChangeSince1940: number;
   source: ObservedSeries["source"];
+  pm25?: AirQualitySummary;
 }
 
 export interface RiskBreakdown {
