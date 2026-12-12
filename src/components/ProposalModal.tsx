@@ -163,7 +163,7 @@ export default function ProposalModal({ analysis: a, history, summary, green, pe
       return;
     }
     setBilgePhase("writing");
-    // İlk belirteç 25 sn içinde gelmezse akışı kes; kural tabanlı özet zaten altta duruyor.
+    // İlk belirteç 90 sn içinde gelmezse akışı kes; kural tabanlı özet zaten altta duruyor.
     let firstToken = false;
     const guard = setTimeout(() => !firstToken && ctrl.abort(new DOMException("timeout", "TimeoutError")), BILGE_TIMEOUT_MS);
     try {
@@ -172,7 +172,7 @@ export default function ProposalModal({ analysis: a, history, summary, green, pe
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           messages: buildExecutiveSummaryPrompt(a, history, summary),
-          max_tokens: 320,
+          max_tokens: 120,
           temperature: 0.4,
           repetition_penalty: 1.15,
           stream: true,
@@ -198,7 +198,7 @@ export default function ProposalModal({ analysis: a, history, summary, green, pe
       setBilgePhase("done");
     } catch (e) {
       if (ctrl.signal.aborted && !firstToken && ctrl.signal.reason instanceof DOMException && ctrl.signal.reason.name === "TimeoutError") {
-        setBilgeError("Bilge-9B 25 sn içinde yanıt vermedi; kural tabanlı özet kullanılıyor.");
+        setBilgeError("Bilge-9B 90 sn içinde yanıt vermedi; kural tabanlı özet kullanılıyor.");
         setBilgePhase("error");
         return;
       }

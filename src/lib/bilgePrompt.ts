@@ -43,8 +43,8 @@ export function buildExecutiveSummaryPrompt(a: CityAnalysis, history: CityHistor
 
   const user =
     `Aşağıdaki verilerle ${a.name} için COP31 İklim Uyum Fonu başvurusunun "Yönetici Özeti" bölümünü yaz.\n` +
-    "Kurallar: 2 paragraf, toplam 110–160 kelime; madde işareti ve başlık kullanma; ilk paragrafta riski ve önlem alınmazsa 2053 tablosunu, " +
-    "ikinci paragrafta talep edilen fonu, nereye harcanacağını ve beklenen getiriyi anlat.\n\n" +
+    "Kurallar: tek paragraf, 3–4 cümle, en fazla 55 kelime; madde işareti ve başlık kullanma; riski ve önlem alınmazsa 2053 tablosunu, " +
+    "talep edilen fonu ve beklenen getiriyi kısaca anlat.\n\n" +
     `Veriler:\n${facts.map((x) => `- ${x}`).join("\n")}`;
 
   return [

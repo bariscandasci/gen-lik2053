@@ -77,6 +77,7 @@ export default function CostEstimate({ analysis, offline }: { analysis: CityAnal
   const job = useBilgeJob({
     key: bilgeKey("cost", analysis),
     enabled: !offline,
+    manual: true, // maliyet gerekçesi GPU'yu meşgul etmez; yalnızca önbellekteki Bilge metni gösterilir
     build: () => messages,
     maxTokens: 220,
     stop: BILGE_STOP,

@@ -60,6 +60,8 @@ export function useBilgeStrategy(analysis: CityAnalysis, history: CityHistory, e
   const job = useBilgeJob({
     key,
     enabled,
+    // Şehir seçimi GPU'yu meşgul etmez: Bilge yalnızca danışman ve teklif özetinde çalışır.
+    manual: true,
     build: () => buildStrategyPrompt(analysis, history),
     maxTokens: 420,
     stop: BILGE_STOP,
@@ -98,7 +100,7 @@ export function BilgeStatusLine({ view }: { view: StrategyView }) {
         </button>
       </div>
     );
-  return null;
+  return <div className="text-[10px] text-slate-500">Hızlı kural tabanlı motor · Bilge-9B yalnızca Strateji Danışmanı ve Teklif Özeti&apos;nde çalışır</div>;
 }
 
 // ───────────────────────── Canlı Strateji Danışmanı ─────────────────────────
@@ -161,7 +163,7 @@ export function BilgeAdvisor({ analysis, history, offline }: { analysis: CityAna
       // Demo Modu: yalnızca önbellekteki yanıt kullanılır, ağ çağrısı yapılmaz.
       if (offline && !readBilgeCache(key)) throw new Error("Demo Modu açık: Bilge-9B çağrılmadı");
       const r = await streamBilge(key, buildQaPrompt(analysis, history, q), {
-        maxTokens: 200,
+        maxTokens: 120,
         temperature: 0.5,
         stop: QA_STOP,
         repetitionPenalty: QA_REPETITION_PENALTY,

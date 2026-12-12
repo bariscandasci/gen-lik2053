@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 
 /** Arayüzde görünen motor adı. */
 export const BILGE_ENGINE_LABEL = "Motor: TÜBİTAK BİLGEM Bilge-9B (Yerel RTX 3050)";
-export const BILGE_TIMEOUT_MS = 25_000;
+/** Yerel RTX 3050 + CPU hibrit modda ilk belirteç/yanıt için azami bekleme. */
+export const BILGE_TIMEOUT_MS = 90_000;
 
 type Msg = { role: "system" | "user" | "assistant"; content: string };
 
@@ -57,7 +58,7 @@ export interface BilgeReply {
   ms: number;
 }
 
-/** Tek seferlik Bilge-9B çağrısı; 25 sn aşımında ya da sunucu kapalıyken hata fırlatır. */
+/** Tek seferlik Bilge-9B çağrısı; 90 sn aşımında ya da sunucu kapalıyken hata fırlatır. */
 export async function askBilge(
   key: string,
   messages: Msg[],
@@ -100,7 +101,7 @@ export async function askBilge(
 }
 
 /**
- * Akışlı (canlı yazan) Bilge-9B çağrısı. 25 sn sınırı TOPLAM süreye değil İLK BELİRTECE uygulanır:
+ * Akışlı (canlı yazan) Bilge-9B çağrısı. 90 sn sınırı TOPLAM süreye değil İLK BELİRTECE uygulanır:
  * yavaş GPU'da uzun yanıt, ilk kelime geldikten sonra kesilmez. Durdurma dizisi görülürse akış istemciden kesilir.
  */
 export async function streamBilge(
@@ -192,7 +193,7 @@ export async function streamBilge(
   }
 }
 
-// Sunucu kapalıyken/yavaşken her şehir tıklamasında 25 sn beklememek için kısa süreli devre kesici.
+// Sunucu kapalıyken/yavaşken tekrarlı çağrılarda 90 sn beklememek için kısa süreli devre kesici.
 let autoBlockedUntil = 0;
 /** Otomatik (arka plan) strateji üretimlerinin sayısı: GPU tek istek işler, soru bunların arkasında bekler. */
 let backgroundJobs = 0;
@@ -221,6 +222,8 @@ export function useBilgeJob(opts: {
   stop?: string[];
   /** Ham metin → kullanılabilir metin; boş dönerse fallback sayılır. */
   clean?: (raw: string) => string;
+  /** true: ağa HİÇ çıkılmaz; yalnızca önbellekteki Bilge yanıtı gösterilir (GPU'yu meşgul etmez). */
+  manual?: boolean;
 }): BilgeJob & { retry: () => void } {
   const [job, setJob] = useState<BilgeJob>(IDLE);
   const [nonce, setNonce] = useState(0);
@@ -228,12 +231,16 @@ export function useBilgeJob(opts: {
   buildRef.current = opts.build;
   const cleanRef = useRef(opts.clean);
   cleanRef.current = opts.clean;
-  const { key, enabled, maxTokens, stop } = opts;
+  const { key, enabled, maxTokens, stop, manual } = opts;
 
   useEffect(() => {
     const cached = readBilgeCache(key);
     if (cached) {
       setJob({ phase: "done", text: cached, cached: true, ms: 0, reason: "" });
+      return;
+    }
+    if (manual) {
+      setJob(IDLE);
       return;
     }
     if (!enabled) {
@@ -270,7 +277,7 @@ export function useBilgeJob(opts: {
       ctrl.abort();
       finish();
     };
-  }, [key, enabled, maxTokens, stop, nonce]);
+  }, [key, enabled, maxTokens, stop, nonce, manual]);
 
   return {
     ...job,

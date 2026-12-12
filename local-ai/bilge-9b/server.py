@@ -48,6 +48,9 @@ MODEL_ID = os.environ.get("BILGE_MODEL_ID", "bilge-9b")
 API_KEY = os.environ.get("BILGE_API_KEY", "local-bilge-9b")
 HOST = os.environ.get("BILGE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("BILGE_PORT", "8000"))
+# RTX 3050 + CPU hibrit modda hızlı yanıt için üretim sınırları (ortam değişkeniyle değiştirilebilir).
+MAX_NEW_TOKENS = int(os.environ.get("BILGE_MAX_NEW_TOKENS", "120"))
+GEN_MAX_SECONDS = float(os.environ.get("BILGE_GEN_MAX_SECONDS", "90"))
 GPU_MAX_MEMORY = os.environ.get("BILGE_GPU_MAX_MEMORY", "4500MiB")
 CPU_MAX_MEMORY = os.environ.get("BILGE_CPU_MAX_MEMORY", "16GiB")
 # Çalışma dizininden bağımsız olsun diye ./offload, model klasörüne göre çözülür.
@@ -260,13 +263,18 @@ class _StopFlag(StoppingCriteria):
         return self.event.is_set()
 
 
+def effective_max_tokens(req: ChatRequest) -> int:
+    return min(req.max_tokens, MAX_NEW_TOKENS)
+
+
 def prepare(req: ChatRequest):
     model, tokenizer = state["model"], state["tokenizer"]
     prompt, default_stops = build_prompt(req.messages, req.raw)
     stops = default_stops + ([req.stop] if isinstance(req.stop, str) else (req.stop or []))
     inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
     gen_kwargs = {
-        "max_new_tokens": req.max_tokens,
+        "max_new_tokens": effective_max_tokens(req),
+        "max_time": GEN_MAX_SECONDS,
         "pad_token_id": tokenizer.pad_token_id,
         "eos_token_id": tokenizer.eos_token_id,
         "repetition_penalty": req.repetition_penalty,
@@ -290,7 +298,7 @@ def generate(req: ChatRequest) -> dict:
     new_tokens = output[0][inputs["input_ids"].shape[1]:]
     text = tokenizer.decode(new_tokens, skip_special_tokens=True)
 
-    finish_reason = "length" if len(new_tokens) >= req.max_tokens else "stop"
+    finish_reason = "length" if len(new_tokens) >= effective_max_tokens(req) else "stop"
     for s in stops:
         idx = text.find(s)
         if idx != -1:

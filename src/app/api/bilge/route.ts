@@ -13,7 +13,9 @@ const ROLES: Role[] = ["system", "user", "assistant"];
 const MAX_MESSAGES = 40;
 const MAX_CHARS = 16000;
 // Bilge-9B, RTX 3050'de kısmen CPU'ya taşındığı için uzun yanıtlar dakikalar sürebilir.
-const DEFAULT_TIMEOUT_MS = 25_000;
+const DEFAULT_TIMEOUT_MS = 90_000;
+// RTX 3050 + CPU hibrit modda kısa yanıtlar: üretim uzunluğu 120 belirteçle sınırlıdır.
+const MAX_NEW_TOKENS = 120;
 const MAX_TIMEOUT_MS = 180_000;
 // Sunum güvenliği: aynı istem (şehir + bütçe + soru) için yanıtlar sunucu belleğinde tutulur.
 const CACHE_MAX = 300;
@@ -35,7 +37,7 @@ function cacheSet(key: string, value: Record<string, unknown>) {
   serverCache.set(key, { at: Date.now(), value });
 }
 // Akışta toplam süre sınırı yok; yalnızca sunucunun yanıt başlıklarını göndermesi beklenir.
-const STREAM_CONNECT_MS = 25_000;
+const STREAM_CONNECT_MS = 90_000;
 
 function config() {
   // Varsayılan: yerel Bilge-9B sunucusu (RTX 3050).
@@ -78,7 +80,7 @@ export async function GET() {
   }
 }
 
-/** OpenAI uyumlu sohbet isteğini anahtarı tarayıcıya göstermeden yerel Bilge-9B'ye iletir (25 sn zaman aşımı + sunucu önbelleği). */
+/** OpenAI uyumlu sohbet isteğini anahtarı tarayıcıya göstermeden yerel Bilge-9B'ye iletir (90 sn zaman aşımı, 120 belirteç sınırı, sunucu önbelleği). */
 export async function POST(req: Request) {
   const cfg = config();
   if (!cfg) return NextResponse.json({ error: "BILGEM_AI_API_URL tanımlı değil (.env.local)" }, { status: 503 });
@@ -102,7 +104,7 @@ export async function POST(req: Request) {
     messages,
     ...(stop?.length ? { stop } : {}),
     ...(raw ? { raw: true } : {}),
-    max_tokens: Math.round(clampNum(payload.max_tokens, 1, 1024, 400)),
+    max_tokens: Math.round(clampNum(payload.max_tokens, 1, MAX_NEW_TOKENS, MAX_NEW_TOKENS)),
     temperature: clampNum(payload.temperature, 0, 1.5, 0.6),
     ...(typeof payload.repetition_penalty === "number" ? { repetition_penalty: clampNum(payload.repetition_penalty, 1, 2, 1.18) } : {}),
   };
