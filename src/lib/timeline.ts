@@ -89,7 +89,11 @@ const BASE_TO = 1970;
 const OBSERVED_CACHE_PREFIX = "surhatti:era5:v1:";
 
 /** ERA5 yıllık serisi yılda bir değişir; ücretsiz Open-Meteo kotasını (429) korumak için tarayıcıda saklanır. */
-export async function fetchObservedSeries(lat: number, lon: number, timeoutMs = 15000): Promise<ObservedSeries> {
+export async function fetchObservedSeries(
+  lat: number,
+  lon: number,
+  { timeoutMs = 15000, offline = false }: { timeoutMs?: number; offline?: boolean } = {},
+): Promise<ObservedSeries> {
   const key = `${OBSERVED_CACHE_PREFIX}${new Date().getUTCFullYear()}:${lat.toFixed(2)},${lon.toFixed(2)}`;
   try {
     const cached = window.localStorage.getItem(key);
@@ -97,6 +101,7 @@ export async function fetchObservedSeries(lat: number, lon: number, timeoutMs = 
   } catch {
     // localStorage kapalıysa ağdan devam
   }
+  if (offline) throw new Error("Demo modu: ERA5 önbellekte yok");
   const series = await fetchArchiveSeries(lat, lon, timeoutMs);
   try {
     window.localStorage.setItem(key, JSON.stringify(series));

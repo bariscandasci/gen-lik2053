@@ -88,7 +88,8 @@ export const GREEN_AI = {
   gridKgCo2PerKWh: 0.42,
 };
 
-const FETCH_TIMEOUT_MS = 7000;
+const FETCH_TIMEOUT_MS = 4500;
+const ARCHIVE_TIMEOUT_MS = 6000;
 
 /* ------------------------------------------------------------------ */
 /*  Yardımcılar                                                        */
@@ -204,6 +205,40 @@ export async function fetchElevation(lat: number, lon: number): Promise<number> 
   const e = data.elevation?.[0];
   if (typeof e !== "number" || Number.isNaN(e)) throw new Error("Rakım verisi yok");
   return e;
+}
+
+/** Son tam takvim yılının günlük verisinden mevsimden bağımsız iklim normali (Open-Meteo Archive). */
+export interface Climatology {
+  summerTmax: number;
+  annualPrecip: number;
+  rx1day: number;
+  annualEt0: number;
+}
+
+export async function fetchClimatology(lat: number, lon: number): Promise<Climatology> {
+  const year = new Date().getFullYear() - 1;
+  const params = new URLSearchParams({
+    latitude: lat.toFixed(4),
+    longitude: lon.toFixed(4),
+    start_date: `${year}-01-01`,
+    end_date: `${year}-12-31`,
+    daily: "temperature_2m_max,precipitation_sum,et0_fao_evapotranspiration",
+    timezone: "auto",
+  });
+  const data = await fetchJson<ForecastResponse>(`https://archive-api.open-meteo.com/v1/archive?${params}`, ARCHIVE_TIMEOUT_MS);
+  const tmax = nums(data.daily?.temperature_2m_max);
+  const precip = nums(data.daily?.precipitation_sum);
+  const et0 = nums(data.daily?.et0_fao_evapotranspiration);
+  if (tmax.length < 300) throw new Error("Arşiv verisi eksik");
+  // "Yaz maksimumu": yılın en sıcak %25'lik diliminin ortalaması (yarım küreden bağımsız).
+  const hottest = [...tmax].sort((a, b) => b - a).slice(0, Math.ceil(tmax.length / 4));
+  const scale = 365 / tmax.length;
+  return {
+    summerTmax: round1(mean(hottest)),
+    annualPrecip: sum(precip) * scale,
+    rx1day: precip.length ? Math.max(...precip) : 0,
+    annualEt0: sum(et0) * scale,
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -392,7 +427,11 @@ function applyReductions(risks: Record<RiskKey, RiskBreakdown>, reductions: Part
   const next = { ...risks };
   for (const k of RISK_KEYS) {
     const r = (reductions[k] ?? 0) * saturation;
-    if (r > 0) next[k] = { ...risks[k], value: risks[k].value * (1 - r) };
+    // value, baseline ve live birlikte ölçeklenir; ekrandaki ayrıştırma çubukla tutarlı kalır.
+    if (r > 0) {
+      const f = 1 - r;
+      next[k] = { value: risks[k].value * f, baseline: risks[k].baseline * f, live: risks[k].live * f };
+    }
   }
   return next;
 }
@@ -531,21 +570,31 @@ function buildScenarios({ name, ref, ind, budgetM, costIndex, hotspotDefs, lat, 
 /* ------------------------------------------------------------------ */
 
 /** Hazır veri seti olmayan koordinatlar için iklim normali tahmini (şeffaf sezgisel model). */
-export function estimateReference(lat: number, ind: ClimateIndicators, liveForecast: boolean, fallbackRef: CityReference): CityReference {
+export function estimateReference(
+  lat: number,
+  ind: ClimateIndicators,
+  liveForecast: boolean,
+  fallbackRef: CityReference,
+  clim?: Climatology,
+): CityReference {
   const absLat = Math.abs(lat);
   const latTmax = absLat < 20 ? 32 : 36 - 0.25 * (absLat - 20);
-  const summerTmaxNormal = round1(latTmax - (6.5 * Math.max(ind.elevation, 0)) / 1000);
-  const annualPrecip = liveForecast
-    ? clamp((ind.totalPrecip * 365) / Math.max(ind.windowDays, 1), 50, 4000)
-    : fallbackRef.annualPrecip;
-  const annualEt0 = (ind.et0Total * 365) / Math.max(ind.windowDays, 1);
+  // Yıllık arşiv normali varsa onu kullan; yoksa 37 günlük pencereyi ölçekleyen (mevsime duyarlı) sezgisele düş.
+  const summerTmaxNormal = clim ? clim.summerTmax : round1(latTmax - (6.5 * Math.max(ind.elevation, 0)) / 1000);
+  const annualPrecip = clim
+    ? clamp(clim.annualPrecip, 50, 4000)
+    : liveForecast
+      ? clamp((ind.totalPrecip * 365) / Math.max(ind.windowDays, 1), 50, 4000)
+      : fallbackRef.annualPrecip;
+  const annualEt0 = clim ? clim.annualEt0 : (ind.et0Total * 365) / Math.max(ind.windowDays, 1);
   const aridity = annualPrecip / Math.max(annualEt0, 1);
+  const rxSource = clim ? clim.rx1day : ind.maxDailyPrecip * 2.5;
   const e = ind.elevation;
   const coastalExposure = e <= 0.5 ? 1 : e < 10 ? 0.8 : e < 30 ? 0.55 : e < 100 ? 0.3 : e < 300 ? 0.1 : 0;
   return {
     summerTmaxNormal,
     annualPrecip: Math.round(annualPrecip),
-    rx1day: Math.round(clamp(Math.max(ind.maxDailyPrecip * 2.5, annualPrecip / 18), 20, 250)),
+    rx1day: Math.round(clamp(Math.max(rxSource, annualPrecip / 18), 20, 250)),
     waterStress: round1(clamp((5 * (1.2 - aridity)) / 1.2, 0, 5)),
     coastalExposure,
     subsidenceMmYr: 0,
@@ -558,12 +607,15 @@ export interface AnalyzeTarget {
   lat: number;
   lon: number;
   preset?: PresetCity;
+  /** Demo Modu: ağa hiç çıkma, yedek referans veriyle analiz et. */
+  offline?: boolean;
 }
 
 export const BUDGET_MIN_M = 10;
 export const BUDGET_MAX_M = 150;
 export const DEFAULT_BUDGET_M = 60;
 const CUSTOM_COST_INDEX = 0.6;
+const OPEN_WATER_MIN_PRESET_KM = 25;
 
 export function buildAnalysis(
   target: AnalyzeTarget,
@@ -610,10 +662,11 @@ export function buildAnalysis(
 
 /** Aynı iklim verisiyle planı, finansman çıktılarını ve mikro bölgeleri yeni bütçeye göre yeniden hesaplar (API çağrısı yok). */
 export function withBudget(a: CityAnalysis, budgetM: number): CityAnalysis {
-  if (a.finance.budgetM === budgetM) return a;
+  // Eski sürümün önbelleğe yazdığı analizlerde finance/hotspots alanı yoktur; yeniden hesaplanır.
+  if (a.finance?.budgetM === budgetM && a.hotspots) return a;
   const preset = a.isPreset ? PRESET_BY_ID[a.id] : undefined;
   const next = buildAnalysis({ lat: a.lat, lon: a.lon, preset }, a.indicators, a.source, a.sourceNote, a.reference, budgetM);
-  return { ...next, analyzedAt: a.analyzedAt };
+  return { ...next, analyzedAt: a.analyzedAt, openWater: a.openWater };
 }
 
 /** Yedek veriden anında analiz (ilk yükleme ve çevrimdışı mod). */
@@ -629,11 +682,17 @@ export function analyzePresetOffline(preset: PresetCity): CityAnalysis {
 
 /** Canlı Open-Meteo verisiyle analiz; hata/gecikmede akıllı yedeğe düşer. */
 export async function analyzeLocation(target: AnalyzeTarget): Promise<CityAnalysis> {
-  const { lat, lon, preset } = target;
+  const { lat, lon, preset, offline } = target;
   const nearest = nearestPreset(lat, lon);
   const fallbackCity = preset ?? nearest.city;
 
-  const [forecastRes, elevationRes] = await Promise.allSettled([fetchForecast(lat, lon), fetchElevation(lat, lon)]);
+  const skipped = (): Promise<never> => Promise.reject(new Error("Demo modu: ağ çağrısı yok"));
+  const [forecastRes, elevationRes, climRes] = await Promise.allSettled([
+    offline ? skipped() : fetchForecast(lat, lon),
+    offline ? skipped() : fetchElevation(lat, lon),
+    // İklim normali yalnızca hazır veri seti olmayan noktalar için gerekli.
+    offline || preset ? skipped() : fetchClimatology(lat, lon),
+  ]);
 
   const forecastOk = forecastRes.status === "fulfilled";
   const elevationOk = elevationRes.status === "fulfilled";
@@ -648,19 +707,24 @@ export async function analyzeLocation(target: AnalyzeTarget): Promise<CityAnalys
   const indicators: ClimateIndicators = { ...base, elevation: round1(elevation) };
 
   const source: DataSource = forecastOk && elevationOk ? "live" : forecastOk || elevationOk ? "partial" : "fallback";
+  const prefix = offline ? "Demo modu" : "API erişilemedi";
   let sourceNote =
     source === "live"
       ? "Open-Meteo canlı · Forecast + Elevation API"
       : source === "partial"
         ? `Kısmi canlı veri (${forecastOk ? "rakım" : "hava"} yedekten)`
         : preset
-          ? "API erişilemedi · referans veri seti"
-          : `API erişilemedi · en yakın referans: ${nearest.city.shortName} (${Math.round(nearest.distanceKm)} km)`;
+          ? `${prefix} · referans veri seti`
+          : `${prefix} · en yakın referans: ${nearest.city.shortName} (${Math.round(nearest.distanceKm)} km)`;
 
-  const reference = preset ? preset.reference : estimateReference(lat, indicators, forecastOk, nearest.city.reference);
-  if (!preset) sourceNote += " · iklim normali tahmini";
+  const clim = climRes.status === "fulfilled" ? climRes.value : undefined;
+  const reference = preset ? preset.reference : estimateReference(lat, indicators, forecastOk, nearest.city.reference, clim);
+  if (!preset) sourceNote += clim ? " · iklim normali: Open-Meteo Archive (1 yıl)" : " · iklim normali tahmini";
 
-  return buildAnalysis(target, indicators, source, sourceNote, reference);
+  const analysis = buildAnalysis(target, indicators, source, sourceNote, reference);
+  // Rakım API'si okyanusta tam 0 döndürür; hazır şehirlerden uzaksa noktayı açık deniz say.
+  analysis.openWater = !preset && elevationOk && elevationRes.value === 0 && nearest.distanceKm > OPEN_WATER_MIN_PRESET_KM;
+  return analysis;
 }
 
 /* ------------------------------------------------------------------ */

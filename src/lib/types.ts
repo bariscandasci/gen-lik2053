@@ -2,7 +2,7 @@ export type RiskKey = "heat" | "flood" | "drought" | "coastal";
 
 export type ScenarioKey = "2026" | "2053-crisis" | "2053-resilient";
 
-export type DataSource = "live" | "partial" | "fallback";
+export type DataSource = "live" | "partial" | "cached" | "fallback";
 
 export interface ClimateIndicators {
   currentTemp: number;
@@ -193,6 +193,8 @@ export interface CityAnalysis {
   lat: number;
   lon: number;
   isPreset: boolean;
+  /** Rakım API'si tam 0 m döndürdü ve en yakın hazır şehre uzak: büyük olasılıkla açık deniz. */
+  openWater?: boolean;
   source: DataSource;
   sourceNote: string;
   indicators: ClimateIndicators;
