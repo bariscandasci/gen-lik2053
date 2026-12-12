@@ -5,6 +5,7 @@ import AnimatedNumber from "@/components/AnimatedNumber";
 import InfoTip from "@/components/InfoTip";
 import { useInk } from "@/lib/theme";
 import { BASELINE_WEIGHT, LIVE_WEIGHT, RISK_KEYS, RISK_META, RISK_WEIGHTS, airEstimate, droughtEstimate, floodEstimate, heatEstimate, scenarioMeta, scoreBand } from "@/lib/climateEngine";
+import { estimateWind } from "@/lib/wind";
 import { PM25_EU, PM25_WHO } from "@/lib/pm25";
 import type { CityAnalysis, RiskKey, ScenarioKey, TimeState } from "@/lib/types";
 
@@ -12,11 +13,11 @@ const RISK_ICONS: Record<RiskKey, typeof Flame> = {
   heat: Flame,
   flood: Waves,
   drought: Droplets,
-  coastal: Tornado,
+  wind: Tornado,
   air: Wind,
 };
 
-const RISK_LETTER: Record<RiskKey, string> = { heat: "H", flood: "S", drought: "K", coastal: "R", air: "A" };
+const RISK_LETTER: Record<RiskKey, string> = { heat: "H", flood: "S", drought: "K", wind: "R", air: "A" };
 
 interface Props {
   analysis: CityAnalysis;
@@ -75,6 +76,8 @@ export default function ResilienceScorePanel({ analysis, scenario, time, loading
   const drKind = dr.kind === "measured" ? "CHIRPS ölçümü" : dr.kind === "backcast" ? "iklim normali (tahmin)" : dr.kind === "now" ? "güncel düzey" : "senaryo tahmini";
   const fl = floodEstimate(analysis.reference, meta.year);
   const flKind = fl.kind === "measured" ? "kayıtlı olay" : fl.kind === "backcast" ? "geri tahmin" : fl.kind === "estimate" ? "kayıt yok, referans düzey (tahmin)" : fl.kind === "now" ? "güncel düzey" : "senaryo tahmini";
+  const wind = estimateWind(analysis.reference.air?.province ?? null, meta.year);
+  const windKind = wind.kind === "measured" ? "ölçüm" : wind.kind === "backcast" ? "geri tahmin" : "tahmin";
   const airKind = air.kind === "measured" ? "ölçüm" : air.kind === "backcast" ? "geri tahmin" : "tahmin";
   const airPlace = analysis.reference.air?.province ?? "Türkiye ortalaması";
 
@@ -141,14 +144,14 @@ export default function ResilienceScorePanel({ analysis, scenario, time, loading
                 <span className="flex items-center gap-1.5 font-semibold text-slate-200">
                   <Icon className="h-4 w-4" style={{ color: ink(rm.color) }} />
                   {rm.label}
-                  {((k === "air" && air.kind !== "measured") || (k === "heat" && heat.kind !== "measured") || (k === "drought" && dr.kind !== "measured") || (k === "flood" && fl.kind !== "measured")) && (
+                  {((k === "air" && air.kind !== "measured") || (k === "heat" && heat.kind !== "measured") || (k === "drought" && dr.kind !== "measured") || (k === "flood" && fl.kind !== "measured") || (k === "wind" && wind.kind !== "measured")) && (
                     <span className="rounded border border-amber-400/40 px-1 text-[9px] font-semibold uppercase text-amber-300" title="Bu yıl için ölçüm verisi yok; tahmin kullanılıyor">
                       tahmin
                     </span>
                   )}
                   <InfoTip label={`${rm.label} ayrıntısı`} align="left" width="w-64">
-                    {k === "coastal"
-                      ? `Rüzgar hızı veri seti henüz eklenmedi; şimdilik kıyı/rakım maruziyeti (${r.baseline.toFixed(0)}) ve fırtına rüzgârı (+${r.live.toFixed(0)}) modeli kullanılıyor. Veri geldiğinde bu risk gözlenen rüzgar hızından hesaplanacak.`
+                    {k === "wind"
+                      ? `${airPlace} · ${meta.year}: yıllık ort. 10 m rüzgar ${wind.mean.toFixed(1)} m/s (${(wind.mean * 3.6).toFixed(0)} km/s) · yıl içi en yüksek aylık maksimum ${wind.peak.toFixed(0)} m/s (${windKind}). Ortalama rüzgar: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · tepe rüzgar: ${r.live.toFixed(0)} (×${LIVE_WEIGHT}). 1980–2026 il verisi gerçek; öncesi ilin 1980–1999 ortalamasına, sonrası son 10 yılın ortalamasına dayalı tahmindir (rüzgar için senaryo trendi yoktur).`
                       : k === "heat"
                         ? `${airPlace} · ${meta.year}: yıllık ort. sıcaklık ${heat.annualMean.toFixed(1)} °C (${heatKind}) · 2021–2025 düzeyine göre ${heat.dT >= 0 ? "+" : ""}${heat.dT.toFixed(1)} °C. İklim normali: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · canlı sinyal: ${r.live.toFixed(0)} (×${LIVE_WEIGHT}). 1980–2025 ERA5 il ortalaması gerçek veri; diğer yıllar tahmindir (2026 tamamlanmamış yıl, "bugün" kabul edilir).`
                       : k === "flood"

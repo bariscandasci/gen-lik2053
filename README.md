@@ -125,7 +125,7 @@ Durum `history.replaceState` ile adrese yazılır ve açılışta okunur; yalnı
 | `pt`, `label` | Haritadan seçilen nokta / il / ilçe: `pt=40.1234,30.5000&label=Bolu` |
 | `year`, `path` | Zaman Makinesi yılı (1453–2053) ve `crisis` / `resilient` yolu |
 | `budget` | COP31 bütçesi (10–150 M$) |
-| `layer`, `py`, `pm`, `pp` | Harita katmanı (`heat`, `flood`, `drought`, `coastal`, `air`, `pm25`); PM2.5 için yıl (2013–2026), ay (1–12; yoksa yıllık ortalama) ve il |
+| `layer`, `py`, `pm`, `pp` | Harita katmanı (`heat`, `flood`, `drought`, `wind`, `air`, `pm25`); PM2.5 için yıl (2013–2026), ay (1–12; yoksa yıllık ortalama) ve il |
 | `view=focus`, `sat=1`, `prov=0`, `tab=budget` | Odak modu · uydu · il renkleri kapalı · bütçe sekmesi |
 
 Örnek: `/?city=izmir&year=2053&path=resilient&budget=90&view=focus`. **Paylaş** düğmesi bağlantıyı panoya kopyalar; `demo=1` paylaşılan bağlantıdan çıkarılır.
@@ -279,7 +279,7 @@ Dayanıklılık Skoru = 100 − (0,22·H + 0,25·S + 0,18·K + 0,20·R + 0,15·A
 | **H** | Aşırı Sıcak | 0,22 |
 | **S** | Sel & Taşkın | 0,25 |
 | **K** | Kuraklık & Su Stresi | 0,18 |
-| **R** | Rüzgar Hızı (veri seti bekleniyor; şimdilik kıyı/rakım ve fırtına rüzgârı modeli) | 0,20 |
+| **R** | Rüzgar Hızı (il bazlı 10 m rüzgar, 1980–2026) | 0,20 |
 | **A** | Hava Kirliliği (PM2.5) | 0,15 |
 
 Isı, sel ve kuraklık riskleri **%75 iklim normali + %25 canlı Open-Meteo sinyali** olarak harmanlanır. Böylece skor hem uzun dönemli iklimi yansıtır hem de canlı veriye tepki verir. Ardından senaryonun maruziyet çarpanı uygulanır ve sonuç 0–100 aralığına kırpılır.
@@ -349,16 +349,21 @@ K      = (0,75·normal + 0,25·canlı) · maruziyet
 | 2026 | Güncel düzey | Sapma 0 (dosyadaki 2026 yalnızca 6 geçerli ay içerir, kısmi yıl) |
 | 2027–2053 | Senaryo tahmini | Mevcut senaryo `ΔSS` parametreleri (+0,8 / +0,35) |
 
-**Rüzgar Hızı (R)** — _rüzgar hızı veri seti eklenene kadar mevcut kıyı/rakım modeli kullanılır_
+**Rüzgar Hızı (R)** (`src/lib/wind.ts`, `src/data/wind.ts`; ham CSV'ler: `data/ruzgar_il_aylik_uzun.csv`, `data/ruzgar_il_yillik_ortalama_genis.csv`)
 
 ```
-etkin_rakım = rakım − deniz_seviyesi_artışı − çökme_mm/yıl · yıl / 1000
-temel       = 100·E·exp(−etkin_rakım / 60) + 0,1·çökme_mm/yıl
-fırtına     = 0,4·E·max(0, maks_rüzgâr − 40)
-R           = (temel + fırtına) · maruziyet
+ortalama = 100·clamp((Rüzgar_yıllık_ort − 1) / (4 − 1))    # 10 m, m/s
+tepe     = 100·clamp((Rüzgar_aylık_maks_yıl − 5) / (25 − 5))
+R        = (0,75·ortalama + 0,25·tepe) · maruziyet
 ```
 
-`E`: kıyı maruziyeti (0–1). Rakım Open-Meteo Elevation API'sinden canlı alınır.
+| Yıl aralığı | Tür | Yöntem |
+|---|---|---|
+| 1980–2026 | **Gerçek (il bazlı 10 m rüzgar)** | İlin yıllık ortalama hızı ve yıl içi en yüksek aylık maksimumu. 2026 verisi 7 Aralık'a kadardır. İl bilinmiyorsa 81 il ortalaması |
+| < 1980 | Geri tahmin | İlin 1980–1999 ortalaması |
+| 2027–2053 | Tahmin | İlin son 10 yıllık ortalaması. Rüzgar için senaryo trendi yoktur (veri bunu desteklemez); skor yalnızca maruziyet çarpanıyla değişir |
+
+Uç değerler (ör. Trabzon Nisan 1997: 71,6 m/s) olduğu gibi saklanır; tepe riski 25 m/s'de doyar, projeksiyon ortalamasında 30 m/s ile sınırlanır. Günlük (41 MB) ve il bazlı dosyalar depoya eklenmedi; aylık dosya tüm sonuçları içerir.
 
 **Hava Kirliliği (A)** — PM2.5, il bazlı gerçek ölçüm veri setinden (`src/data/pm25.ts`)
 
@@ -457,7 +462,7 @@ Plan üreteci `climateEngine.ts` içindeki `buildScenarios` fonksiyonu ve `ACTIO
 | Aşırı Sıcak | **Serin Sur Koridorları & Kent Ormanı** (Yeşil Altyapı) | Osmanlı külliye bahçeleri, Safranbolu avluları | Isı −%60, sel −%10 |
 | Sel & Taşkın | **Sünger Şehir Kalkanı** (Yeşil Altyapı) | Bozdoğan Su Kemeri, dere taşkın yatakları | Sel −%65, ısı −%12 |
 | Kuraklık | **Dijital Sarnıç Ağı** (Akıllı Su Yönetimi) | Yerebatan ve Binbirdirek sarnıçları | Kuraklık −%65, ısı −%5 |
-| Rüzgar Hızı | **Haliç Zinciri 2.0: Akıllı Kıyı Kalkanı** | 1453 Haliç zinciri | Kıyı −%60, sel −%15 |
+| Rüzgar Hızı | **Rüzgâr Kalkanı: Rüzgâr Perdesi ve Fırtına Erken Uyarısı** | Anadolu köy ve konaklarının rüzgâr perdesi ağaç sıraları | Rüzgâr −%35 |
 | Her şehir | **Sur Gözcüleri: YZ Erken Uyarı Ağı** | Galata ve Beyazıt yangın kuleleri | Isı −%20, sel −%22, kuraklık −%10, kıyı −%15 |
 
 ---
@@ -582,7 +587,7 @@ Plan kartındaki her eylem, ilgili SKH hedefi ve COP31 bağlantısıyla etiketle
 
 - Formüller hackathon ölçeğinde sadeleştirilmiş, açıklanabilir sezgisel modellerdir. Resmî risk değerlendirmesi yerine geçmez.
 - Canlı pencere 37 gündür, bu yüzden canlı sinyal mevsime duyarlıdır (ör. aralıkta ısı sinyali düşüktür). Bu bilinçli bir tercihtir; iklim normali ağırlığı %75'tir.
-- Tıklanan noktalarda kıyı maruziyeti rakımdan tahmin edilir; iç bölgelerdeki alçak noktalar abartılı kıyı riski gösterebilir.
+- Rüzgar riski il düzeyindedir; tıklanan nokta ilin değerini alır. Kıyı/deniz seviyesi riski skordan çıkarılmıştır (rakım yalnızca bilgi kutusunda gösterilir). Haliç Zinciri 2.0 eylemi ve kıyı mikro bölgesi planlardan kalktı; eski kıyı mikro bölgeleri sel riskine bağlandı.
 - Bütçe modelindeki fayda-maliyet oranları, maliyet ölçekleri ve su/CO₂ katsayıları literatürle tutarlı temsili değerlerdir; gerçek bir fon başvurusunda proje bazlı fizibilite ile değiştirilmelidir.
 - 1453–1940 sıcaklık eğrisi bölgesel değil, yarımküre ölçeğindeki yeniden yapılandırmanın ölçeklenmiş hâlidir. Tarihsel dayanıklılık endeksi ölçüm değil, olay kayıtlarına dayanan bir anlatı modelidir.
 - İl koroplet skorları il merkezi koordinatından hesaplanır (ilin tamamını temsil etmez); ilçe koordinatları yaklaşık merkezlerdir. Yeni şehirlerin (Ankara, İzmir, Trabzon, Konya, Hatay) referans değerleri ve tarihçeleri de temsili hackathon ölçeğindedir.
