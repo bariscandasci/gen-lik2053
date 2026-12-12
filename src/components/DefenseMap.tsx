@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import TransitionHud from "@/components/map/TransitionHud";
 import { TURKEY_BORDER } from "@/data/turkeyBorder";
 import { TURKEY_PROVINCES } from "@/data/turkeyProvinces";
+import { loadTrGeometry } from "@/lib/trGeometry";
 import { runSkyZoom, type CameraPhase } from "@/lib/cameraSequence";
 import { RISK_META, scoreBand } from "@/lib/climateEngine";
 import { layerBand, layerMetric, layerValueText, type ProvinceLayer } from "@/lib/provinceScores";
@@ -72,17 +73,18 @@ const TURKEY_BOUNDS: [[number, number], [number, number]] = [
 ];
 const TURKEY_MIN_ZOOM = 5.2;
 /** Türkiye dışını soluklaştıran maske: dünya poligonu + Türkiye deliği. */
-const MASK_DATA: GeoJSON.Feature<GeoJSON.Polygon> = {
+const maskFor = (border: GeoJSON.MultiPolygon): GeoJSON.Feature<GeoJSON.Polygon> => ({
   type: "Feature",
   properties: {},
   geometry: {
     type: "Polygon",
     coordinates: [
       [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]],
-      ...TURKEY_BORDER.coordinates.map((poly) => poly[0].slice().reverse()),
+      ...border.coordinates.map((poly) => poly[0].slice().reverse()),
     ],
   },
-};
+});
+const MASK_DATA = maskFor(TURKEY_BORDER);
 const MASK_PAINT: Record<Basemap, { color: string; opacity: number }> = {
   sat: { color: "#020617", opacity: 0.55 },
   light: { color: "#f8fafc", opacity: 0.6 },
@@ -170,16 +172,21 @@ function zoneData(lat: number, lon: number, color: string): GeoJSON.FeatureColle
   };
 }
 
-/** Skorlara göre renklendirilmiş il poligonları (koroplet). Skoru olmayan il şeffaf kalır. */
-function provinceData(scores: Record<string, number> | null | undefined, layer: ProvinceLayer): GeoJSON.FeatureCollection {
-  return {
-    type: "FeatureCollection",
-    features: TURKEY_PROVINCES.features.map((f) => {
-      const score = scores?.[f.properties.name];
-      const band = score === undefined ? null : layerBand(layer, score);
-      return { ...f, properties: { name: f.properties.name, score: score ?? -1, label: band?.label ?? "", color: band?.color ?? "#94a3b8" } };
-    }),
-  };
+/** İl çokgenleri yalnızca geometri taşır (`promoteId: name`); renk/skor `feature-state` ile verilir. Böylece skor değişince geometri yeniden işlenmez. */
+const provinceCollection = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({
+  type: "FeatureCollection",
+  features: features.map((f) => ({ type: "Feature", properties: { name: (f.properties as { name: string }).name }, geometry: f.geometry })),
+});
+const PROVINCE_NAMES = TURKEY_PROVINCES.features.map((f) => f.properties.name);
+
+/** Skorlara göre il renklerini (koroplet) feature-state olarak yazar. Skoru olmayan il şeffaf kalır. */
+function applyProvinceState(map: GLMap, scores: Record<string, number> | null | undefined, layer: ProvinceLayer) {
+  if (!map.getSource("provinces")) return;
+  for (const name of PROVINCE_NAMES) {
+    const score = scores?.[name];
+    const band = score === undefined ? null : layerBand(layer, score);
+    map.setFeatureState({ source: "provinces", id: name }, { score: score ?? -1, label: band?.label ?? "", color: band?.color ?? "#94a3b8" });
+  }
 }
 
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
@@ -264,6 +271,7 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
   // 1) Haritayı bir kez kur
   useEffect(() => {
     if (!containerRef.current) return;
+    let disposed = false;
     let map: GLMap;
     try {
       // Worker dosyası public/maplibre altında (scripts/copy-maplibre-worker.mjs): paketlemede kendi adresi bulunamıyor.
@@ -294,13 +302,21 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
       map.addSource("tr-mask", { type: "geojson", data: MASK_DATA });
       map.addSource("tr-border", { type: "geojson", data: { type: "Feature", properties: {}, geometry: TURKEY_BORDER } });
       map.addLayer({ id: "tr-mask", type: "fill", source: "tr-mask", paint: { "fill-color": m.color, "fill-opacity": m.opacity } });
-      map.addSource("provinces", { type: "geojson", data: provinceData(scoresRef.current, layerRef.current) });
+      map.addSource("provinces", {
+        type: "geojson",
+        data: provinceCollection(TURKEY_PROVINCES.features as unknown as GeoJSON.Feature[]),
+        promoteId: "name",
+        attribution: "Sınırlar: geoBoundaries (CC BY 4.0)",
+      });
       map.addLayer({
         id: "prov-fill",
         type: "fill",
         source: "provinces",
         layout: { visibility: showRef.current ? "visible" : "none" },
-        paint: { "fill-color": ["get", "color"], "fill-opacity": ["case", [">=", ["get", "score"], 0], 0.42, 0] },
+        paint: {
+          "fill-color": ["coalesce", ["feature-state", "color"], "#94a3b8"],
+          "fill-opacity": ["case", [">=", ["coalesce", ["feature-state", "score"], -1], 0], 0.42, 0],
+        },
       });
       map.addLayer({
         id: "prov-line",
@@ -326,7 +342,17 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
         filter: ["==", ["get", "ring"], "inner"],
         paint: { "line-color": ["get", "color"], "line-width": 1, "line-opacity": 0.55 },
       });
+      applyProvinceState(map, scoresRef.current, layerRef.current);
       setReady(true);
+      // Gömülü düşük çözünürlüklü sınırlar ilk boyamayı verir; ayrıntılı kıyı/il sınırları gelince kaynaklar bir kez değiştirilir.
+      loadTrGeometry()
+        .then((g) => {
+          if (disposed) return;
+          map.getSource<GeoJSONSource>("provinces")?.setData(provinceCollection(g.provinces as unknown as GeoJSON.Feature[]));
+          map.getSource<GeoJSONSource>("tr-border")?.setData({ type: "Feature", properties: {}, geometry: g.border });
+          map.getSource<GeoJSONSource>("tr-mask")?.setData(maskFor(g.border));
+        })
+        .catch(() => undefined);
     });
     map.on("click", (e) => clickRef.current(e.lngLat.lat, e.lngLat.wrap().lng));
     map.on("zoom", () => {
@@ -346,6 +372,7 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
     });
 
     return () => {
+      disposed = true;
       ro.disconnect();
       seqRef.current += 1;
       map.remove();
@@ -405,7 +432,7 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    map.getSource<GeoJSONSource>("provinces")?.setData(provinceData(provinceScores, provinceLayer));
+    applyProvinceState(map, provinceScores, provinceLayer);
   }, [ready, provinceScores, provinceLayer]);
 
   useEffect(() => {
@@ -421,13 +448,13 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
     const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 10, className: "sur-popup", maxWidth: "220px" });
     const onMove = (e: MapLayerMouseEvent) => {
       const f = e.features?.[0];
-      const score = Number(f?.properties?.score ?? -1);
+      const score = Number(f?.state?.score ?? -1);
       if (!f || score < 0 || !showRef.current) return popup.remove();
-      const color = String(f.properties?.color ?? "#94a3b8");
+      const color = String(f.state?.color ?? "#94a3b8");
       popup
         .setLngLat(e.lngLat)
         .setHTML(
-          `<div class="text-xs"><div class="font-bold">${escapeHtml(String(f.properties?.name))}</div><div style="color:color-mix(in srgb, ${color} var(--pop-mix), #000)">${escapeHtml(layerMetric(layerRef.current))} ${escapeHtml(layerValueText(layerRef.current, score))} · ${escapeHtml(String(f.properties?.label))}</div></div>`,
+          `<div class="text-xs"><div class="font-bold">${escapeHtml(String(f.properties?.name))}</div><div style="color:color-mix(in srgb, ${color} var(--pop-mix), #000)">${escapeHtml(layerMetric(layerRef.current))} ${escapeHtml(layerValueText(layerRef.current, score))} · ${escapeHtml(String(f.state?.label ?? ""))}</div></div>`,
         )
         .addTo(map);
     };
