@@ -1,5 +1,6 @@
 "use client";
 
+import { useRemoteData } from "@/lib/remoteData";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Crosshair, FileText, Globe2, Landmark, Check, Layers, Loader2, Maximize2, MapPin, MousePointerClick, RefreshCw, Satellite, Share2, ShieldCheck, Target, Wifi, WifiOff } from "lucide-react";
@@ -79,7 +80,7 @@ const MISSION_CARDS = [
   },
 ];
 
-export default function CommandCenter() {
+function CommandCenter() {
   const [year, setYear] = useState(TODAY_YEAR);
   const [path, setPath] = useState<PathKey>("crisis");
   const [rawAnalyses, setAnalyses] = useState<Record<string, CityAnalysis>>(() =>
@@ -778,4 +779,16 @@ export default function CommandCenter() {
       )}
     </main>
   );
+}
+
+export default function Page() {
+  const ready = useRemoteData();
+  if (!ready) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-slate-950 text-sm text-slate-400" role="status" aria-live="polite">
+        SurHattı 2053 · veriler yükleniyor…
+      </main>
+    );
+  }
+  return <CommandCenter />;
 }
