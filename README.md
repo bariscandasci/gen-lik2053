@@ -191,6 +191,25 @@ Notlar:
 
 ---
 
+## Test ve CI
+
+```bash
+npm test          # vitest run (83 birim test, ~1 sn)
+npm run test:watch
+```
+
+`tests/` altındaki testler Node ortamında çalışır (tarayıcı gerekmez):
+
+| Dosya | Kapsam |
+| --- | --- |
+| `climateEngine.test.ts` | Ağırlık toplamı = 1, skor bantları, 8 hazır şehirde skor/risk aralıkları ve `100 − Σ ağırlık·risk` uyumu, yıl/yol senaryoları, bütçe, Yeşil YZ sayacı |
+| `datasets.test.ts` | 81 il × 5 veri seti: il adları, dizi uzunlukları, değer aralıkları; sıcaklık/kuraklık/sel/rüzgar/PM2.5 yıl türleri (ölçüm, geri tahmin, projeksiyon) ve formüller |
+| `geo.test.ts` | `provinceAt` (kıyı toleransı dahil), Türkçe arama, `tr-provinces.json` çözme ve doğrulama |
+| `remoteData.test.ts` | Supabase yük doğrulaması: eksik il, yanlış uzunluk, sayı olmayan değer reddedilir (gömülü veriye düşme güvencesi) |
+| `provinceScores.test.ts` | İl katmanları ve 81 il tahmini |
+
+`.github/workflows/ci.yml` her PR'da ve `main`'e push'ta `npm run typecheck`, `npm run lint`, `npm test` ve `npm run build` çalıştırır; biri başarısız olursa PR kırmızı olur. Veri dosyalarını (CSV → `src/data/*`) ya da skor formüllerini değiştirirsen testler ilgili sabitleri (dizi uzunlukları, ağırlıklar) yakalar.
+
 ## Mimari ve klasör yapısı
 
 **Stack:** Next.js 14 (App Router) · TypeScript · Tailwind CSS · MapLibre GL JS · Recharts · lucide-react
