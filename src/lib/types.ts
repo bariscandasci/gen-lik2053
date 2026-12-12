@@ -47,6 +47,108 @@ export interface PresetCity {
   headlineThreat: string;
   reference: CityReference;
   fallback: ClimateIndicators;
+  economy: EconomyProfile;
+  history: CityHistory;
+  hotspots: HotspotDef[];
+}
+
+export interface EconomyProfile {
+  /** Uyum yatırımlarının doygunluk maliyet çarpanı (İstanbul = 1). */
+  costIndex: number;
+  gdpBnUsd: number;
+}
+
+export type HistoryEventKind = "infra" | "disaster" | "pressure" | "marker";
+
+export interface HistoryEvent {
+  year: number;
+  title: string;
+  kind: HistoryEventKind;
+  /** Dayanıklılık endeksine etkisi (puan). infra: kalıcı +, disaster: geçici −, pressure: kalıcı −. */
+  delta: number;
+}
+
+export interface CityHistory {
+  /** Bölgesel ısınmanın küresel ortalamaya oranı. */
+  regionalFactor: number;
+  /** 1453'teki tarihsel dayanıklılık endeksi. */
+  baseScore: number;
+  profile: string;
+  events: HistoryEvent[];
+}
+
+export interface HotspotDef {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  risk: RiskKey;
+  severity: number;
+  area: string;
+  exposed: string;
+  intervention: string;
+}
+
+export interface HotspotTarget extends HotspotDef {
+  rank: number;
+  priority: number;
+  budgetM: number;
+}
+
+export interface BudgetAllocation {
+  actionId: string;
+  title: string;
+  category: string;
+  amountM: number;
+  share: number;
+  saturation: number;
+}
+
+export interface FinanceResult {
+  budgetM: number;
+  allocations: BudgetAllocation[];
+  avoidedDamageM: number;
+  roi: number;
+  /** Bir sonraki 1$'ın önleyeceği hasar ($). 1'in altı bütçe doygunluğunu gösterir. */
+  marginalRoi: number;
+  waterM3PerYear: number;
+  co2TPerYear: number;
+  investmentGain: number;
+  totalGain: number;
+}
+
+export interface TimelinePoint {
+  year: number;
+  pos: number;
+  tempHist?: number;
+  tempObs?: number;
+  tempCrisis?: number;
+  tempPlan?: number;
+  rainHist?: number;
+  rainObs?: number;
+  rainCrisis?: number;
+  rainPlan?: number;
+  scoreHist?: number;
+  scoreObs?: number;
+  scoreCrisis?: number;
+  scorePlan?: number;
+}
+
+export interface ObservedSeries {
+  source: "era5" | "model";
+  years: number[];
+  tempAnomaly: number[];
+  rainIndex: number[];
+}
+
+export interface TimelineSummary {
+  liaMin: { year: number; value: number };
+  warmingSince1453: number;
+  warmingSince1940: number;
+  crisis2053: number;
+  plan2053: number;
+  rainChangeSince1940: number;
+  source: ObservedSeries["source"];
 }
 
 export interface RiskBreakdown {
@@ -72,6 +174,7 @@ export interface DefenseAction {
   targetRisks: RiskKey[];
   tags: { tag: SdgTag; detail: string }[];
   scoreGain: number;
+  amountM: number;
 }
 
 export interface DefensePlan {
@@ -96,6 +199,9 @@ export interface CityAnalysis {
   reference: CityReference;
   scenarios: Record<ScenarioKey, ScoreResult>;
   plan: DefensePlan;
+  costIndex: number;
+  finance: FinanceResult;
+  hotspots: HotspotTarget[];
   analyzedAt: number;
 }
 

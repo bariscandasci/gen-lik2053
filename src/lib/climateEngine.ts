@@ -1,4 +1,5 @@
-import { PRESET_CITIES } from "@/data/presetCities";
+import { PRESET_BY_ID, PRESET_CITIES } from "@/data/presetCities";
+import { genericHotspots, rankHotspots } from "@/lib/hotspots";
 import type {
   CityAnalysis,
   CityReference,
@@ -6,7 +7,9 @@ import type {
   DataSource,
   DefenseAction,
   DefensePlan,
+  FinanceResult,
   GreenAIStats,
+  HotspotDef,
   PresetCity,
   ProjectionPoint,
   RiskBreakdown,
@@ -70,6 +73,11 @@ const MODIFIERS: Record<"now" | "crisis" | "netZero", ScenarioModifiers> = {
   crisis: { dT: 2.4, precipFactor: 1.25, waterStressDelta: 0.8, slrM: 0.4, years: 27, urbanDelta: 0.1, exposure: 1.12 },
   // 2053 Net Sıfır yolu (SSP1-2.6'ya yakın)
   netZero: { dT: 1.1, precipFactor: 1.1, waterStressDelta: 0.35, slrM: 0.2, years: 27, urbanDelta: 0.03, exposure: 1.04 },
+};
+
+export const SCENARIO_CLIMATE = {
+  crisis: { dT: MODIFIERS.crisis.dT, precipFactor: MODIFIERS.crisis.precipFactor },
+  netZero: { dT: MODIFIERS.netZero.dT, precipFactor: MODIFIERS.netZero.precipFactor },
 };
 
 /** COP31 Antalya YZ Taahhüdü: büyük LLM yerine hafif hibrit motor kullanımı varsayımları. */
@@ -272,7 +280,14 @@ interface ActionTemplate {
   category: string;
   title: string;
   historicInspiration: string;
-  reductions: Partial<Record<RiskKey, number>>;
+  /** Bütçe doygunluğa ulaştığında elde edilen azami risk azaltımı. */
+  maxReductions: Partial<Record<RiskKey, number>>;
+  /** Doygunluk maliyet ölçeği (milyon $, costIndex = 1 için). Etki = 1 − e^(−bütçe / ölçek). */
+  costScaleM: number;
+  /** Fayda/maliyet oranı (GCA "Adapt Now" 2019 aralıklarıyla uyumlu). */
+  bcr: number;
+  waterM3PerM: number;
+  co2TPerM: number;
   tags: { tag: SdgTag; detail: string }[];
   describe: (ctx: PlanContext) => string;
 }
@@ -283,7 +298,11 @@ const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
     category: "Yeşil Altyapı",
     title: "Serin Sur Koridorları & Kent Ormanı",
     historicInspiration: "Osmanlı külliye bahçeleri ve Safranbolu avlularının doğal serinletme mimarisi",
-    reductions: { heat: 0.45, flood: 0.08 },
+    maxReductions: { heat: 0.6, flood: 0.1 },
+    costScaleM: 35,
+    bcr: 3.2,
+    waterM3PerM: 6000,
+    co2TPerM: 140,
     tags: [
       { tag: "SKH 11", detail: "11.7 Yeşil alana erişim" },
       { tag: "SKH 13", detail: "13.1 Isı dalgasına uyum" },
@@ -297,7 +316,11 @@ const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
     category: "Yeşil Altyapı · Sünger Şehir",
     title: "Sünger Şehir Kalkanı",
     historicInspiration: "Bozdoğan Su Kemeri ve derelerin doğal taşkın yataklarını koruyan Bizans-Osmanlı su mühendisliği",
-    reductions: { flood: 0.5, heat: 0.1 },
+    maxReductions: { flood: 0.65, heat: 0.12 },
+    costScaleM: 35,
+    bcr: 4.5,
+    waterM3PerM: 22000,
+    co2TPerM: 35,
     tags: [
       { tag: "SKH 11", detail: "11.5 Afet kayıplarını azaltma" },
       { tag: "SKH 13", detail: "13.1 İklim dirençliliği" },
@@ -311,7 +334,11 @@ const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
     category: "Akıllı Su Yönetimi · Sarnıç Mirası",
     title: "Dijital Sarnıç Ağı",
     historicInspiration: "Yerebatan ve Binbirdirek sarnıçları — Bizans'ın kuşatmaya dayanıklı su sigortası",
-    reductions: { drought: 0.5, heat: 0.05 },
+    maxReductions: { drought: 0.65, heat: 0.05 },
+    costScaleM: 30,
+    bcr: 3.8,
+    waterM3PerM: 55000,
+    co2TPerM: 18,
     tags: [
       { tag: "SKH 11", detail: "11.6 Kentsel kaynak verimliliği" },
       { tag: "SKH 13", detail: "13.2 İklim politikası entegrasyonu" },
@@ -325,7 +352,11 @@ const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
     category: "Yaşayan Sahil Suru",
     title: "Haliç Zinciri 2.0: Akıllı Kıyı Kalkanı",
     historicInspiration: "1453'te Haliç'i kapatan dev zincir — bu kez denizin kendisine karşı",
-    reductions: { coastal: 0.5, flood: 0.12 },
+    maxReductions: { coastal: 0.6, flood: 0.15 },
+    costScaleM: 50,
+    bcr: 5.5,
+    waterM3PerM: 9000,
+    co2TPerM: 85,
     tags: [
       { tag: "SKH 11", detail: "11.b Entegre afet risk planı" },
       { tag: "SKH 13", detail: "13.1 Kıyı uyumu" },
@@ -342,7 +373,11 @@ const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
     category: "Erken Uyarı Sistemi",
     title: "Sur Gözcüleri: YZ Erken Uyarı Ağı",
     historicInspiration: "Galata ve Beyazıt yangın kuleleri; surlardaki gözcü burçları",
-    reductions: { heat: 0.15, flood: 0.18, drought: 0.08, coastal: 0.12 },
+    maxReductions: { heat: 0.2, flood: 0.22, drought: 0.1, coastal: 0.15 },
+    costScaleM: 8,
+    bcr: 9,
+    waterM3PerM: 0,
+    co2TPerM: 2,
     tags: [
       { tag: "SKH 11", detail: "11.5 Afet kayıplarını azaltma" },
       { tag: "SKH 13", detail: "13.3 Farkındalık & erken uyarı" },
@@ -353,22 +388,80 @@ const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
   },
 };
 
-function applyReductions(risks: Record<RiskKey, RiskBreakdown>, reductions: Partial<Record<RiskKey, number>>) {
+function applyReductions(risks: Record<RiskKey, RiskBreakdown>, reductions: Partial<Record<RiskKey, number>>, saturation: number) {
   const next = { ...risks };
   for (const k of RISK_KEYS) {
-    const r = reductions[k] ?? 0;
+    const r = (reductions[k] ?? 0) * saturation;
     if (r > 0) next[k] = { ...risks[k], value: risks[k].value * (1 - r) };
   }
   return next;
 }
 
-function buildScenarios(name: string, ref: CityReference, ind: ClimateIndicators) {
+const saturationOf = (amountM: number, scaleM: number) => 1 - Math.exp(-amountM / scaleM);
+
+function riskMultiplier(t: ActionTemplate, crisisRisks: Record<RiskKey, RiskBreakdown>) {
+  const keys = Object.keys(t.maxReductions) as RiskKey[];
+  const weighted = keys.reduce((s, k) => s + (t.maxReductions[k] ?? 0) * crisisRisks[k].value, 0);
+  const totalW = keys.reduce((s, k) => s + (t.maxReductions[k] ?? 0), 0) || 1;
+  return weighted / totalW / 60;
+}
+
+/**
+ * COP31 bütçe optimizatörü: bütçeyi 0,5 M$'lık dilimlerle, o anda marjinal faydası
+ * (önlenen hasar) en yüksek eyleme verir. Fayda eğrisi azalan getirili olduğu için
+ * bu açgözlü yöntem içbükey problemde optimum dağıtımı bulur.
+ */
+function optimizeBudget(templates: ActionTemplate[], crisisRisks: Record<RiskKey, RiskBreakdown>, budgetM: number, costIndex: number) {
+  const step = 0.5;
+  const amounts = templates.map(() => 0);
+  const scales = templates.map((t) => t.costScaleM * costIndex);
+  const mult = templates.map((t) => t.bcr * riskMultiplier(t, crisisRisks));
+  for (let spent = 0; spent + step <= budgetM + 1e-9; spent += step) {
+    let best = 0;
+    let bestMarginal = -Infinity;
+    templates.forEach((_, i) => {
+      const marginal = mult[i] * Math.exp(-amounts[i] / scales[i]);
+      if (marginal > bestMarginal) {
+        bestMarginal = marginal;
+        best = i;
+      }
+    });
+    amounts[best] += step;
+  }
+  return templates.map((t, i) => {
+    const saturation = saturationOf(amounts[i], scales[i]);
+    return {
+      template: t,
+      amountM: amounts[i],
+      saturation,
+      benefitM: mult[i] * scales[i] * saturation,
+      marginal: mult[i] * Math.exp(-amounts[i] / scales[i]),
+      waterM3: t.waterM3PerM * scales[i] * saturation,
+      co2T: t.co2TPerM * scales[i] * saturation,
+    };
+  });
+}
+
+interface ScenarioInputs {
+  name: string;
+  ref: CityReference;
+  ind: ClimateIndicators;
+  budgetM: number;
+  costIndex: number;
+  hotspotDefs: HotspotDef[] | null;
+  lat: number;
+  lon: number;
+}
+
+function buildScenarios({ name, ref, ind, budgetM, costIndex, hotspotDefs, lat, lon }: ScenarioInputs) {
   const nowRisks = computeRisks(ref, ind, MODIFIERS.now);
   const crisisRisks = computeRisks(ref, ind, MODIFIERS.crisis);
   const nzRisks = computeRisks(ref, ind, MODIFIERS.netZero);
 
-  const topRisks = [...RISK_KEYS].sort((a, b) => crisisRisks[b].value - crisisRisks[a].value).slice(0, 2);
+  const byPriority = [...RISK_KEYS].sort((a, b) => crisisRisks[b].value - crisisRisks[a].value);
+  const topRisks = byPriority.slice(0, 2);
   const templates = [ACTION_LIBRARY[topRisks[0]], ACTION_LIBRARY[topRisks[1]], ACTION_LIBRARY.warning];
+  const optimized = optimizeBudget(templates, crisisRisks, budgetM, costIndex);
 
   const crisisScore = Math.round(rawScore(crisisRisks));
   const nzScore = Math.round(rawScore(nzRisks));
@@ -376,8 +469,8 @@ function buildScenarios(name: string, ref: CityReference, ind: ClimateIndicators
   let current = nzRisks;
   let prevScore = nzScore;
   const ctx: PlanContext = { name, ref, ind };
-  const actions: DefenseAction[] = templates.map((t) => {
-    current = applyReductions(current, t.reductions);
+  const actions: DefenseAction[] = optimized.map(({ template: t, saturation, amountM }) => {
+    current = applyReductions(current, t.maxReductions, saturation);
     const s = Math.round(rawScore(current));
     const gain = s - prevScore;
     prevScore = s;
@@ -387,9 +480,10 @@ function buildScenarios(name: string, ref: CityReference, ind: ClimateIndicators
       title: t.title,
       historicInspiration: t.historicInspiration,
       description: t.describe(ctx),
-      targetRisks: (Object.keys(t.reductions) as RiskKey[]).filter((k) => (t.reductions[k] ?? 0) >= 0.3),
+      targetRisks: (Object.keys(t.maxReductions) as RiskKey[]).filter((k) => (t.maxReductions[k] ?? 0) >= 0.3),
       tags: t.tags,
       scoreGain: gain,
+      amountM,
     };
   });
 
@@ -398,15 +492,38 @@ function buildScenarios(name: string, ref: CityReference, ind: ClimateIndicators
     topRisks,
     netZeroGain: nzScore - crisisScore,
     actions,
-    summary: `${name} için en kritik iki gedik: ${RISK_META[topRisks[0]].label} ve ${RISK_META[topRisks[1]].label}. Önlem alınmazsa 2053 skoru ${crisisScore}; Net Sıfır yolu ve SurHattı planıyla ${resilientScore}.`,
+    summary: `${name} için en kritik iki gedik: ${RISK_META[topRisks[0]].label} ve ${RISK_META[topRisks[1]].label}. Önlem alınmazsa 2053 skoru ${crisisScore}; Net Sıfır yolu ve ${budgetM} M$'lık SurHattı planıyla ${resilientScore}.`,
   };
+
+  const avoidedDamageM = optimized.reduce((s, o) => s + o.benefitM, 0);
+  const finance: FinanceResult = {
+    budgetM,
+    allocations: optimized.map((o) => ({
+      actionId: o.template.id,
+      title: o.template.title,
+      category: o.template.category,
+      amountM: o.amountM,
+      share: budgetM > 0 ? o.amountM / budgetM : 0,
+      saturation: round1(o.saturation * 100) / 100,
+    })),
+    avoidedDamageM: Math.round(avoidedDamageM),
+    roi: budgetM > 0 ? round1(avoidedDamageM / budgetM) : 0,
+    marginalRoi: round1(Math.max(...optimized.map((o) => o.marginal))),
+    waterM3PerYear: Math.round(optimized.reduce((s, o) => s + o.waterM3, 0)),
+    co2TPerYear: Math.round(optimized.reduce((s, o) => s + o.co2T, 0)),
+    investmentGain: resilientScore - nzScore,
+    totalGain: resilientScore - crisisScore,
+  };
+
+  const crisisValues = Object.fromEntries(RISK_KEYS.map((k) => [k, crisisRisks[k].value])) as Record<RiskKey, number>;
+  const hotspots = rankHotspots(hotspotDefs ?? genericHotspots(lat, lon, byPriority), crisisValues, budgetM);
 
   const scenarios: Record<ScenarioKey, ScoreResult> = {
     "2026": toResult(nowRisks),
     "2053-crisis": toResult(crisisRisks, crisisScore),
     "2053-resilient": toResult(current, resilientScore),
   };
-  return { scenarios, plan };
+  return { scenarios, plan, finance, hotspots };
 }
 
 /* ------------------------------------------------------------------ */
@@ -443,16 +560,32 @@ export interface AnalyzeTarget {
   preset?: PresetCity;
 }
 
+export const BUDGET_MIN_M = 10;
+export const BUDGET_MAX_M = 150;
+export const DEFAULT_BUDGET_M = 60;
+const CUSTOM_COST_INDEX = 0.6;
+
 export function buildAnalysis(
   target: AnalyzeTarget,
   indicators: ClimateIndicators,
   source: DataSource,
   sourceNote: string,
   reference: CityReference,
+  budgetM = DEFAULT_BUDGET_M,
 ): CityAnalysis {
   const p = target.preset;
   const name = p?.name ?? `Özel Nokta (${target.lat.toFixed(2)}, ${target.lon.toFixed(2)})`;
-  const { scenarios, plan } = buildScenarios(p?.shortName ?? "Bu bölge", reference, indicators);
+  const costIndex = p?.economy.costIndex ?? CUSTOM_COST_INDEX;
+  const { scenarios, plan, finance, hotspots } = buildScenarios({
+    name: p?.shortName ?? "Bu bölge",
+    ref: reference,
+    ind: indicators,
+    budgetM,
+    costIndex,
+    hotspotDefs: p?.hotspots ?? null,
+    lat: target.lat,
+    lon: target.lon,
+  });
   return {
     id: p?.id ?? "custom",
     name,
@@ -468,8 +601,19 @@ export function buildAnalysis(
     reference,
     scenarios,
     plan,
+    costIndex,
+    finance,
+    hotspots,
     analyzedAt: Date.now(),
   };
+}
+
+/** Aynı iklim verisiyle planı, finansman çıktılarını ve mikro bölgeleri yeni bütçeye göre yeniden hesaplar (API çağrısı yok). */
+export function withBudget(a: CityAnalysis, budgetM: number): CityAnalysis {
+  if (a.finance.budgetM === budgetM) return a;
+  const preset = a.isPreset ? PRESET_BY_ID[a.id] : undefined;
+  const next = buildAnalysis({ lat: a.lat, lon: a.lon, preset }, a.indicators, a.source, a.sourceNote, a.reference, budgetM);
+  return { ...next, analyzedAt: a.analyzedAt };
 }
 
 /** Yedek veriden anında analiz (ilk yükleme ve çevrimdışı mod). */
