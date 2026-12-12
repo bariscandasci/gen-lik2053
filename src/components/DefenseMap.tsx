@@ -2,10 +2,10 @@
 
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Circle, MapContainer, Marker, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
-import { scoreBand } from "@/lib/climateEngine";
-import type { CityAnalysis, ScenarioKey } from "@/lib/types";
+import { RISK_META, scoreBand } from "@/lib/climateEngine";
+import type { CityAnalysis, HotspotTarget, ScenarioKey } from "@/lib/types";
 
 export interface MapFocus {
   lat: number;
@@ -20,6 +20,7 @@ interface Props {
   scenario: ScenarioKey;
   focus: MapFocus | null;
   pendingPoint: { lat: number; lon: number } | null;
+  hotspots: HotspotTarget[];
   onSelect: (id: string) => void;
   onMapClick: (lat: number, lon: number) => void;
 }
@@ -81,6 +82,43 @@ const pendingIcon = L.divIcon({
   html: `<div class="shield" style="--c:#f5c451;--d:0.9s"><span class="ring"></span><span class="ring r2"></span><span class="core">…</span></div>`,
 });
 
+function hotspotIcon(h: HotspotTarget) {
+  return L.divIcon({
+    className: "shield-icon",
+    iconSize: [22, 22],
+    iconAnchor: [11, 11],
+    html: `<div class="hotspot-pin" style="--c:${RISK_META[h.risk].color}"><span>${h.rank}</span></div>`,
+  });
+}
+
+const HOTSPOT_MIN_ZOOM = 8;
+
+function HotspotLayer({ hotspots, cityId }: { hotspots: HotspotTarget[]; cityId: string }) {
+  const map = useMap();
+  const [zoom, setZoom] = useState(map.getZoom());
+  useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
+  if (zoom < HOTSPOT_MIN_ZOOM) return null;
+  return (
+    <>
+      {hotspots.map((h) => (
+        <Marker key={`${cityId}-${h.id}`} position={[h.lat, h.lon]} icon={hotspotIcon(h)} zIndexOffset={1500}>
+          <Tooltip direction="top" offset={[0, -12]} className="sur-tooltip">
+            <div className="max-w-[220px] text-xs">
+              <div className="font-bold">
+                #{h.rank} {h.name}
+              </div>
+              <div style={{ color: RISK_META[h.risk].color }}>
+                {RISK_META[h.risk].label} · öncelik {h.priority} · ${h.budgetM}M
+              </div>
+              <div className="whitespace-normal text-[10px] text-slate-400">{h.intervention}</div>
+            </div>
+          </Tooltip>
+        </Marker>
+      ))}
+    </>
+  );
+}
+
 function FocusController({ focus }: { focus: MapFocus | null }) {
   const map = useMap();
   useEffect(() => {
@@ -100,7 +138,7 @@ function ClickHandler({ onMapClick }: { onMapClick: (lat: number, lon: number) =
   return null;
 }
 
-export default function DefenseMap({ cities, selectedId, scenario, focus, pendingPoint, onSelect, onMapClick }: Props) {
+export default function DefenseMap({ cities, selectedId, scenario, focus, pendingPoint, hotspots, onSelect, onMapClick }: Props) {
   const selected = cities.find((c) => c.id === selectedId);
   const icons = useMemo(
     () =>
@@ -166,6 +204,8 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
           </Marker>
         );
       })}
+
+      <HotspotLayer hotspots={hotspots} cityId={selectedId} />
 
       {pendingPoint && <Marker position={[pendingPoint.lat, pendingPoint.lon]} icon={pendingIcon} interactive={false} />}
     </MapContainer>
