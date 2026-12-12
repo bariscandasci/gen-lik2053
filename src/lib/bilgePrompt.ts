@@ -141,28 +141,41 @@ export const QUICK_QUESTIONS = [
 export const QA_STOP = ["\nSoru:", "\nSORU:", "\nKullanıcı:", "###"];
 export const QA_REPETITION_PENALTY = 1.18;
 
+// Prompt kısa tutulur: RTX 3050 + CPU hibrit modda istem işleme süresi istem uzunluğuyla doğru orantılıdır.
 const QA_FEWSHOT =
-  "Aşağıda Bilge adlı Türkçe yapay zekâ asistanı ile kullanıcı arasındaki soru-cevap kayıtları yer alır. " +
-  "Bilge her soruya doğrudan, net ve kısa (2–4 cümle) yanıt verir; soruyu tekrar etmez, yeni soru üretmez.\n\n" +
+  "Bilge, Türkçe konuşan yapay zekâ asistanıdır. Her soruya doğrudan, net ve kısa (1–3 cümle) yanıt verir; soruyu tekrar etmez.\n\n" +
   "Soru: Fotosentez nedir?\n" +
-  "Cevap: Fotosentez, bitkilerin güneş ışığı, su ve karbondioksiti kullanarak besin (glikoz) ve oksijen üretmesidir. " +
-  "Bu süreç hem bitkilerin enerji kaynağıdır hem de atmosferdeki oksijenin ana kaynağıdır.\n\n" +
-  "Soru: Kıyı kenti için sel ve deniz seviyesi artışına karşı ilk adım ne olmalı?\n" +
-  "Cevap: Önce en riskli mahalleleri belirleyen bir taşkın ve kıyı risk haritası çıkarılmalı. Ardından düşük maliyetli doğa temelli " +
-  "önlemlere (geçirgen yüzeyler, sulak alan ve kıyı bitki kuşağı) öncelik verilmeli, erken uyarı sistemi bunlarla birlikte kurulmalı.\n\n";
+  "Cevap: Bitkilerin güneş ışığı, su ve karbondioksitten besin ve oksijen üretmesidir.\n\n" +
+  "Soru: Kıyı kenti sel riskine karşı ilk adım olarak ne yapmalı?\n" +
+  "Cevap: Önce en riskli mahalleleri gösteren bir taşkın haritası çıkarmalı, ardından geçirgen yüzeyler gibi düşük maliyetli önlemlere öncelik vermelidir.\n\n";
+
+const CITY_TOPIC = /iklim|risk|bütçe|butce|plan|sel\b|taşkın|sıcak|kuraklık|kıyı|maliyet|cop|skor|2053|eylem|jüri|argüman|tehdit|ısı|yağış|deniz|fon\b|yatırım|dayanıklılık|şehir|kent|belediye/i;
+
+/** Yalnızca soru şehir/iklimle ilgiliyse eklenen, iki satırlık kompakt bağlam. */
+function qaContext(a: CityAnalysis) {
+  const f = a.finance;
+  const now = a.scenarios["2026"];
+  const risks = (Object.keys(RISK_META) as (keyof typeof RISK_META)[])
+    .map((k) => ({ label: RISK_META[k].label, value: now.risks[k].value }))
+    .sort((x, y) => y.value - x.value)
+    .slice(0, 2)
+    .map((r) => `${r.label} ${n(r.value)}/100`)
+    .join(", ");
+  const items = [...f.allocations].sort((x, y) => y.amountM - x.amountM).slice(0, 3).map((x) => `${x.title} ${n(x.amountM, 1)} M$`).join("; ");
+  return (
+    `[Bağlam: ${a.name} · 2026 skoru ${now.score}/100 · en yüksek riskler: ${risks} · 2053 skoru önlemsiz ${a.scenarios["2053-crisis"].score}, planla ${a.scenarios["2053-resilient"].score}]\n` +
+    `[Seçilen bütçe ${f.budgetM} M$: ${items}]\n\n`
+  );
+}
 
 /**
- * Serbest soru-cevap: base model için "few-shot" tamamlama şablonu.
- * İki örnek + yardımcı şehir bağlamı + `Soru: …\nCevap:`. Tek mesajdır; sunucuya `raw` ile gider (rol etiketi eklenmez).
+ * Serbest soru-cevap: base model için kısa few-shot tamamlama şablonu (`Soru: …\nCevap:` ile biter).
+ * Şehir verisi yalnızca soru şehir/iklimle ilgiliyse eklenir. Tek mesajdır; sunucuya `raw` ile gider.
  */
-export function buildQaPrompt(a: CityAnalysis, history: CityHistory, question: string) {
-  const facts = cityFacts(a, history).filter((x) => !x.startsWith("Tarihsel") && !x.startsWith("Mikro bölgeler"));
+export function buildQaPrompt(a: CityAnalysis, _history: CityHistory, question: string) {
   const q = question.trim().replace(/\s+/g, " ");
-  const content =
-    QA_FEWSHOT +
-    `[Yardımcı bağlam — yalnızca soru ${a.name} ya da iklim stratejisiyle ilgiliyse kullan; genel sorularda yok say]\n` +
-    `${facts.map((x) => `- ${x}`).join("\n")}\n\n` +
-    `Soru: ${q}\nCevap:`;
+  const onTopic = CITY_TOPIC.test(q) || q.toLowerCase().includes(a.shortName.toLowerCase()) || q.toLowerCase().includes(a.name.toLowerCase());
+  const content = QA_FEWSHOT + (onTopic ? qaContext(a) : "") + `Soru: ${q}\nCevap:`;
   return [{ role: "user" as const, content }];
 }
 
