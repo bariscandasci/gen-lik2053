@@ -1,8 +1,9 @@
 "use client";
 
-import { Activity, Check, FileText, Gauge, GitCompareArrows, Hourglass, Landmark, Layers, ListOrdered, Minimize2, Crosshair, Share2, ShieldCheck, X } from "lucide-react";
+import { Activity, Check, FileText, Gauge, GitCompareArrows, Hourglass, Landmark, Layers, ListOrdered, Minimize2, Crosshair, Pause, Play, Share2, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import ThemeToggle from "@/components/ThemeToggle";
+import { useYearPlayer } from "@/lib/useYearPlayer";
 import { TODAY_YEAR, YEAR_MAX, YEAR_MIN, eraOf, scoreBand } from "@/lib/climateEngine";
 import type { CityAnalysis, PathKey, ScenarioKey } from "@/lib/types";
 
@@ -47,6 +48,7 @@ const hud = "bg-slate-950/85 backdrop-blur-md border border-slate-700/70 shadow-
 /** Haritaya Odaklan modu: tam ekran harita üzerinde şeffaf kontrol katmanı (şehirler, zaman, dock, yan çekmece). */
 export default function MapFocusHud(p: Props) {
   const [open, setOpen] = useState<DrawerKey | null>(null);
+  const player = useYearPlayer(p.year, p.onYearChange, p.onYearCommit);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -120,6 +122,14 @@ export default function MapFocusHud(p: Props) {
       <div className="absolute bottom-3 left-3 z-[800] flex w-[min(640px,calc(100%-1.5rem))] flex-col gap-2">
         <div className={`rounded-xl p-3 ${hud}`}>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button
+              onClick={player.toggle}
+              aria-label={player.playing ? "Animasyonu durdur" : "Yılları oynat"}
+              title={player.playing ? "Durdur" : "Yılları oynat"}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-emerald-500/50 bg-emerald-500/10 text-emerald-300 transition hover:bg-emerald-500/20"
+            >
+              {player.playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+            </button>
             <div className="min-w-[84px]">
               <div className="font-mono text-2xl font-black leading-none text-white">{p.year}</div>
               <div className="mt-0.5 truncate text-[10px] font-semibold text-amber-300">{eraOf(p.year)}</div>
@@ -131,7 +141,10 @@ export default function MapFocusHud(p: Props) {
                 max={YEAR_MAX}
                 step={1}
                 value={p.year}
-                onChange={(e) => p.onYearChange(Number(e.target.value))}
+                onChange={(e) => {
+                  player.stop();
+                  p.onYearChange(Number(e.target.value));
+                }}
                 onPointerUp={p.onYearCommit}
                 onKeyUp={p.onYearCommit}
                 aria-label="Yıl seç"
@@ -142,6 +155,7 @@ export default function MapFocusHud(p: Props) {
                   <button
                     key={y}
                     onClick={() => {
+                      player.stop();
                       p.onYearChange(y);
                       p.onYearCommit();
                     }}
