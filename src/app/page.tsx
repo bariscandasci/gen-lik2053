@@ -15,6 +15,8 @@ import ProposalModal from "@/components/ProposalModal";
 import MapSearch from "@/components/MapSearch";
 import MapFocusHud, { type DrawerKey } from "@/components/MapFocusHud";
 import { BilgeAdvisor, BilgeBadge } from "@/components/BilgeUi";
+import CostEstimate from "@/components/CostEstimate";
+import Link from "next/link";
 import { useTheme } from "@/lib/theme";
 import type { MapFocus } from "@/components/DefenseMap";
 import type { CameraPhase } from "@/lib/cameraSequence";
@@ -319,7 +321,12 @@ export default function CommandCenter() {
       case "plan":
         return <DefensePlanCard analysis={selected} history={history} offline={demoMode} scenario={scenario} time={time} onActivatePlan={() => handleScenario("2053-resilient")} />;
       case "budget":
-        return <BudgetOptimizer analysis={selected} budgetM={budgetM} onBudgetChange={handleBudget} />;
+        return (
+          <div className="flex flex-col gap-4">
+            <BudgetOptimizer analysis={selected} budgetM={budgetM} onBudgetChange={handleBudget} />
+            <CostEstimate analysis={selected} offline={demoMode} />
+          </div>
+        );
       case "hotspot":
         return <HotspotTargets analysis={selected} history={history} offline={demoMode} onFocus={(lat, lon) => flyTo(lat, lon, 12)} />;
       case "timeline":
@@ -557,9 +564,12 @@ export default function CommandCenter() {
           {tab === "plan" ? (
             <DefensePlanCard analysis={selected} history={history} offline={demoMode} scenario={scenario} time={time} onActivatePlan={() => handleScenario("2053-resilient")} />
           ) : (
-            <div className="grid gap-6 lg:grid-cols-2">
-              <BudgetOptimizer analysis={selected} budgetM={budgetM} onBudgetChange={handleBudget} />
-              <HotspotTargets analysis={selected} history={history} offline={demoMode} onFocus={(lat, lon) => flyTo(lat, lon, 12)} />
+            <div className="flex flex-col gap-6">
+              <div className="grid gap-6 lg:grid-cols-2">
+                <BudgetOptimizer analysis={selected} budgetM={budgetM} onBudgetChange={handleBudget} />
+                <HotspotTargets analysis={selected} history={history} offline={demoMode} onFocus={(lat, lon) => flyTo(lat, lon, 12)} />
+              </div>
+              <CostEstimate analysis={selected} offline={demoMode} />
             </div>
           )}
         </div>
@@ -584,7 +594,10 @@ export default function CommandCenter() {
         <a className="text-emerald-400 hover:underline" href="https://open-meteo.com" target="_blank" rel="noreferrer">
           Open-Meteo
         </a>{" "}
-        · Geçmiş iklim: ERA5 (Open-Meteo Historical) · Harita: Esri World Imagery · Arazi: AWS / Mapzen · BM SKH 11 & 13 · COP31 Antalya
+        · Geçmiş iklim: ERA5 (Open-Meteo Historical) · Harita: Esri World Imagery · Arazi: AWS / Mapzen · BM SKH 11 & 13 · COP31 Antalya ·{" "}
+        <Link href="/kaynaklar" className="font-semibold text-emerald-400 hover:underline">
+          Tüm kaynaklar ve varsayımlar →
+        </Link>
       </footer>
 
       {showProposal && (
