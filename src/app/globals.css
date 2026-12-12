@@ -1,0 +1,203 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: #020617;
+  color: #e2e8f0;
+}
+
+body {
+  background-image:
+    radial-gradient(circle at 15% 0%, rgba(16, 185, 129, 0.12), transparent 40%),
+    radial-gradient(circle at 90% 10%, rgba(245, 196, 81, 0.08), transparent 35%),
+    linear-gradient(rgba(57, 255, 136, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(57, 255, 136, 0.025) 1px, transparent 1px);
+  background-size: auto, auto, 32px 32px, 32px 32px;
+  min-height: 100vh;
+}
+
+@layer components {
+  .panel {
+    @apply relative rounded-2xl border border-emerald-500/15 bg-slate-950/70 backdrop-blur-md shadow-[0_0_0_1px_rgba(16,185,129,0.04),0_20px_50px_-20px_rgba(0,0,0,0.8)];
+  }
+  .panel-title {
+    @apply flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-300/80;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider;
+  }
+}
+
+/* ---------- Leaflet karanlık tema ---------- */
+.leaflet-container {
+  background: #050b16;
+  font-family: inherit;
+  cursor: crosshair;
+}
+.leaflet-control-attribution {
+  background: rgba(2, 6, 23, 0.75) !important;
+  color: #64748b !important;
+  font-size: 9px !important;
+}
+.leaflet-control-attribution a {
+  color: #34d399 !important;
+}
+.leaflet-bar a {
+  background: #0b1424 !important;
+  color: #a7f3d0 !important;
+  border-color: #1e3a3a !important;
+}
+.leaflet-tooltip.sur-tooltip {
+  background: rgba(2, 6, 23, 0.92);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #e2e8f0;
+  border-radius: 10px;
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.25);
+}
+.leaflet-tooltip.sur-tooltip::before {
+  display: none;
+}
+
+/* ---------- Sur Kalkanı (Defense Shield) ---------- */
+.shield-icon {
+  background: transparent;
+  border: none;
+}
+.shield {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+}
+.shield .ring {
+  position: absolute;
+  inset: 14px;
+  border-radius: 9999px;
+  border: 2px solid var(--c);
+  box-shadow: 0 0 14px var(--c), inset 0 0 10px var(--c);
+  animation: shield-pulse var(--d, 2.4s) ease-out infinite;
+  opacity: 0;
+}
+.shield .ring.r2 {
+  animation-delay: calc(var(--d, 2.4s) / 3);
+}
+.shield .ring.r3 {
+  animation-delay: calc(var(--d, 2.4s) / 1.5);
+}
+.shield .core {
+  position: relative;
+  z-index: 2;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: #020617;
+  background: var(--c);
+  box-shadow: 0 0 18px var(--c);
+  transition: transform 0.3s ease;
+}
+.shield.is-selected .core {
+  transform: scale(1.25);
+  outline: 2px solid #f5c451;
+  outline-offset: 3px;
+}
+.shield-label {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #e2e8f0;
+  text-shadow: 0 0 6px #000, 0 0 2px #000;
+  pointer-events: none;
+}
+.shield-label.above {
+  top: auto;
+  bottom: 58px;
+}
+
+@keyframes shield-pulse {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.3);
+    opacity: 0;
+  }
+}
+
+.shield-zone {
+  animation: zone-breathe 3s ease-in-out infinite;
+}
+@keyframes zone-breathe {
+  0%,
+  100% {
+    stroke-opacity: 0.9;
+    fill-opacity: 0.08;
+  }
+  50% {
+    stroke-opacity: 0.4;
+    fill-opacity: 0.18;
+  }
+}
+
+/* ---------- Genel ---------- */
+.scan-line {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.scan-line::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 30%;
+  background: linear-gradient(to bottom, transparent, rgba(57, 255, 136, 0.06), transparent);
+  animation: scan 6s linear infinite;
+}
+@keyframes scan {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(400%);
+  }
+}
+
+.recharts-tooltip-wrapper {
+  outline: none;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: #134e4a;
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shield .ring,
+  .shield-zone,
+  .scan-line::after {
+    animation: none;
+  }
+}

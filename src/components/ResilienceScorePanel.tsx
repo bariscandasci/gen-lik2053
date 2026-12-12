@@ -1,0 +1,168 @@
+"use client";
+
+import { Activity, Droplets, Flame, Gauge, Info, Mountain, Waves, Wifi, WifiOff } from "lucide-react";
+import AnimatedNumber from "@/components/AnimatedNumber";
+import { BASELINE_WEIGHT, LIVE_WEIGHT, RISK_KEYS, RISK_META, RISK_WEIGHTS, SCENARIO_META, scoreBand } from "@/lib/climateEngine";
+import type { CityAnalysis, RiskKey, ScenarioKey } from "@/lib/types";
+
+const RISK_ICONS: Record<RiskKey, typeof Flame> = {
+  heat: Flame,
+  flood: Waves,
+  drought: Droplets,
+  coastal: Mountain,
+};
+
+const RISK_LETTER: Record<RiskKey, string> = { heat: "H", flood: "S", drought: "K", coastal: "R" };
+
+interface Props {
+  analysis: CityAnalysis;
+  scenario: ScenarioKey;
+  loading: boolean;
+}
+
+function ScoreGauge({ score }: { score: number }) {
+  const band = scoreBand(score);
+  const r = 52;
+  const circ = 2 * Math.PI * r;
+  const arc = circ * 0.75;
+  const filled = arc * (score / 100);
+  return (
+    <div className="relative h-36 w-36 shrink-0">
+      <svg viewBox="0 0 128 128" className="h-full w-full -rotate-[225deg]">
+        <circle cx="64" cy="64" r={r} fill="none" stroke="#1e293b" strokeWidth="10" strokeDasharray={`${arc} ${circ}`} strokeLinecap="round" />
+        <circle
+          cx="64"
+          cy="64"
+          r={r}
+          fill="none"
+          stroke={band.color}
+          strokeWidth="10"
+          strokeLinecap="round"
+          strokeDasharray={`${filled} ${circ}`}
+          style={{ transition: "stroke-dasharray 0.8s ease, stroke 0.5s ease", filter: `drop-shadow(0 0 6px ${band.color})` }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <AnimatedNumber value={score} className="font-mono text-4xl font-black text-white" />
+        <span className="text-[10px] uppercase tracking-widest text-slate-400">/ 100</span>
+        <span className="mt-1 text-[11px] font-bold" style={{ color: band.color }}>
+          {band.label}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export default function ResilienceScorePanel({ analysis, scenario, loading }: Props) {
+  const result = analysis.scenarios[scenario];
+  const base = analysis.scenarios["2026"].score;
+  const delta = result.score - base;
+  const ind = analysis.indicators;
+  const live = analysis.source !== "fallback";
+
+  return (
+    <section className="panel p-4">
+      <div className="scan-line" />
+      <div className="flex items-start justify-between gap-2">
+        <h2 className="panel-title">
+          <Gauge className="h-4 w-4" /> XAI Dayanıklılık Skor Motoru
+        </h2>
+        <span
+          className={`chip ${live ? "border-emerald-400/40 text-emerald-300" : "border-amber-400/40 text-amber-300"}`}
+          title={analysis.sourceNote}
+        >
+          {live ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+          {analysis.source === "live" ? "Canlı" : analysis.source === "partial" ? "Kısmi" : "Yedek"}
+        </span>
+      </div>
+
+      <div className="mt-3 flex items-center gap-4">
+        <ScoreGauge score={result.score} />
+        <div className="min-w-0 flex-1">
+          <div className="text-lg font-bold text-white">
+            {analysis.flag} {analysis.name}
+          </div>
+          <div className="text-xs text-slate-400">{analysis.country}</div>
+          <div className="mt-2 font-mono text-[11px] text-slate-300">
+            {SCENARIO_META[scenario].label} · {SCENARIO_META[scenario].sub}
+          </div>
+          {scenario !== "2026" && (
+            <div className={`mt-1 font-mono text-sm font-bold ${delta >= 0 ? "text-emerald-300" : "text-red-400"}`}>
+              {delta >= 0 ? "▲ +" : "▼ "}
+              {delta} puan <span className="text-[10px] font-normal text-slate-400">(2026: {base})</span>
+            </div>
+          )}
+          <div className="mt-2 flex items-center gap-1 text-[10px] text-slate-500">
+            <Activity className={`h-3 w-3 ${loading ? "animate-pulse text-amber-300" : ""}`} />
+            {loading ? "Open-Meteo'dan canlı veri çekiliyor…" : analysis.sourceNote}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-3 rounded-lg border border-slate-700/60 bg-slate-900/60 px-3 py-2 font-mono text-[11px] text-slate-300">
+        <span className="text-amber-300">Skor</span> = 100 − (
+        {RISK_KEYS.map((k, i) => (
+          <span key={k}>
+            {RISK_WEIGHTS[k].toFixed(2)}·<span style={{ color: RISK_META[k].color }}>{RISK_LETTER[k]}</span>
+            {i < RISK_KEYS.length - 1 ? " + " : ""}
+          </span>
+        ))}
+        ) = 100 − {(100 - result.score).toFixed(0)} = <span className="font-bold text-white">{result.score}</span>
+      </div>
+
+      <ul className="mt-3 space-y-2.5">
+        {RISK_KEYS.map((k) => {
+          const Icon = RISK_ICONS[k];
+          const r = result.risks[k];
+          const meta = RISK_META[k];
+          return (
+            <li key={k}>
+              <div className="flex items-center justify-between text-xs">
+                <span className="flex items-center gap-1.5 font-semibold text-slate-200">
+                  <Icon className="h-3.5 w-3.5" style={{ color: meta.color }} />
+                  {meta.label} <span className="font-mono text-[10px] text-slate-500">({RISK_LETTER[k]})</span>
+                </span>
+                <span className="font-mono text-slate-300">
+                  <span className="font-bold text-white">{r.value.toFixed(0)}</span>
+                  <span className="text-slate-500"> × {RISK_WEIGHTS[k]} = </span>
+                  <span className="text-red-300">−{result.contributions[k].toFixed(1)}</span>
+                </span>
+              </div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full rounded-full transition-all duration-700"
+                  style={{ width: `${r.value}%`, background: `linear-gradient(90deg, ${meta.color}66, ${meta.color})`, boxShadow: `0 0 8px ${meta.color}` }}
+                />
+              </div>
+              <div className="mt-0.5 text-[10px] text-slate-500">
+                {k === "coastal"
+                  ? `Rakım/maruziyet: ${r.baseline.toFixed(0)} · fırtına kabarması: +${r.live.toFixed(0)}`
+                  : `İklim normali: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · canlı sinyal: ${r.live.toFixed(0)} (×${LIVE_WEIGHT})`}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="mt-3 grid grid-cols-3 gap-2 text-center sm:grid-cols-6">
+        {[
+          { l: "Anlık", v: `${ind.currentTemp.toFixed(1)}°C` },
+          { l: "Zirve Tmax", v: `${ind.peakTmax.toFixed(1)}°C` },
+          { l: `Yağış ${ind.windowDays}g`, v: `${ind.totalPrecip.toFixed(0)} mm` },
+          { l: "Maks. günlük", v: `${ind.maxDailyPrecip.toFixed(0)} mm` },
+          { l: "Maks. rüzgâr", v: `${ind.maxWind.toFixed(0)} km/s` },
+          { l: "Rakım", v: `${ind.elevation.toFixed(0)} m` },
+        ].map((x) => (
+          <div key={x.l} className="rounded-md border border-slate-800 bg-slate-900/50 px-1 py-1.5">
+            <div className="font-mono text-xs font-bold text-emerald-200">{x.v}</div>
+            <div className="text-[9px] uppercase tracking-wide text-slate-500">{x.l}</div>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 flex items-start gap-1 text-[10px] leading-snug text-slate-500">
+        <Info className="mt-px h-3 w-3 shrink-0" />
+        Tüm alt riskler 0–100 ölçeğindedir (yüksek = kötü). Formüller ve katsayılar README&apos;de açıkça belgelenmiştir; kara kutu yoktur.
+      </p>
+    </section>
+  );
+}
