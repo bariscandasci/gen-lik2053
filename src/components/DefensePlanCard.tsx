@@ -7,6 +7,9 @@ import { estimateCosts, workBreakdown } from "@/lib/costModel";
 import type { CostLine, WorkLine } from "@/lib/costModel";
 import { downloadPlanJson } from "@/lib/planExport";
 import { PRESET_BY_ID } from "@/data/presetCities";
+import CarbonCard from "@/components/CarbonCard";
+import { TREE_CO2_KG_PER_YEAR, TREE_SOURCES } from "@/data/carbon";
+import { SOURCE_BY_ID } from "@/data/sources";
 import { ActionAsk, BilgeBadge, BilgeStatusLine, useBilgeStrategy } from "@/components/BilgeUi";
 import type { ActionAskContext } from "@/lib/bilgePrompt";
 import type { CityAnalysis, CityHistory, DefenseAction, ScenarioKey, SdgTag, TimeState } from "@/lib/types";
@@ -79,6 +82,26 @@ function WorkList({ actionId, amountM, costIndex, intensity }: { actionId: strin
       </ul>
       <p className="mt-1.5 text-[10px] leading-snug text-slate-500">{bill.basis}</p>
     </div>
+  );
+}
+
+/** Yalnızca ağaç dikimi içeren eylemler için kaynaklı karbon tutumu aralığı; diğer eylemler için hesap yoktur. */
+function CarbonLine({ lines }: { lines: WorkLine[] }) {
+  const trees = lines.filter((l) => l.unit === "ağaç").reduce((s, l) => s + l.quantity, 0);
+  if (trees <= 0) return null;
+  const low = (trees * TREE_CO2_KG_PER_YEAR.low) / 1000;
+  const high = (trees * TREE_CO2_KG_PER_YEAR.high) / 1000;
+  const t = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: v < 10 ? 1 : 0 });
+  return (
+    <p className="mt-2 rounded-md border border-emerald-400/25 bg-emerald-400/5 px-2 py-1 text-[10px] leading-snug text-emerald-100">
+      <b>Karbon etkisi (tahmini):</b> {fmtQty(trees, "ağaç")} ağaç yılda ≈ {t(low)}–{t(high)} ton CO₂ tutar. Genç ağaçlar alt sınıra yakındır, üst sınır büyük olgun ağaç içindir; tam etkiye yıllar sonra ulaşılır.{" "}
+      {TREE_SOURCES.map((id, i) => (
+        <span key={id}>
+          {i > 0 && " · "}
+          <a href={SOURCE_BY_ID[id].url} target="_blank" rel="noopener noreferrer" className="underline">{SOURCE_BY_ID[id].publisher}</a>
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -180,6 +203,7 @@ function ActionItem({
               </span>
             ))}
           </div>
+          <CarbonLine lines={bill?.lines ?? []} />
           <ActionAsk analysis={analysis} ctx={askCtx} offline={offline} />
         </div>
       </div>
@@ -252,6 +276,8 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
           <ActionItem key={a.id} action={a} index={i} applied={applied} cost={byAction[a.id]} costIndex={analysis.costIndex} analysis={analysis} offline={offline} />
         ))}
       </ol>
+
+      <CarbonCard />
 
       <CostSummary lines={costs.lines} fundM={costs.fundM} totalLowM={costs.totalLowM} totalBaseM={costs.totalBaseM} totalHighM={costs.totalHighM} totalOpexM={costs.totalOpexM} costIndex={analysis.costIndex} />
 
