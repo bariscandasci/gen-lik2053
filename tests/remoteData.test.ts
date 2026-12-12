@@ -1,10 +1,12 @@
+import { readFileSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DROUGHT_MONTHS } from "@/data/drought";
 import { FLOOD_RECORDS } from "@/data/flood";
 import { PM25_MONTHLY } from "@/data/pm25";
 import { TEMP_ANNUAL } from "@/data/temperature";
 import { WIND_MEAN, WIND_PEAK } from "@/data/wind";
-import { validateRemotePayload } from "@/lib/remoteData";
+import { estimatePm25 } from "@/lib/pm25";
+import { applyRemotePayload, validateRemotePayload } from "@/lib/remoteData";
 
 const build = () => ({
   climate: Object.keys(PM25_MONTHLY).map((il) => ({
@@ -48,5 +50,43 @@ describe("Supabase yük doğrulaması (güvenlik ağı)", () => {
     const r = build();
     r.pm25[4].seri[0] = Infinity;
     expect(validateRemotePayload(r)).toBeNull();
+  });
+});
+
+describe("statik yedek ve paket temizliği", () => {
+  const backup = JSON.parse(readFileSync("public/data/iklim-yedek.json", "utf8"));
+  it("yedek dosya Supabase yüküyle aynı doğrulamadan geçer ve 81 il içerir", () => {
+    expect(validateRemotePayload(backup)).not.toBeNull();
+    expect(backup.climate).toHaveLength(81);
+    expect(backup.pm25).toHaveLength(81);
+  });
+  it("yedek dosya, yüklenen depolarla birebir aynıdır (setup yedekten yükler)", () => {
+    for (const c of backup.climate) {
+      expect(TEMP_ANNUAL[c.il]).toEqual(c.sicaklik);
+      expect(FLOOD_RECORDS[c.il]).toEqual(c.sel);
+    }
+  });
+  it("veri depoları pakete gömülü değildir: src/data/* küçük kalır", () => {
+    for (const f of ["temperature", "drought", "flood", "wind", "pm25"]) {
+      expect(statSync(`src/data/${f}.ts`).size, `${f}.ts`).toBeLessThan(3_000);
+    }
+  });
+});
+
+describe("veri yüklenince türetilmiş değerler tazelenir", () => {
+  it("PM2.5 il istatistikleri ve ulusal ortalama yeni veriyi izler (eski önbellek kalmaz)", () => {
+    const backup = JSON.parse(readFileSync("public/data/iklim-yedek.json", "utf8"));
+    const before = estimatePm25("Ankara", 2035, { dT: 1, policy: 1 });
+    const nationalBefore = estimatePm25(null, 2035, { dT: 1, policy: 1 });
+    try {
+      const doubled = { ...backup, pm25: backup.pm25.map((r: { il: string; seri: number[] }) => ({ il: r.il, seri: r.seri.map((v) => v * 2) })) };
+      applyRemotePayload(doubled);
+      const after = estimatePm25("Ankara", 2035, { dT: 1, policy: 1 });
+      expect(after.annual).toBeGreaterThan(before.annual * 1.5);
+      expect(estimatePm25(null, 2035, { dT: 1, policy: 1 }).annual).toBeGreaterThan(nationalBefore.annual * 1.5);
+    } finally {
+      applyRemotePayload(backup);
+    }
+    expect(estimatePm25("Ankara", 2035, { dT: 1, policy: 1 }).annual).toBeCloseTo(before.annual, 6);
   });
 });

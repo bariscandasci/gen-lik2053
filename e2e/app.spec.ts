@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { openApp, params, tab, watch } from "./helpers";
 
@@ -135,5 +136,67 @@ test.describe("kaynaklar", () => {
     await page.goto("/kaynaklar");
     await expect(page.getByRole("heading", { name: "Kaynaklar ve Varsayımlar" })).toBeVisible();
     await expect(page.getByText("ERA5 il bazlı 10 m rüzgar hızı").first()).toBeVisible();
+  });
+});
+
+test.describe("veri yükleme", () => {
+  const backup = JSON.parse(readFileSync("public/data/iklim-yedek.json", "utf8"));
+  const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+
+  test("Supabase yokken statik yedekle açılır", async ({ page }) => {
+    const w = watch(page);
+    let backupHits = 0;
+    await openApp(page, "", async () => {
+      await page.route("**/data/iklim-yedek.json", (r) => {
+        backupHits++;
+        return r.continue();
+      });
+    });
+    await expect(tab(page, "Harita")).toHaveAttribute("aria-selected", "true");
+    expect(backupHits).toBe(1);
+    expect(w.errors).toEqual([]);
+  });
+
+  test("Supabase geçersiz biçimde yanıt verirse statik yedeğe düşer", async ({ page }) => {
+    let supabaseHits = 0;
+    let backupHits = 0;
+    await openApp(page, "", async () => {
+      await page.route("**/data/iklim-yedek.json", (r) => {
+        backupHits++;
+        return r.continue();
+      });
+      await page.route(/supabase\.co\/rest/, (r) => {
+        supabaseHits++;
+        return r.fulfill(json([]));
+      });
+    });
+    await expect(tab(page, "Harita")).toHaveAttribute("aria-selected", "true");
+    expect(supabaseHits).toBeGreaterThan(0);
+    expect(backupHits).toBe(1);
+  });
+
+  test("Supabase geçerli veri verirse kullanılır, önbelleğe yazılır ve yedek istenmez", async ({ page }) => {
+    let backupHits = 0;
+    await openApp(page, "", async () => {
+      await page.route("**/data/iklim-yedek.json", (r) => {
+        backupHits++;
+        return r.continue();
+      });
+      await page.route(/supabase\.co\/rest\/v1\/il_iklim_seri/, (r) => r.fulfill(json(backup.climate)));
+      await page.route(/supabase\.co\/rest\/v1\/pm25_il_seri/, (r) => r.fulfill(json(backup.pm25)));
+    });
+    await expect(tab(page, "Harita")).toHaveAttribute("aria-selected", "true");
+    expect(backupHits).toBe(0);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("surhatti:remote:v1") !== null)).toBe(true);
+  });
+
+  test("hiçbir kaynak yanıt vermezse hata ekranı çıkar", async ({ page }) => {
+    await page.route(/arcgisonline|amazonaws|cartocdn/, (r) => r.abort());
+    await page.route(/supabase\.co\/rest/, (r) => r.abort());
+    await page.route("**/data/iklim-yedek.json", (r) => r.abort());
+    await page.goto("/?demo=1");
+    await expect(page.getByRole("heading", { name: "Veri yüklenemedi" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Yeniden dene/ })).toBeVisible();
+    await expect(page.getByRole("tablist", { name: "Çalışma alanı" })).toHaveCount(0);
   });
 });
