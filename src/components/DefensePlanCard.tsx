@@ -7,7 +7,8 @@ import { estimateCosts, workBreakdown } from "@/lib/costModel";
 import type { CostLine, WorkLine } from "@/lib/costModel";
 import { downloadPlanJson } from "@/lib/planExport";
 import { PRESET_BY_ID } from "@/data/presetCities";
-import { BilgeBadge, BilgeStatusLine, useBilgeStrategy } from "@/components/BilgeUi";
+import { ActionAsk, BilgeBadge, BilgeStatusLine, useBilgeStrategy } from "@/components/BilgeUi";
+import type { ActionAskContext } from "@/lib/bilgePrompt";
 import type { CityAnalysis, CityHistory, DefenseAction, ScenarioKey, SdgTag, TimeState } from "@/lib/types";
 
 interface Props {
@@ -87,7 +88,11 @@ function ActionItem({
   applied,
   cost,
   costIndex,
+  analysis,
+  offline,
 }: {
+  analysis: CityAnalysis;
+  offline: boolean;
   action: DefenseAction;
   index: number;
   applied: boolean;
@@ -95,6 +100,20 @@ function ActionItem({
   costIndex: number;
 }) {
   const Icon = ACTION_ICONS[action.id] ?? Sparkles;
+  const bill = workBreakdown(action.id, action.amountM, costIndex, action.intensity);
+  const askCtx: ActionAskContext = {
+    title: action.title,
+    category: action.category,
+    reason: action.reason,
+    description: action.description,
+    amountM: action.amountM,
+    scoreGain: action.scoreGain,
+    baseM: cost?.baseM,
+    lowM: cost?.lowM,
+    highM: cost?.highM,
+    lines: (bill?.lines ?? []).map((l) => `${l.name} ${fmtM(l.amountM)} M$ (${WORK_BASIS[l.basis].text})`),
+    targetRisks: action.targetRisks.map((r) => RISK_META[r].label),
+  };
   return (
     <li
       className={`rounded-xl border p-3 transition-all duration-500 ${
@@ -161,6 +180,7 @@ function ActionItem({
               </span>
             ))}
           </div>
+          <ActionAsk analysis={analysis} ctx={askCtx} offline={offline} />
         </div>
       </div>
     </li>
@@ -229,7 +249,7 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
 
       <ol className="mt-3 space-y-2.5">
         {plan.actions.map((a, i) => (
-          <ActionItem key={a.id} action={a} index={i} applied={applied} cost={byAction[a.id]} costIndex={analysis.costIndex} />
+          <ActionItem key={a.id} action={a} index={i} applied={applied} cost={byAction[a.id]} costIndex={analysis.costIndex} analysis={analysis} offline={offline} />
         ))}
       </ol>
 

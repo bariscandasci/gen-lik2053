@@ -210,6 +210,61 @@ export function cleanAnswer(raw: string, question = "") {
   return text;
 }
 
+
+// ───────────────────────── Eylem kartı soru-cevap ─────────────────────────
+
+export const ACTION_QUICK_QUESTIONS = [
+  "Bu eylem neden bu şehirde öncelikli?",
+  "Uygulamada en büyük engeller ve riskler neler?",
+  "İlk 12 ayda nasıl başlanır?",
+  "Bütçe yetmezse neyi kısmalıyız?",
+] as const;
+
+export interface ActionAskContext {
+  title: string;
+  category: string;
+  reason: string;
+  description: string;
+  amountM: number;
+  scoreGain: number;
+  /** Tahmini maliyet (M$): beklenen ve aralık; yoksa undefined. */
+  baseM?: number;
+  lowM?: number;
+  highM?: number;
+  /** Keşif dökümü satırları: "Ad: tutar M$ (dayanak)". */
+  lines: string[];
+  targetRisks: string[];
+}
+
+function actionContextText(a: CityAnalysis, c: ActionAskContext) {
+  const cost = c.baseM !== undefined ? `Tahmini maliyet ${n(c.baseM, 1)} M$ (aralık ${n(c.lowM ?? 0, 1)}–${n(c.highM ?? 0, 1)}); ` : "";
+  return (
+    `[Şehir: ${a.name} · 2026 skoru ${a.scenarios["2026"].score}/100 · 2053 önlemsiz ${a.scenarios["2053-crisis"].score}, planla ${a.scenarios["2053-resilient"].score}]\n` +
+    `[Eylem: ${c.title} (${c.category}). Hedef riskler: ${c.targetRisks.join(", ") || "yok"}. ${c.description}]\n` +
+    `[Neden seçildi: ${c.reason}]\n` +
+    `[${cost}ayrılan bütçe ${n(c.amountM, 1)} M$; 2053 skoruna katkı +${c.scoreGain} puan]\n` +
+    (c.lines.length ? `[Keşif dökümü: ${c.lines.join("; ")}]\n` : "")
+  );
+}
+
+/** Eylem kartındaki soru için Gemini mesajları: yalnızca verilen eylem verisiyle, uydurmadan, kısa. */
+export function buildActionChatMessages(a: CityAnalysis, c: ActionAskContext, question: string) {
+  const q = question.trim().replace(/\s+/g, " ");
+  const system =
+    "Sen SurHattı 2053 platformunda belirli bir iklim uyum eyleminin analistisin. Türkçe, en fazla 4 cümle ve 80 kelimeyle yanıt verirsin; liste ve madde işareti kullanmazsın; soruyu tekrar etmezsin. " +
+    "Önce verilen eylem verisine dayanırsın; veride olmayan rakam, tarih veya kurum adı uydurmazsın. Veri yetmiyorsa bunu söyleyip genel mühendislik/planlama bilgisiyle sınırlı ve temkinli yanıt verirsin.";
+  return [
+    { role: "system" as const, content: system },
+    { role: "user" as const, content: actionContextText(a, c) + "\nSoru: " + q },
+  ];
+}
+
+/** Aynı soru için yerel Bilge-9B (base model) few-shot istemi. */
+export function buildActionQaPrompt(a: CityAnalysis, c: ActionAskContext, question: string) {
+  const q = question.trim().replace(/\s+/g, " ");
+  return [{ role: "user" as const, content: QA_FEWSHOT + actionContextText(a, c) + `Soru: ${q}\nCevap:` }];
+}
+
 // ───────────────────────── Maliyet gerekçesi ─────────────────────────
 
 const fmtM = (v: number) => n(v, v < 10 ? 1 : 0);
