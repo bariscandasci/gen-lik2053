@@ -48,7 +48,7 @@ export const RISK_META: Record<RiskKey, { label: string; short: string; color: s
   heat: { label: "Aşırı Sıcak", short: "Sıcak", color: "#f97316" },
   flood: { label: "Sel & Taşkın", short: "Sel", color: "#38bdf8" },
   drought: { label: "Kuraklık & Su Stresi", short: "Kuraklık", color: "#f5c451" },
-  coastal: { label: "Kıyı & Rakım Riski", short: "Kıyı", color: "#a78bfa" },
+  coastal: { label: "Rüzgar Hızı", short: "Rüzgâr", color: "#a78bfa" },
   air: { label: "Hava Kirliliği", short: "Hava", color: "#94a3b8" },
 };
 

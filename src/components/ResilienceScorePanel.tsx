@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, Droplets, Flame, Gauge, Mountain, Waves, Wifi, WifiOff, Wind } from "lucide-react";
+import { Activity, Droplets, Flame, Gauge, Tornado, Waves, Wifi, WifiOff, Wind } from "lucide-react";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import InfoTip from "@/components/InfoTip";
 import { useInk } from "@/lib/theme";
@@ -12,7 +12,7 @@ const RISK_ICONS: Record<RiskKey, typeof Flame> = {
   heat: Flame,
   flood: Waves,
   drought: Droplets,
-  coastal: Mountain,
+  coastal: Tornado,
   air: Wind,
 };
 
@@ -148,7 +148,7 @@ export default function ResilienceScorePanel({ analysis, scenario, time, loading
                   )}
                   <InfoTip label={`${rm.label} ayrıntısı`} align="left" width="w-64">
                     {k === "coastal"
-                      ? `Rakım/maruziyet: ${r.baseline.toFixed(0)} · fırtına kabarması: +${r.live.toFixed(0)}`
+                      ? `Rüzgar hızı veri seti henüz eklenmedi; şimdilik kıyı/rakım maruziyeti (${r.baseline.toFixed(0)}) ve fırtına rüzgârı (+${r.live.toFixed(0)}) modeli kullanılıyor. Veri geldiğinde bu risk gözlenen rüzgar hızından hesaplanacak.`
                       : k === "heat"
                         ? `${airPlace} · ${meta.year}: yıllık ort. sıcaklık ${heat.annualMean.toFixed(1)} °C (${heatKind}) · 2021–2025 düzeyine göre ${heat.dT >= 0 ? "+" : ""}${heat.dT.toFixed(1)} °C. İklim normali: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · canlı sinyal: ${r.live.toFixed(0)} (×${LIVE_WEIGHT}). 1980–2025 ERA5 il ortalaması gerçek veri; diğer yıllar tahmindir (2026 tamamlanmamış yıl, "bugün" kabul edilir).`
                       : k === "flood"

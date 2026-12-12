@@ -40,7 +40,7 @@ Tek ekranlık bir **Komuta Merkezi**, iklim riskini ölçmekten bunu bir **COP31
 | **Açık / Koyu Tema** | İlk açılış her zaman açık mod; sağ üstteki Güneş/Ay düğmesiyle koyu moda geçilir ve tercih `localStorage` (`surhatti-theme`) içinde kalıcıdır. Harita altlığı da temaya uyar |
 | **Paylaşılabilir URL** | Şehir/nokta, yıl, senaryo, bütçe ve görünüm adrese yazılır; **Paylaş** düğmesi bağlantıyı kopyalar (bkz. [Paylaşılabilir URL](#paylaşılabilir-url)) |
 | **Harita Arama Çubuğu** | 81 il + öne çıkan ilçeler ve hazır şehirler üzerinde **çevrimdışı arama** (aksan duyarsız: "gumushane" → Gümüşhane); seçince harita oraya uçar ve merkez noktasını anlık analiz eder · `/` kısayolu |
-| **XAI Skor Motoru + Savunma Planı** | 0–100 Dayanıklılık Skoru, 5 alt riskin (sıcak, sel, kuraklık, kıyı, **hava kirliliği**) ağırlıklı katkısı, iklim normali/canlı sinyal ayrıştırması, tarihsel ilhamlı 3 maddelik eylem planı, SKH/COP31 etiketleri, maddelerin puan katkısı ve fon tutarı |
+| **XAI Skor Motoru + Savunma Planı** | 0–100 Dayanıklılık Skoru, 5 alt riskin (sıcak, sel, kuraklık, rüzgar, **hava kirliliği**) ağırlıklı katkısı, iklim normali/canlı sinyal ayrıştırması, tarihsel ilhamlı 3 maddelik eylem planı, SKH/COP31 etiketleri, maddelerin puan katkısı ve fon tutarı |
 | **COP31 İklim Uyum Bütçesi** | **$10M – $150M** kaydırıcı, YZ bütçe optimizatörü, canlı **önlenen hasar / ROI (1$ = X$)**, yıllık su (m³) ve CO₂ (t) etkisi, kazanılan dayanıklılık puanı |
 | **Nokta Atışı Mikro Bölge Hedefleme** | Her şehrin en kritik 3 mikro bölgesi, bölgeye özgü mühendislik müdahalesi, Faz-1 bütçe payı ve "Haritada göster" |
 | **600 Yıllık İklim & Dayanıklılık Eğrisi** | 1453–2053: tarihsel dönem (Küçük Buz Çağı, afetler, vakıf su altyapısı), 1940–2025 **ERA5 gözlemi** ve 2026–2053 SSP5-8.5 / SurHattı+COP31 projeksiyonu |
@@ -104,7 +104,7 @@ Harita **MapLibre GL JS** ile çizilir; kendi `style` objesini (`DefenseMap.tsx`
 - **Zaman:** Yıl kaydırıcısı ve "Önlem alınmazsa / SurHattı YZ Planı" seçimi renkleri `scoreForYear` ile anında günceller. Koroplet varsayılan bütçeyle hesaplanır.
 - **Arayüz:** Harita araç çubuğunda ve Odak modu dock'unda *İl renkleri* anahtarı; üzerine gelince ad + skor balonu; Odak modunda *İller* çekmecesi 81 ili sıralar, satıra tıklayınca ile uçar ve analiz eder.
 
-**Katmanlar:** `Skor`, `Sıcak`, `Sel`, `Kuraklık`, `Kıyı`, `Hava` (hava kirliliği riski, yıl ve yola göre; 2013–2026 ölçüm, diğer yıllar tahmin) ve `PM2.5` (yalnızca 2013–2026 gerçek ölçüm: yıl ve ay seçici, µg/m³; ≤10 yeşil · 10–20 turuncu · >20 kırmızı). `PM2.5` katmanı seçilince harita altında il seçimli **Hava Kalitesi** paneli açılır: aylık seri, Türkiye ortalaması, DSÖ/AB eşikleri ve 2013–2053 yıllık ölçüm + tahmin grafiği.
+**Katmanlar:** `Skor`, `Sıcak`, `Sel`, `Kuraklık`, `Rüzgâr`, `Hava` (hava kirliliği riski, yıl ve yola göre; 2013–2026 ölçüm, diğer yıllar tahmin) ve `PM2.5` (yalnızca 2013–2026 gerçek ölçüm: yıl ve ay seçici, µg/m³; ≤10 yeşil · 10–20 turuncu · >20 kırmızı). `PM2.5` katmanı seçilince harita altında il seçimli **Hava Kalitesi** paneli açılır: aylık seri, Türkiye ortalaması, DSÖ/AB eşikleri ve 2013–2053 yıllık ölçüm + tahmin grafiği.
 
 ### Odak modu
 
@@ -279,7 +279,7 @@ Dayanıklılık Skoru = 100 − (0,22·H + 0,25·S + 0,18·K + 0,20·R + 0,15·A
 | **H** | Aşırı Sıcak | 0,22 |
 | **S** | Sel & Taşkın | 0,25 |
 | **K** | Kuraklık & Su Stresi | 0,18 |
-| **R** | Kıyı & Rakım Riski | 0,20 |
+| **R** | Rüzgar Hızı (veri seti bekleniyor; şimdilik kıyı/rakım ve fırtına rüzgârı modeli) | 0,20 |
 | **A** | Hava Kirliliği (PM2.5) | 0,15 |
 
 Isı, sel ve kuraklık riskleri **%75 iklim normali + %25 canlı Open-Meteo sinyali** olarak harmanlanır. Böylece skor hem uzun dönemli iklimi yansıtır hem de canlı veriye tepki verir. Ardından senaryonun maruziyet çarpanı uygulanır ve sonuç 0–100 aralığına kırpılır.
@@ -349,7 +349,7 @@ K      = (0,75·normal + 0,25·canlı) · maruziyet
 | 2026 | Güncel düzey | Sapma 0 (dosyadaki 2026 yalnızca 6 geçerli ay içerir, kısmi yıl) |
 | 2027–2053 | Senaryo tahmini | Mevcut senaryo `ΔSS` parametreleri (+0,8 / +0,35) |
 
-**Kıyı & Rakım Riski (R)**
+**Rüzgar Hızı (R)** — _rüzgar hızı veri seti eklenene kadar mevcut kıyı/rakım modeli kullanılır_
 
 ```
 etkin_rakım = rakım − deniz_seviyesi_artışı − çökme_mm/yıl · yıl / 1000
@@ -387,7 +387,7 @@ Tarihsel oranlar ve trend uzatması ölçüm değildir; yalnızca ölçüm veris
 | Aşırı Sıcak | 33 | 0,22 | −7,3 |
 | Sel & Taşkın | 53 | 0,25 | −13,3 |
 | Kuraklık | 48 | 0,18 | −8,6 |
-| Kıyı & Rakım | 33 | 0,20 | −6,6 |
+| Rüzgar Hızı | 33 | 0,20 | −6,6 |
 | Hava Kirliliği | 16 | 0,15 | −2,4 |
 | **Skor** | | | **100 − 38 = 62** |
 
@@ -457,7 +457,7 @@ Plan üreteci `climateEngine.ts` içindeki `buildScenarios` fonksiyonu ve `ACTIO
 | Aşırı Sıcak | **Serin Sur Koridorları & Kent Ormanı** (Yeşil Altyapı) | Osmanlı külliye bahçeleri, Safranbolu avluları | Isı −%60, sel −%10 |
 | Sel & Taşkın | **Sünger Şehir Kalkanı** (Yeşil Altyapı) | Bozdoğan Su Kemeri, dere taşkın yatakları | Sel −%65, ısı −%12 |
 | Kuraklık | **Dijital Sarnıç Ağı** (Akıllı Su Yönetimi) | Yerebatan ve Binbirdirek sarnıçları | Kuraklık −%65, ısı −%5 |
-| Kıyı & Rakım | **Haliç Zinciri 2.0: Akıllı Kıyı Kalkanı** | 1453 Haliç zinciri | Kıyı −%60, sel −%15 |
+| Rüzgar Hızı | **Haliç Zinciri 2.0: Akıllı Kıyı Kalkanı** | 1453 Haliç zinciri | Kıyı −%60, sel −%15 |
 | Her şehir | **Sur Gözcüleri: YZ Erken Uyarı Ağı** | Galata ve Beyazıt yangın kuleleri | Isı −%20, sel −%22, kuraklık −%10, kıyı −%15 |
 
 ---
