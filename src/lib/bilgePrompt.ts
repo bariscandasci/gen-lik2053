@@ -174,7 +174,7 @@ export function buildChatMessages(a: CityAnalysis, question: string) {
   const q = question.trim().replace(/\s+/g, " ");
   const onTopic = CITY_TOPIC.test(q) || q.toLowerCase().includes(a.shortName.toLowerCase()) || q.toLowerCase().includes(a.name.toLowerCase());
   const system =
-    "Sen SurHattı 2053 iklim dayanıklılık platformunun Türkçe strateji danışmanısın. Doğrudan, net ve kısa (en fazla 4 cümle) yanıt verirsin; soruyu tekrar etmezsin; " +
+    "Sen SurHattı 2053 iklim dayanıklılık platformunun Türkçe strateji danışmanısın. Çok kısa yanıt verirsin: en fazla 2 cümle, toplam 40 kelimeyi geçmez; giriş/özet cümlesi, liste ve madde işareti kullanmazsın; soruyu tekrar etmezsin; " +
     "genel sorulara da normal bir asistan gibi yanıt verirsin. Şehir verisi verilirse yalnızca soru o şehirle ya da iklim stratejisiyle ilgiliyse kullanırsın ve veride olmayan rakam uydurmazsın.";
   return [
     { role: "system" as const, content: system },

@@ -171,7 +171,7 @@ export function BilgeAdvisor({ analysis, history, offline }: { analysis: CityAna
         try {
           const g = await askBilge(gKey, buildChatMessages(analysis, q), {
             engine: "gemini",
-            maxTokens: 300,
+            maxTokens: 120,
             temperature: 0.5,
             signal: ctrl.signal,
             clean: tidyModelText,
