@@ -1,0 +1,9 @@
+# torch, CUDA destekli tekerlekten ayrıca kurulur (setup-windows.ps1):
+#   pip install torch --index-url https://download.pytorch.org/whl/cu121
+fastapi>=0.110
+uvicorn>=0.29
+transformers>=4.56
+accelerate>=0.33
+bitsandbytes>=0.43.2
+sentencepiece>=0.2
+protobuf>=4.25

@@ -1,0 +1,191 @@
+"""
+SurHattı 2053 · Yerel Bilge-9B sunucusu (TÜBİTAK BİLGEM)
+
+OpenAI uyumlu uç nokta: http://localhost:8000/v1/chat/completions
+Bu dosya model klasörüne (ör. C:\\Users\\baris\\Desktop\\Bilge-9B-base) kopyalanıp
+oradan çalıştırılır:  python server.py
+
+6 GB VRAM (RTX 3050) için: 4-bit NF4 nicemleme, GPU'da en fazla 4500 MiB,
+sığmayan katmanlar CPU belleğine ve ./offload klasörüne taşınır.
+"""
+
+from __future__ import annotations
+
+import os
+import threading
+import time
+import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import List, Optional, Union
+
+import torch
+import uvicorn
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, Field
+from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+
+BASE_DIR = Path(__file__).resolve().parent
+MODEL_PATH = os.environ.get("BILGE_MODEL_PATH", str(BASE_DIR))
+MODEL_ID = os.environ.get("BILGE_MODEL_ID", "bilge-9b")
+API_KEY = os.environ.get("BILGE_API_KEY", "local-bilge-9b")
+HOST = os.environ.get("BILGE_HOST", "127.0.0.1")
+PORT = int(os.environ.get("BILGE_PORT", "8000"))
+GPU_MAX_MEMORY = os.environ.get("BILGE_GPU_MAX_MEMORY", "4500MiB")
+CPU_MAX_MEMORY = os.environ.get("BILGE_CPU_MAX_MEMORY", "16GiB")
+# Çalışma dizininden bağımsız olsun diye ./offload, model klasörüne göre çözülür.
+OFFLOAD_DIR = BASE_DIR / "offload"
+
+# Base (talimat ayarı yapılmamış) model için sohbet şablonu yoksa kullanılan biçim.
+ROLE_LABELS = {"system": "Sistem", "user": "Kullanıcı", "assistant": "Asistan"}
+TURN_STOP = "\n### Kullanıcı:"
+
+state: dict = {"model": None, "tokenizer": None, "device": None, "loaded_at": None, "load_seconds": None}
+generate_lock = threading.Lock()
+
+
+def load_model() -> None:
+    started = time.time()
+    tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+
+    if torch.cuda.is_available():
+        quant = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=torch.float16,
+            bnb_4bit_use_double_quant=True,
+            # GPU'ya sığmayan katmanlar CPU'da fp32 olarak tutulabilsin.
+            llm_int8_enable_fp32_cpu_offload=True,
+        )
+        OFFLOAD_DIR.mkdir(exist_ok=True)
+        model = AutoModelForCausalLM.from_pretrained(
+            MODEL_PATH,
+            quantization_config=quant,
+            device_map="auto",
+            max_memory={0: GPU_MAX_MEMORY, "cpu": CPU_MAX_MEMORY},
+            offload_folder=str(OFFLOAD_DIR),
+            dtype=torch.float16,
+            low_cpu_mem_usage=True,
+        )
+        device = f"cuda ({torch.cuda.get_device_name(0)})"
+    else:
+        print("UYARI: CUDA bulunamadı, model CPU'da nicemlemesiz yükleniyor (çok yavaş).")
+        model = AutoModelForCausalLM.from_pretrained(MODEL_PATH, dtype=torch.float32, low_cpu_mem_usage=True)
+        device = "cpu"
+
+    model.eval()
+    state.update(
+        model=model,
+        tokenizer=tokenizer,
+        device=device,
+        loaded_at=int(time.time()),
+        load_seconds=round(time.time() - started, 1),
+    )
+    print(f"Bilge-9B hazır · {device} · {state['load_seconds']} sn · http://{HOST}:{PORT}/v1/chat/completions")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    load_model()
+    yield
+
+
+app = FastAPI(title="Bilge-9B Yerel API", version="1.0.0", lifespan=lifespan)
+
+
+class ChatMessage(BaseModel):
+    role: str
+    content: str
+
+
+class ChatRequest(BaseModel):
+    model: Optional[str] = None
+    messages: List[ChatMessage]
+    max_tokens: int = Field(default=512, ge=1, le=4096)
+    temperature: float = Field(default=0.7, ge=0.0, le=2.0)
+    top_p: float = Field(default=0.9, gt=0.0, le=1.0)
+    stop: Optional[Union[str, List[str]]] = None
+    stream: bool = False
+
+
+def require_key(authorization: Optional[str] = Header(default=None)) -> None:
+    if not API_KEY:
+        return
+    if authorization != f"Bearer {API_KEY}":
+        raise HTTPException(status_code=401, detail="Geçersiz veya eksik API anahtarı")
+
+
+def build_prompt(messages: List[ChatMessage]) -> tuple[str, List[str]]:
+    tokenizer = state["tokenizer"]
+    plain = [{"role": m.role, "content": m.content} for m in messages]
+    if getattr(tokenizer, "chat_template", None):
+        return tokenizer.apply_chat_template(plain, tokenize=False, add_generation_prompt=True), []
+    parts = [f"### {ROLE_LABELS.get(m['role'], m['role'])}:\n{m['content'].strip()}\n" for m in plain]
+    parts.append("### Asistan:\n")
+    return "\n".join(parts), [TURN_STOP]
+
+
+def generate(req: ChatRequest) -> dict:
+    model, tokenizer = state["model"], state["tokenizer"]
+    prompt, default_stops = build_prompt(req.messages)
+    stops = default_stops + ([req.stop] if isinstance(req.stop, str) else (req.stop or []))
+
+    inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
+    gen_kwargs = {"max_new_tokens": req.max_tokens, "pad_token_id": tokenizer.pad_token_id, "eos_token_id": tokenizer.eos_token_id}
+    if req.temperature > 0:
+        gen_kwargs.update(do_sample=True, temperature=req.temperature, top_p=req.top_p)
+    else:
+        gen_kwargs["do_sample"] = False
+    with generate_lock, torch.inference_mode():
+        output = model.generate(**inputs, **gen_kwargs)
+    new_tokens = output[0][inputs["input_ids"].shape[1]:]
+    text = tokenizer.decode(new_tokens, skip_special_tokens=True)
+
+    finish_reason = "length" if len(new_tokens) >= req.max_tokens else "stop"
+    for s in stops:
+        idx = text.find(s)
+        if idx != -1:
+            text, finish_reason = text[:idx], "stop"
+
+    prompt_tokens = int(inputs["input_ids"].shape[1])
+    completion_tokens = int(len(new_tokens))
+    return {
+        "id": f"chatcmpl-{uuid.uuid4().hex[:24]}",
+        "object": "chat.completion",
+        "created": int(time.time()),
+        "model": MODEL_ID,
+        "choices": [{"index": 0, "message": {"role": "assistant", "content": text.strip()}, "finish_reason": finish_reason}],
+        "usage": {"prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens, "total_tokens": prompt_tokens + completion_tokens},
+    }
+
+
+@app.get("/health")
+def health() -> dict:
+    ready = state["model"] is not None
+    info = {"status": "ready" if ready else "loading", "model": MODEL_ID, "device": state["device"], "load_seconds": state["load_seconds"]}
+    if ready and torch.cuda.is_available():
+        info["gpu_memory_mib"] = round(torch.cuda.memory_allocated(0) / 2**20)
+    return info
+
+
+@app.get("/v1/models", dependencies=[Depends(require_key)])
+def list_models() -> dict:
+    return {"object": "list", "data": [{"id": MODEL_ID, "object": "model", "created": state["loaded_at"], "owned_by": "tubitak-bilgem"}]}
+
+
+@app.post("/v1/chat/completions", dependencies=[Depends(require_key)])
+async def chat_completions(req: ChatRequest) -> dict:
+    if state["model"] is None:
+        raise HTTPException(status_code=503, detail="Model henüz yükleniyor")
+    if req.stream:
+        raise HTTPException(status_code=400, detail="Bu sunucu stream=true desteklemiyor")
+    if not req.messages:
+        raise HTTPException(status_code=400, detail="messages boş olamaz")
+    return await run_in_threadpool(generate, req)
+
+
+if __name__ == "__main__":
+    uvicorn.run(app, host=HOST, port=PORT, log_level="info")
