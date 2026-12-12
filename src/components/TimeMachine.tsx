@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, History, Minus } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, History, Minus, Pause, Play } from "lucide-react";
 import { useState } from "react";
 import InfoTip from "@/components/InfoTip";
 import { useInk } from "@/lib/theme";
+import { useYearPlayer } from "@/lib/useYearPlayer";
 import { RISK_KEYS, RISK_META, TODAY_YEAR, YEAR_MAX, YEAR_MIN, dataQuality, eraOf, scoreBand, scoreForYear } from "@/lib/climateEngine";
 import type { CityAnalysis, PathKey, TimeState } from "@/lib/types";
 
@@ -45,6 +46,7 @@ function ScoreTile({ title, year, score, highlight }: { title: string; year: num
 export default function TimeMachine({ analysis, time, onYearChange, onYearCommit, onPathChange }: Props) {
   const [compareYear, setCompareYear] = useState(YEAR_MIN);
   const ink = useInk();
+  const player = useYearPlayer(time.year, onYearChange, onYearCommit);
 
   const selected = scoreForYear(analysis, time.year, time.path);
   const compared = scoreForYear(analysis, compareYear, time.path);
@@ -100,6 +102,14 @@ export default function TimeMachine({ analysis, time, onYearChange, onYearCommit
 
       {/* Tek kontrol satırı: yıl · kaydırıcı · hızlı yıllar */}
       <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-4">
+        <button
+          onClick={player.toggle}
+          aria-label={player.playing ? "Animasyonu durdur" : "Yılları oynat"}
+          title={player.playing ? "Durdur" : "Yılları oynat"}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-emerald-500/50 bg-emerald-500/10 text-emerald-300 transition hover:bg-emerald-500/20"
+        >
+          {player.playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+        </button>
         <div className="min-w-[120px]">
           <div className="font-mono text-5xl font-black leading-none text-white">{time.year}</div>
           <div className="mt-1.5 text-xs font-semibold text-amber-300">{eraOf(time.year)}</div>
@@ -112,7 +122,10 @@ export default function TimeMachine({ analysis, time, onYearChange, onYearCommit
             max={YEAR_MAX}
             step={1}
             value={time.year}
-            onChange={(e) => onYearChange(Number(e.target.value))}
+            onChange={(e) => {
+              player.stop();
+              onYearChange(Number(e.target.value));
+            }}
             onPointerUp={onYearCommit}
             onKeyUp={onYearCommit}
             aria-label="Yıl seç"
@@ -130,6 +143,7 @@ export default function TimeMachine({ analysis, time, onYearChange, onYearCommit
             <button
               key={y}
               onClick={() => {
+                player.stop();
                 onYearChange(y);
                 onYearCommit();
               }}
