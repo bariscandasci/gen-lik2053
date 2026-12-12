@@ -1,4 +1,5 @@
 import { SCENARIO_CLIMATE } from "@/lib/climateEngine";
+import { GLOBAL_EVENTS, PROVINCE_HISTORY } from "@/data/provinceHistory";
 import type { CityAnalysis, CityHistory, HistoryEvent, ObservedSeries, TimelinePoint, TimelineSummary } from "@/lib/types";
 
 /* ------------------------------------------------------------------ */
@@ -10,12 +11,13 @@ const ERA_YEARS = [1453, 1940, 2026, 2053];
 const ERA_POS = [0, 40, 75, 100];
 
 export const ERAS = [
-  { from: 1453, to: 1940, label: "Tarihsel Dönem", sub: "Küçük Buzul Çağı · sanayi öncesi baz çizgisi" },
-  { from: 1940, to: 2026, label: "Modern Gözlem", sub: "ERA5 yeniden analiz (Open-Meteo Historical)" },
+  { from: 1453, to: 1940, label: "Tarihsel Dönem", sub: "Tarihsel yeniden yapılandırma · 15.–19. yy Küçük Buzul Çağı" },
+  { from: 1940, to: 2026, label: "ERA5 Yeniden Analiz", sub: "Open-Meteo Historical (doğrudan il istasyonu ölçümü değil)" },
   { from: 2026, to: 2053, label: "CMIP6 Projeksiyon", sub: "SSP5-8.5 vs. Net Sıfır + uyum planı" },
 ];
 
 export function yearToPos(year: number) {
+  if (year <= ERA_YEARS[0]) return ERA_POS[0];
   for (let i = 0; i < ERA_YEARS.length - 1; i++) {
     if (year <= ERA_YEARS[i + 1]) {
       const t = (year - ERA_YEARS[i]) / (ERA_YEARS[i + 1] - ERA_YEARS[i]);
@@ -60,17 +62,31 @@ function globalHistoricAnomaly(year: number) {
   return GLOBAL_KNOTS[GLOBAL_KNOTS.length - 1][1];
 }
 
+export const NO_LOCAL_HISTORY_PROFILE =
+  "Bu il için yerel tarihsel olay henüz eklenmedi; yalnızca küresel iklim referansları gösterilir. Sanayi öncesi baz çizgisi, küresel yeniden yapılandırmanın enleme göre bölgesel katsayıyla ölçeklenmesidir; dayanıklılık endeksi yalnızca iklim ve kentleşme trendini yansıtır.";
+
 export function genericHistory(lat: number): CityHistory {
   const absLat = Math.abs(lat);
   return {
     regionalFactor: absLat < 23 ? 0.85 : absLat < 45 ? 1.3 : 1.5,
     baseScore: 70,
-    profile:
-      "Sanayi öncesi iklim baz çizgisi: küresel Küçük Buzul Çağı yeniden yapılandırması enleme göre bölgesel katsayıyla ölçeklenmiştir. Bu nokta için tarihsel afet kaydı bulunmadığından dayanıklılık endeksi yalnızca iklim ve kentleşme trendini yansıtır.",
-    events: [
-      { year: 1850, title: "Sanayi Devrimi: sanayi öncesi baz çizgisinin sonu", kind: "marker", delta: 0 },
-      { year: 1960, title: "Küresel kentleşme ivmesi", kind: "pressure", delta: 6 },
-    ],
+    profile: NO_LOCAL_HISTORY_PROFILE,
+    events: [],
+  };
+}
+
+/**
+ * Seçili ilin tarihçesi: ilin yerel olayları + tüm illerde ortak küresel referanslar.
+ * Hazır şehirlerin katsayı ve baz skoru korunur; yerel olaylar `PROVINCE_HISTORY`'den gelir.
+ */
+export function historyFor(province: string | null | undefined, lat: number, base?: CityHistory): CityHistory {
+  const root = base ?? genericHistory(lat);
+  const local = province ? PROVINCE_HISTORY[province] : undefined;
+  const events = [...(local?.events ?? []), ...GLOBAL_EVENTS].sort((a, b) => a.year - b.year);
+  return {
+    ...root,
+    profile: local?.profile ?? (local ? root.profile : base ? root.profile : NO_LOCAL_HISTORY_PROFILE),
+    events,
   };
 }
 
@@ -193,7 +209,7 @@ function rollingMean(values: number[], window: number) {
 /* ------------------------------------------------------------------ */
 
 function eventEffect(e: HistoryEvent, year: number) {
-  if (year < e.year) return 0;
+  if (year < e.year || e.year < 1453) return 0; // endeks 1453'te başlar; öncesi yalnızca bağlam
   const dt = year - e.year;
   switch (e.kind) {
     case "infra":
@@ -255,7 +271,7 @@ export function buildTimeline(a: CityAnalysis, history: CityHistory, observed: O
 
   const histYears = new Set<number>();
   for (let y = 1453; y < 1940; y += 10) histYears.add(y);
-  history.events.filter((e) => e.year < 1940).forEach((e) => histYears.add(e.year));
+  history.events.filter((e) => e.year >= 1453 && e.year < 1940).forEach((e) => histYears.add(e.year));
 
   const points: TimelinePoint[] = [];
   [...histYears].sort((x, y) => x - y).forEach((year) => {

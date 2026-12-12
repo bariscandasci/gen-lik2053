@@ -56,19 +56,7 @@ export const PRESET_CITIES: PresetCity[] = [
       baseScore: 60,
       profile:
         "Küçük Buzul Çağı'nda (yaklaşık 1550–1850) Haliç ve Boğaz birkaç kez dondu; 1509 ve 1766 depremleri su yollarını yıktı. Vakıf su yolları, bentler ve bostanlar bu afetleri dengeleyen tarihsel yeşil-mavi altyapıydı.",
-      events: [
-        { year: 1453, title: "Fetih: Bizans surları ve sarnıçları devralındı", kind: "marker", delta: 0 },
-        { year: 1509, title: "Kıyamet-i Suğra depremi ve tsunami", kind: "disaster", delta: 14 },
-        { year: 1563, title: "Kırkçeşme Su Yolu (Mimar Sinan) – vakıf su altyapısı", kind: "infra", delta: 8 },
-        { year: 1621, title: "Küçük Buzul Çağı: Haliç ve Boğaz dondu", kind: "disaster", delta: 9 },
-        { year: 1660, title: "Büyük İstanbul Yangını", kind: "disaster", delta: 8 },
-        { year: 1732, title: "Taksim Maksemi ve Belgrad Ormanı bentleri", kind: "infra", delta: 6 },
-        { year: 1766, title: "1766 depremi: su yolları hasar gördü", kind: "disaster", delta: 10 },
-        { year: 1883, title: "Terkos su şebekesi", kind: "infra", delta: 5 },
-        { year: 1955, title: "Plansız kentleşme, dere yataklarında yapılaşma", kind: "pressure", delta: 12 },
-        { year: 2009, title: "Ayamama seli (31 can kaybı)", kind: "disaster", delta: 6 },
-        { year: 2021, title: "Baraj doluluğu %20'nin altına düştü", kind: "disaster", delta: 5 },
-      ],
+      events: [], // yerel olaylar src/data/provinceHistory.ts içinde
     },
     hotspots: [
       {
@@ -166,13 +154,7 @@ export const PRESET_CITIES: PresetCity[] = [
       baseScore: 70,
       profile:
         "Sanayi öncesi Akdeniz iklim baz çizgisi: Küçük Buzul Çağı'nda Anadolu'yu vuran 1590'lar kuraklığı dışında ılıman. Düden kaynaklı su arkları kenti yüzyıllarca besledi; 1960 sonrası turizm kentleşmesi kıyıyı ve ısı yükünü değiştirdi.",
-      events: [
-        { year: 1453, title: "Kaleiçi liman surları", kind: "marker", delta: 0 },
-        { year: 1591, title: "Anadolu Büyük Kuraklığı (Küçük Buzul Çağı)", kind: "disaster", delta: 8 },
-        { year: 1650, title: "Düden kaynaklı kent su arkları", kind: "infra", delta: 5 },
-        { year: 1965, title: "Turizm kentleşmesi ve kıyı yapılaşması", kind: "pressure", delta: 10 },
-        { year: 2021, title: "Manavgat orman yangınları", kind: "disaster", delta: 7 },
-      ],
+      events: [], // yerel olaylar src/data/provinceHistory.ts içinde
     },
     hotspots: [
       {
@@ -267,14 +249,7 @@ export const PRESET_CITIES: PresetCity[] = [
       baseScore: 76,
       profile:
         "Sanayi öncesi Batı Karadeniz iç kesim baz çizgisi. 1590'lar kuraklığı dışında vadi içi konak mimarisi (avlu, havalandırma, taş kanallar) iklime uyumu sağladı; 1939'da açılan demir-çelik fabrikası ısı ve hava kalitesi yükünü artırdı.",
-      events: [
-        { year: 1453, title: "Zalifre (Safranbolu) kervan yolu yerleşimi", kind: "marker", delta: 0 },
-        { year: 1591, title: "Anadolu Büyük Kuraklığı (Küçük Buzul Çağı)", kind: "disaster", delta: 8 },
-        { year: 1650, title: "Safranbolu konakları: avlu, havalandırma, taş kanallar", kind: "infra", delta: 6 },
-        { year: 1939, title: "Karabük Demir-Çelik Fabrikası açıldı", kind: "pressure", delta: 8 },
-        { year: 1994, title: "Safranbolu UNESCO Dünya Mirası", kind: "infra", delta: 3 },
-        { year: 2021, title: "Batı Karadeniz selleri", kind: "disaster", delta: 6 },
-      ],
+      events: [], // yerel olaylar src/data/provinceHistory.ts içinde
     },
     hotspots: [
       {
@@ -371,13 +346,7 @@ export const PRESET_CITIES: PresetCity[] = [
       baseScore: 68,
       profile:
         "Sanayi öncesi İç Anadolu bozkır baz çizgisi. 1590'lar kuraklığı kenti vurdu; 1923'te başkent oluşuyla nüfus ve geçirimsiz yüzey hızla büyüdü. Çubuk Barajı (1936) suyu güvenceye aldı, ancak 2007–08 kuraklığı bozkır kentinin su kırılganlığını gösterdi.",
-      events: [
-        { year: 1453, title: "Ankara Kalesi çevresinde vadi yerleşimi ve kervan ticareti", kind: "marker", delta: 0 },
-        { year: 1591, title: "Anadolu Büyük Kuraklığı (Küçük Buzul Çağı)", kind: "disaster", delta: 8 },
-        { year: 1923, title: "Başkent oluşu: hızlı nüfus ve yapılaşma artışı", kind: "pressure", delta: 6 },
-        { year: 1936, title: "Çubuk Barajı: kent içme suyu güvencesi", kind: "infra", delta: 8 },
-        { year: 2007, title: "2007–08 kuraklığı ve su kısıtları", kind: "disaster", delta: 7 },
-      ],
+      events: [], // yerel olaylar src/data/provinceHistory.ts içinde
     },
     hotspots: [
       {
@@ -472,13 +441,7 @@ export const PRESET_CITIES: PresetCity[] = [
       baseScore: 70,
       profile:
         "Sanayi öncesi Ege kıyı baz çizgisi: ılıman, kışları yağışlı. 1688 depremi kenti vurdu; 20. yüzyılda körfez dolgusu ve sanayi kıyı hattını değiştirdi. Tahtalı Barajı (1996) su arzını güçlendirdi; 2020 depremi ve tsunamisi kıyı kırılganlığını yeniden hatırlattı.",
-      events: [
-        { year: 1453, title: "Smyrna/İzmir körfez limanı ve Kemeraltı ticaret hattı", kind: "marker", delta: 0 },
-        { year: 1688, title: "1688 İzmir depremi", kind: "disaster", delta: 9 },
-        { year: 1950, title: "Körfez dolgusu ve sanayi kıyı hattı", kind: "pressure", delta: 8 },
-        { year: 1996, title: "Tahtalı Barajı: kent su güvencesi", kind: "infra", delta: 7 },
-        { year: 2020, title: "Seferihisar depremi ve küçük tsunami", kind: "disaster", delta: 6 },
-      ],
+      events: [], // yerel olaylar src/data/provinceHistory.ts içinde
     },
     hotspots: [
       {
@@ -572,14 +535,8 @@ export const PRESET_CITIES: PresetCity[] = [
       regionalFactor: 1.2,
       baseScore: 72,
       profile:
-        "Sanayi öncesi Doğu Karadeniz nemli kıyı baz çizgisi. Yamaç ormanları ve dere kuşağı kenti yüzyıllarca korudu; 20. yüzyıl ortasından itibaren yamaç yapılaşması, dere ıslahı ve kıyı dolgusu taşkın ve heyelan riskini artırdı.",
-      events: [
-        { year: 1453, title: "Trabzon: Karadeniz ticaret limanı ve kale kenti", kind: "marker", delta: 0 },
-        { year: 1591, title: "Anadolu Büyük Kuraklığı (Küçük Buzul Çağı)", kind: "disaster", delta: 5 },
-        { year: 1970, title: "Kıyı yolu ve dolgu yapılaşması", kind: "pressure", delta: 8 },
-        { year: 2000, title: "Yamaç yapılaşması ve dere yatağı daralması", kind: "pressure", delta: 5 },
-        { year: 2010, title: "2010'ların Doğu Karadeniz sağanak ve heyelanları", kind: "disaster", delta: 7 },
-      ],
+        "Sanayi öncesi Doğu Karadeniz nemli kıyı baz çizgisi. Trabzon 1461'de Osmanlı yönetimine geçti; 1591–1596 kuraklığı bölgesel bir olaydır ve kentte ölçülmüş yerel sıcaklık olayı olarak sunulmaz. 1970 imar planı sonrası yapılaşma ve kıyı dolgusu konusu için tarihi doğrulanmış yerel taşkın ve heyelan olayları eklenene kadar yalnızca kaynaklı kartlar gösterilir.",
+      events: [], // yerel olaylar src/data/provinceHistory.ts içinde
     },
     hotspots: [
       {
@@ -673,14 +630,8 @@ export const PRESET_CITIES: PresetCity[] = [
       regionalFactor: 1.4,
       baseScore: 66,
       profile:
-        "Sanayi öncesi İç Anadolu kapalı havza baz çizgisi: yarı kurak, kapalı su toplama alanı. 1590'lar kuraklığı bölgeyi vurdu; Selçuklu ve Osmanlı kanalları yüzyıllarca idare etti. 20. yüzyılın ikinci yarısında kuyu sulaması yeraltı suyunu hızla düşürdü, obruklar çoğaldı.",
-      events: [
-        { year: 1453, title: "Konya Ovası: bozkırın tahıl ambarı ve Selçuklu kanal mirası", kind: "marker", delta: 0 },
-        { year: 1591, title: "Anadolu Büyük Kuraklığı (Küçük Buzul Çağı)", kind: "disaster", delta: 9 },
-        { year: 1965, title: "Konya Ovası'nda kuyu sulamasının yaygınlaşması", kind: "pressure", delta: 9 },
-        { year: 2008, title: "Karapınar ve çevresinde obruk oluşumlarının artması", kind: "disaster", delta: 6 },
-        { year: 2021, title: "2021 Türkiye kuraklığı", kind: "disaster", delta: 7 },
-      ],
+        "Sanayi öncesi İç Anadolu kapalı havza baz çizgisi: yarı kurak, kapalı su toplama alanı. Selçuklu döneminde Meram Çayı'ndan beslenen kanallar kenti besledi; 1591–1596 kuraklığı bölgeseldir. 1960'lardan itibaren kuyu sulaması yaygınlaştı ve 2006–2008 arasında Karapınar çevresinde obruk oluşumları arttı.",
+      events: [], // yerel olaylar src/data/provinceHistory.ts içinde
     },
     hotspots: [
       {
@@ -775,12 +726,7 @@ export const PRESET_CITIES: PresetCity[] = [
       baseScore: 69,
       profile:
         "Sanayi öncesi Doğu Akdeniz kıyı ve Asi vadisi baz çizgisi. Titus Tüneli taşkın ve çökelti yönetiminde erken bir mühendislik örneğidir; 1872 depremi kenti yıktı, 1970'te Amik Gölü kurutuldu ve 2023 depremleri kentin yeniden yapılandırılmasını zorunlu kıldı.",
-      events: [
-        { year: 1453, title: "Antakya: Asi Nehri vadisinde tarihî kent ve ticaret yolu", kind: "marker", delta: 0 },
-        { year: 1872, title: "1872 Antakya depremi", kind: "disaster", delta: 8 },
-        { year: 1970, title: "Amik Gölü'nün kurutulması", kind: "pressure", delta: 6 },
-        { year: 2023, title: "Kahramanmaraş depremleri ve kentin yeniden yapılanması", kind: "disaster", delta: 12 },
-      ],
+      events: [], // yerel olaylar src/data/provinceHistory.ts içinde
     },
     hotspots: [
       {

@@ -52,7 +52,7 @@ Tek ekranlık bir **Komuta Merkezi**, iklim riskini ölçmekten bunu bir **İkli
 | **XAI Skor Motoru + Savunma Planı** | 0–100 Dayanıklılık Skoru, 5 alt riskin (sıcak, sel, kuraklık, rüzgar, **hava kirliliği**) ağırlıklı katkısı, iklim normali/canlı sinyal ayrıştırması, tarihsel ilhamlı 3 maddelik eylem planı, SKH/Yeşil YZ etiketleri, maddelerin puan katkısı ve bütçe tutarı |
 | **İklim Uyum Proje Bütçesi** | **$10M – $150M** kaydırıcı, YZ bütçe optimizatörü, canlı **önlenen hasar / ROI (1$ = X$)**, yıllık su (m³) ve CO₂ (t) etkisi, kazanılan dayanıklılık puanı |
 | **Nokta Atışı Mikro Bölge Hedefleme** | Her şehrin en kritik 3 mikro bölgesi, bölgeye özgü mühendislik müdahalesi, Faz-1 bütçe payı ve "Haritada göster" |
-| **600 Yıllık İklim & Dayanıklılık Eğrisi** | 1453–2053: tarihsel dönem (Küçük Buz Çağı, afetler, vakıf su altyapısı), 1940–2025 **ERA5 gözlemi** ve 2026–2053 SSP5-8.5 / SurHattı Planı projeksiyonu |
+| **600 Yıllık İklim & Dayanıklılık Eğrisi** | 1453–2053: tarihsel yeniden yapılandırma, 1940–2025 **ERA5 yeniden analizi** ve 2026–2053 SSP5-8.5 / SurHattı Planı projeksiyonu; il'e özgü kaynaklı olay kartları ve 8 küresel referans (bkz. *Tarihsel olaylar*) |
 | **Şehir Karşılaştırma Arenası** | İki şehir (varsayılan **İstanbul vs. Ankara**) için 5 eksenli **Radar Grafiği** ve 2026 → 2053 **Dayanıklılık Projeksiyon Eğrisi** |
 | **Proje Teklif Özeti** | Tek tıkla kurumsal fizibilite özeti; panoya kopyalanabilir ve yazdırılabilir / PDF |
 
@@ -524,7 +524,7 @@ Projeksiyon eğrisi 2026 ile 2053 arasında 3 yıllık adımlarla çizilir. Her 
 
 Çapalar literatürdeki eğilimlerin yuvarlanmış hâlidir; 1850 öncesi belirsizlik yüksektir ve arayüzde bu şekilde etiketlenir. 2026 ve 2053 uçları hazır senaryo skorlarıyla (seçili proje bütçesi dahil) birebir aynıdır.
 
-Aşağıdaki **600 Yıllık İklim & Dayanıklılık Eğrisi** paneli farklı bir yöntemdir: ERA5 gözlemi ve şehre özel tarihsel olay kayıtlarına dayanır. Zaman Makinesi ise tüm panoyu (harita, skor, radar, plan) seçilen yıla göre değiştiren iklim fiziği kaymasıdır. Geçmiş yıllarda iki panelin skorları birebir aynı çıkmaz; seçilen yıl 600 yıllık eğride dikey çizgiyle işaretlenir.
+Aşağıdaki **600 Yıllık İklim & Dayanıklılık Eğrisi** paneli farklı bir yöntemdir: ERA5 yeniden analizi ve il'e özgü tarihsel olay kayıtlarına dayanır. Zaman Makinesi ise tüm panoyu (harita, skor, radar, plan) seçilen yıla göre değiştiren iklim fiziği kaymasıdır. Geçmiş yıllarda iki panelin skorları birebir aynı çıkmaz; seçilen yıl 600 yıllık eğride dikey çizgiyle işaretlenir.
 
 ---
 
@@ -725,3 +725,14 @@ Plan kartındaki her eylem, ilgili SKH hedefi ve Yeşil YZ bağlantısıyla etik
 ---
 
 **Veri ve atıflar:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0) · Esri World Imagery / Light Gray / Dark Gray altlıkları · geoBoundaries (il ve ülke sınırları, CC BY 4.0) · Natural Earth · cihadturhan/tr-geojson · AWS / Mapzen arazi verisi · ERA5 (Copernicus / ECMWF) · WMO iklim normalleri · WRI Aqueduct · IPCC AR6 · PAGES 2k · GCA *Adapt Now*.
+
+
+## Tarihsel olaylar (600 yıllık eğri)
+
+Olaylar `src/data/provinceHistory.ts` içindedir; ekibin sağladığı *iklim_tarihsel_olaylar_birlesik.pdf* ve *sehir_bilgiler* dosyalarından derlenmiştir.
+
+- **Kapsam:** Toplam 40 il için yerel olaylar (İstanbul, İzmir, Karabük, Konya, Trabzon ve PDF'teki 35 il); diğer illerde yalnızca küresel referanslar gösterilir ("yerel olay henüz eklenmedi" uyarısıyla). Yeni il eklemek için `PROVINCE_HISTORY`'ye kayıt yeterlidir.
+- **Küresel referanslar (8):** ~1750 sanayileşme, 1850–1900 sanayi öncesi referans, 1940 ERA5, 1958 CO₂ (Mauna Loa), 1988 IPCC, 1992 BMİDÇS, 1997 Kyoto, 2015 Paris. Tüm illerde ve haritadan seçilen noktalarda görünür, numarasızdır.
+- **Dil kuralları:** 1940 sonrası çizgi "gözlem" değil "ERA5 yeniden analizi"; 1453–1939 ölçüm değil tarihsel yeniden yapılandırma; 2053 senaryodur. Küçük Buzul Çağı için tek yıl veya sıcaklık değeri verilmez. Bölgesel olaylar (ör. 1591–1596 kuraklığı) yerel ölçüm gibi sunulmaz.
+- **Kaynaklar:** Her olay en az bir kaynak taşır. Bağlantısı olmayanlar "bağlantı eklenecek" diye işaretlenir. Tüm liste `/kaynaklar` sayfasındadır; bilerek eklenmeyen kartlar (`EXCLUDED_EVENTS`) ve nedenleri de orada.
+- **Endeks:** Olayların `kind`/`delta` değerleri anlatı tabanlı tarihsel dayanıklılık endeksi için ekip varsayımıdır, ölçüm değildir. 1453 öncesi olaylar grafikte sol kenarda gösterilir, endekse girmez.

@@ -57,8 +57,8 @@ function buildPlainText(
     ...(Object.keys(RISK_META) as (keyof typeof RISK_META)[]).map((k) => `- ${RISK_META[k].label}: ${n(a.scenarios["2026"].risks[k].value)}/100`),
     "",
     "3. 600 YILLIK TREND ANALİZİ (1453–2053)",
-    `- Küçük Buzul Çağı dibi: ${s.liaMin.year}, ${signed(s.liaMin.value)}°C (1850–1900'e göre)`,
-    `- 1453'ten bugüne ısınma: ${signed(s.warmingSince1453)}°C; 1940'tan bugüne: ${signed(s.warmingSince1940)}°C (${s.source === "era5" ? "ERA5 gözlemi" : "trend modeli"})`,
+    `- Küçük Buzul Çağı (15.–19. yüzyıllar): bölgesel soğuma ve iklim değişkenliği; tarihsel yeniden yapılandırma, tek yıl ya da sıcaklık değeri verilmez`,
+    `- 1453'ten bugüne yaklaşık ısınma: ${signed(s.warmingSince1453)}°C (tarihsel yeniden yapılandırma, kesin ölçüm değil); 1940'tan bugüne: ${signed(s.warmingSince1940)}°C (${s.source === "era5" ? "ERA5 yeniden analizi" : "trend modeli"})`,
     `- Ekstrem yağış endeksi 1940'tan beri ${pct(s.rainChangeSince1940)}`,
     `- 2053: SSP5-8.5 ${signed(s.crisis2053)}°C, Net Sıfır ${signed(s.plan2053)}°C`,
     `- ${history.profile}`,
@@ -343,11 +343,11 @@ export default function ProposalModal({ analysis: a, history, summary, green, pe
           <Section no={3} title="600 Yıllık Trend Analizi (1453–2053)">
             <ul className="list-disc space-y-1 pl-5">
               <li>
-                Küçük Buzul Çağı dibi {summary.liaMin.year} yılında {signed(summary.liaMin.value)}°C (1850–1900 ortalamasına göre).
+                Küçük Buzul Çağı (15.–19. yüzyıllar): bölgesel soğuma ve iklim değişkenliği; tarihsel yeniden yapılandırmadır, tek yıl ya da sıcaklık değeri verilmez.
               </li>
               <li>
-                1453&apos;ten bugüne {signed(summary.warmingSince1453)}°C; 1940&apos;tan bugüne {signed(summary.warmingSince1940)}°C ısınma (
-                {summary.source === "era5" ? "ERA5 gözlemi" : "trend modeli"}). Ekstrem yağış endeksi {pct(summary.rainChangeSince1940)}.
+                1453&apos;ten bugüne yaklaşık {signed(summary.warmingSince1453)}°C (tarihsel yeniden yapılandırma, kesin ölçüm değil); 1940&apos;tan bugüne {signed(summary.warmingSince1940)}°C ısınma (
+                {summary.source === "era5" ? "ERA5 yeniden analizi" : "trend modeli"}). Ekstrem yağış endeksi {pct(summary.rainChangeSince1940)}.
               </li>
               <li>
                 2053 projeksiyonu: SSP5-8.5 ile {signed(summary.crisis2053)}°C, Net Sıfır yolunda {signed(summary.plan2053)}°C.

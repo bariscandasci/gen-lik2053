@@ -42,68 +42,12 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
     caveat: "Kaynaklar arasında sarnıçların 'terk edildiği' ile 'bir süre kullanıldığı' görüşleri var; fetih sonrası su yönetimi ayrıca doğrulanmalı.",
     image: { file: "Theodosian Walls in Constantinople 2.jpg", caption: "İstanbul'un Theodosius (kara) surları", license: "Kamu malı", credit: "Wikimedia Commons" },
   },
-  "antalya:1650": {
-    cause: "Kent su ihtiyacını Düden kaynakları (Kırkgöz, Pınarbaşı) ve çevresindeki akarsulardan karşılıyordu.",
-    purpose: "Antalya Büyükşehir yayınında 'kentin tatlı su ihtiyacının Düden'den yapılan su kemerleriyle karşılandığı' bazı kaynaklara göre belirtiliyor.",
-    needs: ["Kaynak suyunun korunması", "Kanal ve kemer bakımı", "Şehre dağıtım için çeşme ağı"],
-    sources: ["ev-antalya-selale", "ev-wiki-duden"],
-    caveat: "Bu bilgi bir iddia olarak aktarılıyor; 1650 tarihi ve kemerlerin ayrıntıları kaynaklarda doğrulanamadı. Modern şebekeli su ise Mutasarrıf Hilmi Bey dönemine kadar gidiyor.",
-  },
-  "antalya:1965": {
-    cause: "Turizm işlevi 1950'lerden sonra öne çıktı; kıyıda turizm planlaması (Güney Antalya Turizm Gelişim Projesi) başladı.",
-    purpose: "Küçük bir sahil kenti, Türkiye ortalamasının çok üzerinde bir hızla büyüdü. Kıyı yapılaşması ve altyapı sorunları özellikle 1980'den sonra arttı.",
-    needs: ["Kıyı yapılaşması için sınır ve emsal kuralları", "Su, atık su ve ulaşım altyapısı", "Turizm yoğunluğuna göre sıcak/kuraklık planlaması"],
-    sources: ["ev-itu-antalya-turizm"],
-    caveat: "1960'lardaki nüfus ve plan verileri bulunamadı; yoğun yapılaşma asıl olarak 1980'ler sonrasında anlatılıyor.",
-  },
-  "karabuk:1453": {
-    cause: "Safranbolu, İç Anadolu ile Batı Karadeniz'i bağlayan kervan yolu üzerinde bir duraktı; kayalık yamaçlar kışın sert rüzgârdan korudu.",
-    purpose: "Yol üstü konumu, çarşı ve konak mimarisinin gelişmesini sağladı.",
-    needs: ["Kervan ticareti için han ve konaklama", "Yamaçta su ve drenaj", "Kuşatıcı kayaların sağladığı rüzgâr korumasının sürmesi"],
-    sources: ["ev-ktb-safranbolu"],
-    caveat: "'Zalifre' adı ve 1453 civarındaki kuruluş ayrıntıları doğrulanamadı; kervan yolu bilgisi genel anlatımdır.",
-  },
   "karabuk:1650": {
     cause: "Yerleşim iki iklimin (Karadeniz ve İç Anadolu) kesiştiği vadide kuruldu: yazlar sıcak, kışlar soğuk.",
     purpose: "Evler avlu etrafında kuruldu; mevsime göre farklı katlardaki odalar kullanıldı. Cumba gibi çıkmalar doğal havalandırma ve ışık sağladı; evler yazın serin, kışın sıcak tutuyor.",
     needs: ["Doğal havalandırma ve gölgeleme", "Kalın, yalıtımlı duvar ve malzeme", "Geleneksel yapının bakımı"],
     sources: ["ev-ktb-safranbolu-evleri", "ev-mdpi-safranbolu-iklim"],
     caveat: "Evlerin çoğu 19. yüzyıla tarihleniyor; 17. yüzyıl ve 'taş kanallar' ayrıntısı doğrulanamadı.",
-  },
-  "ankara:1453": {
-    cause: "Ankara, tiftik keçisi yününden sof üretiminde 15. yüzyıldan itibaren uzmanlaştı; Selçuklu–Osmanlı 'Kral Yolu' ve ipek yolu kolu şehirden geçiyordu.",
-    purpose: "Ankara, 14. yüzyıldan beri ticaret şehriydi; sof 15.–16. yüzyıllarda en önemli ticaret malıydı.",
-    needs: ["Hayvancılık için mera ve su", "Kervan yolu için han ve güvenlik", "Atölye üretimi için su"],
-    sources: ["ev-ankara-sof", "ev-yeniankara-ticaret"],
-    caveat: "Kalenin 15. yüzyıl yapısı ve vadi yerleşimi için somut kaynak bulunamadı.",
-  },
-  "izmir:1453": {
-    cause: "15. yüzyıl ortasına kadar kalıcı Türk hâkimiyeti sağlanamadı; kent Bizans, beylikler ve Avrupa ticaret kolonilerinin elinde zayıfladı.",
-    purpose: "16. yüzyıl başında küçük bir sahil kasabasıydı; 17. yüzyılda hilal biçimli iç liman ve çarşı çevresinde ticaret yeniden güçlendi.",
-    needs: ["Güvenli liman ve rıhtım", "Çarşı ve han yapıları", "Körfez ticaretine uygun depolama"],
-    sources: ["ev-izmir-tarihi"],
-    caveat: "Kemeraltı'nın fiziksel gelişimi 17. yüzyıldan sonraya ait; 1453'te çarşı yoktu. Gediz'in limana etkisi bulunamadı.",
-  },
-  "trabzon:1453": {
-    cause: "Trabzon, doğu Karadeniz'in birkaç güvenli doğal limanından biri ve Erzurum–Tebriz yolunun denize bağlandığı noktaydı.",
-    purpose: "15 Ağustos 1461'de Fatih Sultan Mehmed tarafından alınıp sancak yapıldı; liman Osmanlı ticaret sistemine katıldı.",
-    needs: ["Liman ve kale bakımı", "Dağ yolu bağlantısı", "Derelerin geçilmesi için köprüler"],
-    sources: ["ev-kure-trabzon", "ev-iae-trabzon"],
-    caveat: "1453 değil, 1461 olayıdır. Derelerin şehir planındaki rolü kaynaklarda bulunamadı.",
-  },
-  "konya:1453": {
-    cause: "Konya Ovası su yönünden fakirdi; Beyşehir ve Suğla göl sistemi ile Çarşamba Çayı ova için ana su kaynaklarıydı.",
-    purpose: "Ova tahıl üretimiyle bilinir; sulama projesi (kanal ve köprülerle suyun yönü değiştirilmesi) II. Abdülhamid döneminde hayata geçirildi.",
-    needs: ["Kanal ve bent bakımı", "Suyun kaybolmasını önleyen yönlendirme", "Kuraklık yıllarında su dağıtım düzeni"],
-    sources: ["ev-selcuk-konya-sulama", "ev-wiki-konya-plain"],
-    caveat: "Selçuklu kanallarına dair kaynak bulunamadı; kaynaklar 19.–20. yüzyıl sulama projesini anlatıyor.",
-  },
-  "hatay:1453": {
-    cause: "Antakya, Asi Nehri vadisinde, Habib-i Neccar (Silpius) Dağı yamacında karstik kaynakların yoğun olduğu alanda kuruldu.",
-    purpose: "Antakya 1517'de Osmanlı topraklarına katıldı; Anadolu ile Mezopotamya arasında köprü, İpek Yolu ve hac yolu üzerinde bir ticaret şehriydi.",
-    needs: ["Kaynak suyu ve şehir su dağıtımı", "Han ve kervan güvenliği", "Fay hattına yakın yerleşimde yapı güvenliği"],
-    sources: ["ev-wiki-antakya", "ev-belleten-antakya"],
-    caveat: "15. yüzyıla özgü ticaret ve su altyapısı bulunamadı; bilgi genel Osmanlı dönemine aittir.",
   },
 
   // ───── İstanbul ─────
@@ -185,15 +129,6 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
   },
 
   // ───── Antalya ─────
-  "antalya:1453": {
-    cause: "Kaleiçi'ndeki doğal liman, kenti Akdeniz ticaretine bağlayan hayat damarıydı; limanı ve yerleşimi koruyan iki sur hattı vardı.",
-    purpose: "Limanın 2. yüzyıl M.Ö.'den 20. yüzyıl sonlarına kadar kentin ana limanı olarak kullanıldığı aktarılıyor.",
-    needs: ["Liman ve sur bakımı", "Deniz ticareti için güvenli demirleme", "Kıyıdaki yapıların deniz seviyesi ve dalga etkisine dayanıklılığı"],
-    sources: ["ev-lp-harbour", "ev-turkisharch-antalya"],
-    caveat: "1453 tarihine özgü bir olay değil; çizelgede dönemin işaretidir.",
-    image: { file: "Antalya Bucht.jpg", caption: "Kaleiçi Marina bugün (tarihî limanın yerinde)", license: "CC BY-SA 4.0", credit: "Wikimedia Commons katkıcısı (adı dosya sayfasında)" },
-  },
-  "antalya:1591": DROUGHT_1591("Antalya", "Antalya'ya özgü yerel kayıt bu çalışmada ayrıca doğrulanmadı."),
   "antalya:2021": {
     cause: "28 Temmuz 2021'de Manavgat'ta birden çok noktada başlayan yangın; kuru yakıt, sıcak ve rüzgâr yayılmayı hızlandırdı, insan faktörü etkili oldu.",
     purpose: "Yaklaşık 55–60 bin hektar orman yandı; kontrol yaklaşık 10 gün sürdü, orman girişi yasakları uzatıldı.",
@@ -283,26 +218,6 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
 
   // ───── Trabzon ─────
   "trabzon:1591": DROUGHT_1591("Trabzon", "Karadeniz yağışlı bir bölge; kuraklığın Trabzon'daki şiddeti bu çalışmada ayrıca doğrulanmadı."),
-  "trabzon:1970": {
-    cause: "Dar kıyı şeridinde yol ve yerleşim ihtiyacı denizin doldurulmasıyla karşılandı; sahil yolu 1990'larda başlayıp 2000'de bitti.",
-    purpose: "Ulaşım ve yeni kentsel alan kazanıldı; ancak doğal kıyı ve kumsallar azaldı (Doğu Karadeniz'in 570 km kıyısından 442 km'sinde sahil yolu var).",
-    needs: ["Kıyı kullanımı için bütüncül planlama", "Dolgu alanlarında zemin ve oturma kontrolü", "Dalga ve kıyı erozyonuna karşı koruma"],
-    sources: ["ev-trabzon-kiyi"],
-    caveat: "1970'lerdeki dolgunun ayrıntıları bulunamadı; sahil yolu bilgisi 1990–2000 dönemine ait.",
-  },
-  "trabzon:2000": {
-    cause: "Dere yatakları ve dik yamaçlar yapılaşmaya açıldı; yol ve temel kazıları denetimsiz yapıldı, dere ıslahı eksik kaldı.",
-    purpose: "Yağışlarda dere kesiti daraldığı için taşkın ve heyelan riski arttı.",
-    needs: ["Dere yatağı/yamaç yapılaşmasına yasak", "Dere ıslahı ve menfez kesiti büyütme", "Yamaç duraylılık etütleri"],
-    sources: ["ev-tbmm-sel", "ev-bianet-sel"],
-  },
-  "trabzon:2010": {
-    cause: "Doğu Karadeniz kıyısında yoğun yağış; dere yatağı ve yamaç yapılaşması etkiyi büyüttü.",
-    purpose: "Haziran 2004'te Araklı–Arsin, Eylül 2016'da Beşikdüzü (3 ölü) ve Haziran 2019'da Araklı (10 ölü) selleri gibi olaylar yaşandı.",
-    needs: ["Erken uyarı ve yağış izleme", "Dere ıslah ve taşkın koruma yapıları", "Heyelan haritaları ve afet bölgesi imar kısıtı"],
-    sources: ["ev-tbmm-sel", "ev-bianet-sel"],
-    caveat: "Çizelgedeki '2010'lar' ifadesine karşılık gelen tek bir olay yok; yukarıdaki olaylar arama sonuçlarından derlendi, 2016 Ağustos tarihli Arsin/Araklı olayı doğrulanamadı.",
-  },
 
   // ───── Konya ─────
   "konya:1591": DROUGHT_1591("Konya", "Konya Ovası tahıl üretimine bağlı olduğundan kuraklığın en çok hissedildiği bölgelerden biri olması beklenir; yerel kayıt ayrıca doğrulanmadı."),
@@ -329,14 +244,6 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
   },
 
   // ───── Hatay ─────
-  "hatay:1872": {
-    cause: "3 Nisan 1872'de Ölü Deniz Fay Sistemi'ne bağlı Amanos Fayı'nda deprem oldu.",
-    purpose: "Antakya'daki yaklaşık 3.000 evin 1.960'ı yıkıldı, 894'ü oturulamaz hale geldi; yaklaşık 1.800 can kaybı tahmin ediliyor. Artçılar aylarca sürdü.",
-    needs: ["Fay hattı yakınında yapılaşma kontrolü", "Depreme dayanıklı yapı", "Deprem sonrası tahliye ve barınma"],
-    sources: ["ev-wiki-1872", "ev-deadsea-1872"],
-    caveat: "Can kaybı katalog tahminidir (~1.800).",
-    image: { file: "Antioch in Syria engraving by William Miller after H Warren.jpg", caption: "Antakya'nın eski bir gravürü (19. yy; depremden önceki kent görünümü)", license: "Kamu malı", credit: "Wikimedia Commons" },
-  },
   "hatay:1970": {
     cause: "Amik Gölü 1954–1975 arasında DSİ eliyle kurutuldu; amaç sıtmayla mücadele, taşkın önleme ve tarım arazisi kazanmaktı.",
     purpose: "Verimli düzlük elde edildi, fakat sulak alan ve endemik türler yok oldu; göl yatağı çevreden çukur kaldığı için kanal bakımı olmadan su basma devam ediyor.",
@@ -344,14 +251,6 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
     sources: ["ev-acikbilim-amik", "ev-wiki-amik", "ev-cumhuriyet-amik"],
     caveat: "Kurutma tarihi kaynaklara göre 1954–1975 ile 1960'ların ortası–1970'lerin başı arasında değişiyor.",
     image: { file: "Amik Ovası'nın Amanoslar'dan görünümü.jpg", caption: "Amik Ovası, Amanos Dağları'ndan görünüm (kurutulan gölün yeri)", license: "Kamu malı", credit: "Wikimedia Commons" },
-  },
-  "hatay:2023": {
-    cause: "6 Şubat 2023 Kahramanmaraş merkezli depremler; Hatay en ağır yıkım yaşanan ilk iller arasındaydı.",
-    purpose: "İlk resmî sayımlarda Hatay'da 5.696 konutun yıkıldığı (Antakya 3.079 bina) ve 3.356 can kaybı (10 Şubat itibarıyla) bildirildi; ~500 bin kişi kenti terk etti, 254 bin konut planlandı.",
-    needs: ["Zemin etüdüne dayalı, depreme dayanıklı yeniden yapım", "Kalıcı konut ve altyapı (su, atık su, yol)", "Tarihî dokunun korunması ve nüfusun geri dönüşü"],
-    sources: ["ev-ihd-hatay", "ev-medyascope-hatay"],
-    caveat: "Rakamlar farklı tarihli geçici bilançolardır; güncel AFAD/Bakanlık verisiyle güncellenmeli.",
-    image: { file: "Antakya City Center after 7,8 magnitude earthquake in Turkiye.jpg", caption: "Depremden sonra Antakya şehir merkezi (2023)", license: "Kamu malı", credit: "Wikimedia Commons" },
   },
 };
 
