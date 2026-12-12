@@ -1,9 +1,10 @@
 "use client";
 
-import { useRemoteData } from "@/lib/remoteData";
+import DataUnavailable from "@/components/DataUnavailable";
+import { useRemoteStatus } from "@/lib/remoteData";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Crosshair, FileText, Globe2, Landmark, Check, Layers, Loader2, Maximize2, MousePointerClick, RefreshCw, Satellite, Share2, ShieldCheck, Target, Wallet, Wifi, WifiOff, type LucideIcon } from "lucide-react";
+import { ChevronDown, Crosshair, Download, FileText, Globe2, Landmark, Check, Layers, Loader2, Maximize2, MousePointerClick, RefreshCw, Satellite, Share2, ShieldCheck, Target, Wallet, Wifi, WifiOff, type LucideIcon } from "lucide-react";
 import Header, { SECTIONS, type Section } from "@/components/Header";
 import BilgeDrawer from "@/components/BilgeDrawer";
 import MapSummaryCard from "@/components/MapSummaryCard";
@@ -15,6 +16,8 @@ import BudgetOptimizer from "@/components/BudgetOptimizer";
 import HotspotTargets from "@/components/HotspotTargets";
 import ClimateTimeline from "@/components/ClimateTimeline";
 import ProposalModal from "@/components/ProposalModal";
+import { reportHref } from "@/lib/reportUrl";
+import { isInTurkey } from "@/lib/inTurkey";
 import MapSearch from "@/components/MapSearch";
 import MapFocusHud, { type DrawerKey } from "@/components/MapFocusHud";
 import ProvinceRanking from "@/components/ProvinceRanking";
@@ -262,6 +265,10 @@ function CommandCenter() {
   const analyzePoint = useCallback(
     async (lat: number, lon: number, options?: { label?: string; retryOnWater?: boolean; dive?: boolean }) => {
       const label = options?.label;
+      if (!isInTurkey(lat, lon)) {
+        showNotice("Yalnızca Türkiye sınırları içinde analiz yapılabilir. Haritada bir il veya ilçe seçin.");
+        return;
+      }
       const attempts: readonly (readonly [number, number])[] = options?.retryOnWater
         ? [[0, 0], [1.5, 0], [0, 1.5], [-1.5, 0], [0, -1.5]]
         : [[0, 0]];
@@ -300,11 +307,15 @@ function CommandCenter() {
 
   const handleMapClick = useCallback(
     (lat: number, lon: number) => {
+      if (!isInTurkey(lat, lon)) {
+        showNotice("Yalnızca Türkiye sınırları içinde analiz yapılabilir. Haritada bir il veya ilçe seçin.");
+        return;
+      }
       const prov = provinceAt(lat, lon);
       if (prov) setPm25Province(prov);
       void analyzePoint(lat, lon);
     },
-    [analyzePoint],
+    [analyzePoint, showNotice],
   );
 
   /** Arama çubuğundan il/ilçe seçimi: haritada oraya uç, merkez noktasını analiz et. */
@@ -408,7 +419,7 @@ function CommandCenter() {
       setSelectedId(city);
       const c = PRESET_BY_ID[city];
       flyTo(c.lat, c.lon, 7, { dive: false });
-    } else if (pt && pt.length === 2 && pt.every(Number.isFinite) && Math.abs(pt[0]) <= 90 && Math.abs(pt[1]) <= 180) {
+    } else if (pt && pt.length === 2 && pt.every(Number.isFinite) && isInTurkey(pt[0], pt[1])) {
       flyTo(pt[0], pt[1], 10, { dive: false });
       void analyzePoint(pt[0], pt[1], { label: q.get("label") ?? undefined, dive: false });
     }
@@ -446,6 +457,24 @@ function CommandCenter() {
     const qs = q.toString();
     window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
   }, [urlReady, selectedId, analyses, year, path, budgetM, focusMode, satellite, showProvinces, provinceLayer, pm25Year, pm25Month, pm25Province, tab, section, cmp]);
+
+  /** Seçili şehir, yıl, yol ve bütçeyle yazdırma düzenli rapor sayfasını yeni sekmede açar. */
+  const openReport = useCallback(() => {
+    const isCustom = selectedId === CUSTOM_ID;
+    const c = analyses[selectedId];
+    const href = reportHref({
+      cityId: isCustom ? null : selectedId,
+      lat: isCustom ? c?.lat : undefined,
+      lon: isCustom ? c?.lon : undefined,
+      label: isCustom ? c?.label : undefined,
+      year,
+      path,
+      budgetM,
+      demo: demoMode,
+      print: true,
+    });
+    window.open(href, "_blank", "noopener");
+  }, [selectedId, analyses, year, path, budgetM, demoMode]);
 
   const shareLink = useCallback(async () => {
     const url = window.location.href.replace(/([?&])demo=1&?/, "$1").replace(/[?&]$/, "");
@@ -824,12 +853,20 @@ function CommandCenter() {
               );
             })}
           </section>
-          <button
-            onClick={() => setShowProposal(true)}
-            className="flex items-center justify-center gap-2 self-start rounded-xl border border-emerald-500/50 bg-emerald-500/10 px-4 py-2.5 text-sm font-bold text-emerald-300 transition hover:bg-emerald-500/20"
-          >
-            <FileText className="h-4 w-4" /> Proje Teklif Özeti Oluştur
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setShowProposal(true)}
+              className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-500/10 px-4 py-2.5 text-sm font-bold text-emerald-300 transition hover:bg-emerald-500/20"
+            >
+              <FileText className="h-4 w-4" /> Proje Teklif Özeti Oluştur
+            </button>
+            <button
+              onClick={openReport}
+              className="flex items-center justify-center gap-2 rounded-xl border border-slate-600/60 bg-slate-800/40 px-4 py-2.5 text-sm font-bold text-slate-200 transition hover:bg-slate-800/70"
+            >
+              <Download className="h-4 w-4" /> PDF Rapor
+            </button>
+          </div>
         </div>
       )}
 
@@ -868,8 +905,9 @@ function CommandCenter() {
 }
 
 export default function Page() {
-  const ready = useRemoteData();
-  if (!ready) {
+  const status = useRemoteStatus();
+  if (status === "unavailable") return <DataUnavailable />;
+  if (status === "loading") {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-950 text-sm text-slate-400" role="status" aria-live="polite">
         SurHattı 2053 · veriler yükleniyor…

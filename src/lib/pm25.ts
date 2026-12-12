@@ -1,5 +1,6 @@
-import { memoEpoch } from "@/lib/dataEpoch";
+import { currentEpoch, memoEpoch } from "@/lib/dataEpoch";
 import { PM25_FIRST_YEAR, PM25_LAST_YEAR, PM25_MONTHLY } from "@/data/pm25";
+import { PROVINCE_NAMES } from "@/data/provinces";
 import { TURKEY_PROVINCES } from "@/data/turkeyProvinces";
 
 export { PM25_FIRST_YEAR, PM25_LAST_YEAR };
@@ -24,7 +25,7 @@ export function pm25Band(value: number): { label: string; color: string } {
   return { label: `${b.label} kirlilik`, color: b.color };
 }
 
-export const PM25_PROVINCES: string[] = Object.keys(PM25_MONTHLY);
+export const PM25_PROVINCES: string[] = [...PROVINCE_NAMES];
 
 export const isPm25Year = (y: number) => Number.isInteger(y) && y >= PM25_FIRST_YEAR && y <= PM25_LAST_YEAR;
 
@@ -89,7 +90,7 @@ export function pm25Annual(province: string): { year: number; value: number; nat
 /** Dönem etiketi: "2026 yıllık ortalama" veya "Mart 2026". */
 export const pm25PeriodLabel = (year: number, month: number) => (month >= 1 && month <= 12 ? `${MONTH_NAMES[month - 1]} ${year}` : `${year} yıllık ortalama`);
 
-function inRing(x: number, y: number, ring: number[][]): boolean {
+export function inRing(x: number, y: number, ring: number[][]): boolean {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [xi, yi] = ring[i];
@@ -180,10 +181,12 @@ function interpRatio(year: number): number {
   return 1;
 }
 
-const NAT_ANNUAL: number[] = PM25_YEARS.map((y) => {
-  const base = (y - PM25_FIRST_YEAR) * 12;
-  return national().slice(base, base + 12).reduce((a, b) => a + b, 0) / 12;
-});
+const natAnnual = memoEpoch((): number[] =>
+  PM25_YEARS.map((y) => {
+    const base = (y - PM25_FIRST_YEAR) * 12;
+    return national().slice(base, base + 12).reduce((a, b) => a + b, 0) / 12;
+  }),
+);
 
 interface ProvinceStats {
   annual: number[];
@@ -194,12 +197,18 @@ interface ProvinceStats {
 }
 
 const STATS = new Map<string, ProvinceStats>();
+let statsEpoch = -1;
 
 function statsFor(province: string | null): ProvinceStats {
+  // Veri yüklendiğinde (epoch değişince) önbelleğe alınmış il istatistikleri geçersizdir.
+  if (statsEpoch !== currentEpoch()) {
+    STATS.clear();
+    statsEpoch = currentEpoch();
+  }
   const key = province && PM25_MONTHLY[province] ? province : "__TR__";
   const hit = STATS.get(key);
   if (hit) return hit;
-  const annual = key === "__TR__" ? NAT_ANNUAL : PM25_YEARS.map((y) => pm25Value(key, y, 0) ?? 0);
+  const annual = key === "__TR__" ? natAnnual() : PM25_YEARS.map((y) => pm25Value(key, y, 0) ?? 0);
   const monthly = key === "__TR__" ? national() : PM25_MONTHLY[key];
   let ratioSum = 0;
   PM25_YEARS.forEach((_, yi) => ratioSum += Math.max(...monthly.slice(yi * 12, yi * 12 + 12)) / Math.max(annual[yi], 0.1));

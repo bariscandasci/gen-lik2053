@@ -2,7 +2,7 @@ import { PRESET_BY_ID, PRESET_CITIES } from "@/data/presetCities";
 import { genericHotspots, rankHotspots } from "@/lib/hotspots";
 import { currentEpoch } from "@/lib/dataEpoch";
 import { estimateWind, windMeanToRisk, windPeakToRisk } from "@/lib/wind";
-import { floodBase, floodDelta, floodRecordsOrEstimate, isFloodYear } from "@/lib/flood";
+import { floodBase, floodCoverage, floodDelta, floodExpected, floodRecordsOrEstimate, isFloodYear } from "@/lib/flood";
 import { droughtBase, droughtMonthsOrClimate, droughtStressDelta, isDroughtYear } from "@/lib/drought";
 import { TEMP_FIRST_YEAR, TEMP_LAST_YEAR, earlyDecadeDt, isTempYear, observedDt, tempBase } from "@/lib/temperature";
 import { airProvinceFor, estimatePm25, pm25PeakToRisk, pm25ToRisk, type Pm25Estimate } from "@/lib/pm25";
@@ -396,6 +396,34 @@ export function parseClimatology(data: ForecastResponse): Climatology {
     annualPrecip: sum(precip) * scale,
     rx1day: precip.length ? Math.max(...precip) : 0,
     annualEt0: sum(et0) * scale,
+  };
+}
+
+/**
+ * Son tam takvim yılının günlük arşivinden göstergeler. Anlık hava ve 37 günlük pencere yerine yılın tamamı
+ * kullanıldığından sonuç, aynı takvim yılında herkes ve her saat için aynıdır (il koroplet haritası bunu kullanır).
+ */
+export function parseAnnualIndicators(data: ForecastResponse): { indicators: Omit<ClimateIndicators, "elevation">; modelElevation?: number } {
+  const tmax = nums(data.daily?.temperature_2m_max);
+  const precip = nums(data.daily?.precipitation_sum);
+  const et0 = nums(data.daily?.et0_fao_evapotranspiration);
+  if (tmax.length < 300) throw new Error("Arşiv verisi eksik");
+  return {
+    modelElevation: data.elevation,
+    indicators: {
+      currentTemp: round1(mean(tmax)),
+      currentHumidity: 60,
+      currentWind: 0,
+      meanTmax: round1(mean(tmax)),
+      peakTmax: round1(Math.max(...tmax)),
+      hotDays: tmax.filter((t) => t >= 30).length,
+      windowDays: tmax.length,
+      totalPrecip: round1(sum(precip)),
+      maxDailyPrecip: round1(precip.length ? Math.max(...precip) : 0),
+      heavyRainDays: precip.filter((p) => p >= 20).length,
+      et0Total: round1(sum(et0)),
+      maxWind: 0,
+    },
   };
 }
 
@@ -1206,11 +1234,11 @@ export function heatEstimate(ref: CityReference, year: number, path: PathKey): {
 export type FloodKind = "measured" | "backcast" | "estimate" | "now" | "projected";
 
 /** Seçili yıl için ilin kayıtlı sel sayısı (üst sınırlı), 2007–2020 referans düzeyi ve verinin türü. */
-export function floodEstimate(ref: CityReference, year: number): { records: number | null; base: number; kind: FloodKind } {
+export function floodEstimate(ref: CityReference, year: number): { records: number | null; base: number; coverage: number; expected: number; kind: FloodKind } {
   const province = ref.air?.province ?? null;
   const kind: FloodKind = isFloodYear(year) ? "measured" : year < 1980 ? "backcast" : year <= 2025 ? "estimate" : year === TODAY_YEAR ? "now" : "projected";
   const records = floodRecordsOrEstimate(province, year);
-  return { records: records === undefined ? null : records, base: floodBase(province), kind };
+  return { records: records === undefined ? null : records, base: floodBase(province), coverage: floodCoverage(year), expected: floodExpected(province, year), kind };
 }
 
 export type DroughtKind = "measured" | "backcast" | "now" | "projected";

@@ -53,6 +53,10 @@ export function decodeTrGeometry(raw: unknown): TrGeometry {
 }
 
 let pending: Promise<TrGeometry> | null = null;
+let loaded: TrGeometry | null = null;
+
+/** Yüksek çözünürlüklü sınırlar yüklendiyse (eşzamanlı erişim için) döner; aksi hâlde null. */
+export const loadedTrGeometry = (): TrGeometry | null => loaded;
 
 /** Dosyayı bir kez indirir ve açar; başarısız olursa bir sonraki çağrıda yeniden dener. */
 export function loadTrGeometry(): Promise<TrGeometry> {
@@ -63,6 +67,7 @@ export function loadTrGeometry(): Promise<TrGeometry> {
         return r.json();
       })
       .then(decodeTrGeometry)
+      .then((g) => (loaded = g))
       .catch((e) => {
         pending = null;
         throw e;

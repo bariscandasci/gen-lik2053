@@ -35,7 +35,7 @@ export default function ProvinceRanking({ scores, layer, inputs, periodLabel, on
       <p className="mt-1 text-[11px] text-slate-400">
         {layer === "pm25"
           ? `${periodLabel ?? ""} · aylık PM2.5 veri setinden (µg/m³). DSÖ rehber değeri 5, AB sınırı 25.`
-          : `${live > 0 ? `${live}/81 il Open-Meteo canlı verisiyle` : "Tahmini (en yakın hazır şehre göre)"} hesaplandı. Hazır şehirlerde canlı analiz skoru kullanılır.`}
+          : `${live > 0 ? `${live}/81 il Open-Meteo arşivi (son tam yıl) verisiyle` : "Tahmini (en yakın hazır şehre göre)"} hesaplandı. Hazır şehirlerde canlı analiz skoru kullanılır.`}
       </p>
       <ol className="mt-3 space-y-1">
         {rows.map((r, i) => {

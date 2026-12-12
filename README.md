@@ -3,7 +3,14 @@
 > **1453'ten 2053'e Küresel İklim Kalkanı.**
 > 1453'te Theodosius Surları ve Haliç zinciri İstanbul'u dış tehditlere karşı koruyordu. Fethin 600. yılı olan **2053 Net Sıfır** hedefine giderken ortak düşmanımız iklim krizi. SurHattı, surları bu kez sele, kuraklığa, aşırı sıcaklara ve deniz seviyesi yükselmesine karşı **açıklanabilir ve yeşil bir yapay zekâ** ile örüyor.
 
-![SurHattı 2053 Komuta Merkezi](docs/screenshot.png)
+![SurHattı 2053 · Odak modu: 81 il, gerçek PM2.5 ölçümleriyle boyalı](docs/screenshot.png)
+
+<p align="center">
+  <img src="docs/screenshot-analiz.png" alt="İklim Analizi sekmesi: XAI skor motoru ve PM2.5 paneli" width="49%">
+  <img src="docs/screenshot-rapor.png" alt="PDF rapor sayfası (A4)" width="31%">
+</p>
+
+<sub>Ekran görüntüleri çevrimdışı (demo) modda alınmıştır: harita altlığı görünmez, il renkleri 81 ilin gerçek PM2.5 ölçümlerinden gelir; skor panelindeki değerler referans veri setindendir.</sub>
 
 ---
 
@@ -20,7 +27,7 @@
 8. [İklim Uyum Proje Bütçesi ve ROI motoru](#iklim-uyum-proje-bütçesi-ve-roi-motoru)
 9. [Nokta atışı mikro bölge hedefleme](#nokta-atışı-mikro-bölge-hedefleme)
 10. [600 Yıllık Zaman İkizi (1453–2053)](#600-yıllık-zaman-ikizi-14532053)
-11. [Proje Teklif Özeti](#proje-teklif-özeti)
+11. [Proje Teklif Özeti](#proje-teklif-özeti) · [PDF Rapor](#pdf-rapor-rapor)
 12. [Yeşil YZ ve su ayak izi sayacı](#yeşil-yz-ve-su-ayak-izi-sayacı)
 13. [SKH 11, SKH 13 ve Yeşil YZ uyumu](#skh-11-skh-13-ve-yeşil-yz-uyumu)
 14. [Sınırlamalar ve yol haritası](#sınırlamalar-ve-yol-haritası)
@@ -100,7 +107,7 @@ Harita **MapLibre GL JS** ile çizilir; kendi `style` objesini (`DefenseMap.tsx`
 
 81 il dayanıklılık skoruna göre boyanır. **Sınır doğruluğu:** harita, `public/data/tr-provinces.json` dosyasını (geoBoundaries gbOpen TUR ADM1, CC BY 4.0; ~5 m toleransla basitleştirilmiş, ~1 MB gzip) sayfa açıldıktan sonra yükler ve il dolguları, kıyı/sınır çizgisi ile Türkiye-dışı maskesini bu tek geometriden çizer; böylece üçü birbirine, kıyılar da altlık haritaya oturur (Boğaz, Marmara adaları, Edremit Körfezi dahil). Dosya gelene kadar `src/data/turkeyProvinces.ts` ve `turkeyBorder.ts` içindeki düşük çözünürlüklü yedek çizilir; indirme başarısız olursa yedekle çalışmaya devam eder. İl renkleri geometriden ayrıdır (`feature-state`): skor, yıl ya da katman değişince yalnızca renk güncellenir, geometri yeniden işlenmez. Dosyayı yeniden üretmek için: `python3 -I scripts/build_provinces.py <geoBoundaries-TUR-ADM1.geojson>` (kaynak adresi betiğin başında).
 
-- **Veri:** `src/lib/provinceScores.ts` 81 il merkezi için Open-Meteo *forecast* + *arşiv* normalini **toplu** sorgular (27'şerli 3 grup) ve sonucu 6 saat `localStorage`'da önbelleğe alır. İlin analizi, hazır şehir olmayan noktalarla aynı `estimateReference` modeliyle kurulur.
+- **Veri:** `src/lib/provinceScores.ts` 81 il merkezi için yalnızca Open-Meteo *arşivini* (son tam takvim yılının günlük verisi) **toplu** sorgular (27'şerli 3 istek). Anlık hava ve son haftalar kullanılmaz; bu yüzden sonuç herkes için ve günün her saatinde aynıdır. Başarısız istekler 2 kez yeniden denenir; hâlâ başarısız iller tahminle tamamlanır ve eksik sonuç önbelleğe yazılmaz. Tam sonuç 6 saat `localStorage`'da (`surhatti-provinces-v2`) tutulur. İlin analizi, hazır şehir olmayan noktalarla aynı `estimateReference` modeliyle kurulur. Hazır şehirlerin kendi illeri, pinle tutarlı kalmak için o şehrin canlı analiz skorunu kullanır.
 - **Yedek:** Ağ yoksa ya da Demo modunda en yakın hazır şehrin yedek verisiyle tahmin edilir (aynı hazır şehre yakın iller aynı skoru alabilir; canlı veride ayrışır).
 - **Tutarlılık:** 8 hazır şehrin ilinde canlı analiz skoru kullanılır, böylece pin ve il rengi aynıdır.
 - **Zaman:** Yıl kaydırıcısı ve "Önlem alınmazsa / SurHattı YZ Planı" seçimi renkleri `scoreForYear` ile anında günceller. Koroplet varsayılan bütçeyle hesaplanır.
@@ -137,7 +144,7 @@ Durum `history.replaceState` ile adrese yazılır ve açılışta okunur; yalnı
 | Parametre | Anlam |
 | --- | --- |
 | `city` | Hazır şehir kimliği (`istanbul`, `antalya`, `karabuk`, `ankara`, `izmir`, `trabzon`, `konya`, `hatay`) |
-| `pt`, `label` | Haritadan seçilen nokta / il / ilçe: `pt=40.1234,30.5000&label=Bolu` |
+| `pt`, `label` | Haritadan seçilen nokta / il / ilçe: `pt=40.1234,30.5000&label=Bolu`. Türkiye sınırları dışındaki noktalar yok sayılır |
 | `year`, `path` | Zaman Makinesi yılı (1453–2053) ve `crisis` / `resilient` yolu |
 | `budget` | Proje bütçesi (10–150 M$) |
 | `layer`, `py`, `pm`, `pp` | Harita katmanı (`heat`, `flood`, `drought`, `wind`, `air`, `pm25`); PM2.5 için yıl (2013–2026), ay (1–12; yoksa yıllık ortalama) ve il |
@@ -190,6 +197,50 @@ Notlar:
 - Ayarlar ortam değişkenleriyle değiştirilebilir: `BILGE_GPU_MAX_MEMORY`, `BILGE_CPU_MAX_MEMORY`, `BILGE_PORT`, `BILGE_API_KEY`, `BILGE_MODEL_PATH`.
 
 ---
+
+## Test ve CI
+
+```bash
+npm test          # vitest run (113 birim test, ~1 sn)
+npm run test:watch
+```
+
+`tests/` altındaki testler Node ortamında çalışır (tarayıcı gerekmez):
+
+| Dosya | Kapsam |
+| --- | --- |
+| `climateEngine.test.ts` | Ağırlık toplamı = 1, skor bantları, 8 hazır şehirde skor/risk aralıkları ve `100 − Σ ağırlık·risk` uyumu, yıl/yol senaryoları, bütçe, Yeşil YZ sayacı |
+| `datasets.test.ts` | 81 il × 5 veri seti: il adları, dizi uzunlukları, değer aralıkları; sıcaklık/kuraklık/sel/rüzgar/PM2.5 yıl türleri (ölçüm, geri tahmin, projeksiyon) ve formüller |
+| `geo.test.ts` | `provinceAt` (kıyı toleransı dahil), Türkçe arama, `tr-provinces.json` çözme ve doğrulama |
+| `remoteData.test.ts` | Supabase yük doğrulaması: eksik il, yanlış uzunluk, sayı olmayan değer reddedilir (statik yedeğe düşme güvencesi), yedek dosyanın geçerliliği, veri depolarının pakete gömülmemesi ve veri yüklenince türetilmiş değerlerin tazelenmesi |
+| `provinceScores.test.ts` | İl katmanları, 81 il tahmini ve koroplet verisi tutarlılığı (yalnızca arşiv, yeniden deneme, eksik sonuç önbelleğe yazılmaz) |
+| `inTurkey.test.ts` | Türkiye sınırı denetimi: iç ve dış noktalar (komşu ülkeler, deniz), tüm hazır şehirler ve yer adları içeride, yüksek çözünürlüklü sınır yüklüyken de aynı sonuç |
+| `reportUrl.test.ts` | `/rapor` adresinin parametreleri (hazır şehir, özel nokta, `print`, `demo`) |
+
+### Veri yükleme ve paket boyutu
+
+İl bazlı veri setleri (sıcaklık, kuraklık, sel, rüzgar, PM2.5; ~150 KB ham) JavaScript paketine gömülü değildir. `src/data/{temperature,drought,flood,wind,pm25}.ts` yalnızca sabitleri ve boş veri depolarını tutar; `src/lib/remoteData.ts` açılışta bunları şu sırayla doldurur: tarayıcı önbelleği → Supabase (ilk ziyarette en fazla 1,5 sn) → statik yedek `public/data/iklim-yedek.json`. Hiçbiri yanıt vermezse uygulama sahte veriyle çalışmaz, "Veri yüklenemedi" ekranı gösterir. Ana sayfanın ilk yük JS'i 403 kB → 359 kB, `/rapor` 324 kB → 280 kB oldu.
+
+Yedek dosya Supabase görünümleriyle aynı biçimdedir ve `python3 supabase/generate.py` ile CSV'lerden üretilir; CSV değişince hem SQL dosyalarını hem yedeği yeniden üretin.
+
+### Uçtan uca testler (Playwright)
+
+`e2e/` altındaki testler üretim derlemesini (`next start`) gerçek bir Chromium'da sürer; dış ağ (harita karoları, Open-Meteo, Supabase) kesilir ve uygulama `?demo=1` ile statik yedek veriyle açılır, yani testler ağdan bağımsızdır.
+
+```bash
+npm run build
+npm run test:e2e
+```
+
+| Dosya | Kapsam |
+|---|---|
+| `app.spec.ts` | Varsayılan açık tema ve kalıcı koyu tema; 4 sekme ve adres güncellemesi; sekmeler arası durum korunumu; paylaşılan bağlantıyla açılış ve geçersiz parametreler; şehir/yıl/katman seçimi; arena 3→2→3 şehir; Bilge çekmecesi; Odak modu; PDF Rapor düğmesi; `/kaynaklar` |
+| `report.spec.ts` | `/rapor`: 6 bölüm, 4 tablo, grafikler; özel nokta; geçersiz parametreler; gerçek PDF üretimi; temadan bağımsız açık zemin |
+| `responsive.spec.ts` | Mobilde alt gezinti çubuğu ve yatay kaydırma olmaması |
+
+Chromium başka bir yoldaysa `E2E_CHROMIUM=/yol/chromium npm run test:e2e`. Kurulum: `npx playwright install chromium`. Bu testler CI'da birim testlerin ve derlemenin ardından çalışır; hata olursa rapor ve izler artifact olarak yüklenir.
+
+`.github/workflows/ci.yml` her PR'da ve `main`'e push'ta `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` ve `npm run test:e2e` çalıştırır; biri başarısız olursa PR kırmızı olur. Veri dosyalarını (CSV → `src/data/*`) ya da skor formüllerini değiştirirsen testler ilgili sabitleri (dizi uzunlukları, ağırlıklar) yakalar.
 
 ## Mimari ve klasör yapısı
 
@@ -261,7 +312,7 @@ Harita `next/dynamic` ile `ssr: false` olarak yüklenir; MapLibre `window` ve We
 - `https://api.open-meteo.com/v1/elevation`: noktanın deniz seviyesinden yüksekliği (rakım).
 - `https://archive-api.open-meteo.com/v1/archive`: 1940'tan geçen yıla **ERA5** yeniden analizi; günlük `temperature_2m_mean` ve `precipitation_sum` (600 yıllık zaman ikizinin gözlem dönemi). Seri yılda bir değiştiği için tarayıcıda `localStorage`'a yazılır; bu, ücretsiz kotanın (HTTP 429) tekrar tekrar harcanmasını önler. Arşive ulaşılamazsa rozet **Trend modeli (yedek)** olur.
 
-**Gömülü veri seti (ağ gerektirmez):** `src/data/pm25.ts`, il bazlı aylık PM2.5 ortalamalarıdır (2013–2026, 81 il × 12 ay, µg/m³). Kaynak dosya `data/pm25_il_aylik_uzun.csv` olarak depoda tutulur. Hava Kirliliği alt riski ve PM2.5 katmanı bu veriyi kullanır; ölçüm olmayan yıllar tahminle doldurulur ve arayüzde `TAHMİN` etiketiyle işaretlenir.
+**Veri seti (pakete gömülü değil):** `public/data/iklim-yedek.json` (yedek) ve Supabase, il bazlı aylık PM2.5 ortalamalarını içerir (2013–2026, 81 il × 12 ay, µg/m³). Kaynak dosya `data/pm25_il_aylik_uzun.csv` olarak depoda tutulur. Hava Kirliliği alt riski ve PM2.5 katmanı bu veriyi kullanır; ölçüm olmayan yıllar tahminle doldurulur ve arayüzde `TAHMİN` etiketiyle işaretlenir.
 
 Bu 37 günlük pencereden şu göstergeler türetilir: ortalama/zirve Tmax, 30°C üstü gün sayısı, toplam ve en yüksek günlük yağış, 20 mm üstü yağışlı gün sayısı, toplam evapotranspirasyon (ET₀), en yüksek rüzgâr ve rakım.
 
@@ -348,7 +399,11 @@ S      = (0,75·normal + 0,25·canlı) · maruziyet
 | 2021–2026 | Tahmin | Dosyada bu yıllar `NA` (kayıt yok); referans düzey kullanılır, sapma 0 |
 | 2027–2053 | Senaryo tahmini | Mevcut senaryo yağış çarpanı (`Y`); sapma 0 |
 
-Kayıt sayısı zamanla belirgin artar (1980'lerde ulusal toplam yılda ~3–20, 2009–2015'te ~90–230). Bu artışın bir kısmı gerçek sel sıklığı, bir kısmı kayıt kapsamının genişlemesidir; bu yüzden eski yıllarda sel riski olduğundan düşük görünebilir.
+Kayıt sayısı zamanla belirgin artar (1980'lerde ulusal toplam yılda ~3–20, 2009–2015'te ~90–230). Bu artışın bir kısmı gerçek sel sıklığı, bir kısmı kayıt kapsamının genişlemesidir (2016'dan sonra kayıtlar yeniden düşer, 2018–2020'de neredeyse yoktur). Bu yüzden sapma ham kayıt sayısına göre değil, **kapsama göre beklenen sayıya** göre hesaplanır:
+
+`kapsam(yıl) = min(1, ulusal kayıt düzeyi(yıl) / 2007–2020 ortalaması)`, `beklenen = il referansı × kapsam`, `sapma = 18 · (kayıt − beklenen) / 6`.
+
+Tam kapsamlı yıllarda (2009–2015) sonuç değişmez; kapsamın düşük olduğu yıllarda (1980'ler, 2018–2020) kayıt yokluğu riski düşürmez, kayıtlı bir olay ise tam sayılır. İstanbul'un 2018 sel sapması −10,5 puandan −0,5'e çıkar.
 
 **Kuraklık & Su Stresi (K)**
 
@@ -578,6 +633,20 @@ Sağ panelin altındaki **"Proje Teklif Özeti Oluştur"** düğmesi, kurumsal f
 8. SKH 11 / SKH 13 / Yeşil YZ uyumu ve varsayımlar
 
 **Panoya kopyala** düz metin sürümünü kopyalar. **Yazdır / PDF** yalnızca rapor alanını açık renkli bir sayfa düzeniyle yazdırır (`@media print`). Escape tuşu pencereyi kapatır.
+
+
+### PDF Rapor (`/rapor`)
+
+**Savunma Planları** sekmesindeki **"PDF Rapor"** düğmesi, seçili şehir (ya da haritadan seçilen nokta), yıl, yol ve bütçe için A4 düzeninde, tema bağımsız (her zaman açık zemin) bir rapor sayfasını yeni sekmede açar ve yazdırma penceresini kendiliğinden getirir; hedef olarak **PDF olarak kaydet** seçilir. Ek bağımlılık yoktur (tarayıcının yazdırma motoru kullanılır; Türkçe karakterler ve vektör grafikler korunur).
+
+1. Özet: seçili yıl skoru, 2026 / 2053 kriz / 2053 plan skorları, plan kazancı, önlenen hasar
+2. Risk dökümü: 5 risk, ağırlık, skora katkı ve her riskin veri niteliği (ölçüm / geri tahmin / senaryo tahmini)
+3. Projeksiyon (2026 → 2053), risk radarı ve ilin PM2.5 serisi
+4. Savunma planı eylemleri, SKH uyumu ve öncelikli mikro bölgeler
+5. Maliyet tahmini (düşük / beklenen / yüksek, işletme-bakım)
+6. Yöntem, sınırlamalar ve skoru besleyen veri kaynakları
+
+Adres parametreleri uygulamanınkilerle aynıdır: `/rapor?city=izmir&year=2053&path=resilient&budget=90` ya da `/rapor?pt=37.03,27.43&label=Bodrum`. `print=1` yazdırma penceresini açar, `demo=1` ağ çağrısı yapmaz. Rapor önce önbellek/çevrimdışı veriyle çizilir, ardından (en çok 6 sn) canlı Open-Meteo verisiyle yenilenir.
 
 ---
 

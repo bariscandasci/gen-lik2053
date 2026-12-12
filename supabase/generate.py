@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""data/*.csv ve src/data/turkeyProvinces.ts -> supabase/*.sql (şema + veri aktarımı).
+"""data/*.csv ve src/data/turkeyProvinces.ts -> supabase/*.sql (şema + veri aktarımı) ve public/data/iklim-yedek.json (uygulamanın statik yedeği).
 
 Çalıştırma:  python3 supabase/generate.py
 Üretilen dosyalar numara sırasıyla Supabase SQL Editor'de çalıştırılır (bkz. supabase/README.md).
@@ -196,3 +196,34 @@ for f in fc["features"]:
 assert len(vals) == 81
 for i, parts in enumerate(files_for("sinir", "insert into public.il_sinirlari (il, geometry) values", vals, "(il)", "geometry = excluded.geometry", per_stmt=10, max_bytes=400_000), 1):
     write(f"04_il_sinirlari_{i}.sql", "-- il_sinirlari verisi (%d)\n" % i + "\n".join(parts))
+
+# ---- Statik yedek: public/data/iklim-yedek.json ---------------------------
+# Uygulama veriyi önce Supabase görünümlerinden (il_iklim_seri, pm25_il_seri) okur; erişilemezse bu dosyaya döner.
+# Biçim görünümlerle birebir aynıdır (il başına dizi, yıl/ay sırasıyla). Gömülü TS verisinin yerini alır.
+def series(name, years, col):
+    out = []
+    for y in years:
+        v = rows[(name, y)].get(col)
+        assert v is not None, (name, y, col)
+        out.append(v)
+    return out
+
+
+climate = []
+for name in sorted(NAMES):
+    climate.append({
+        "il": name,
+        "sicaklik": series(name, range(1980, 2027), "sicaklik_c"),
+        "kuraklik": series(name, range(1982, 2026), "siddetli_kuraklik_ay"),
+        "sel": series(name, range(1980, 2021), "kayitli_sel_sayisi"),
+        "ruzgar_ort": series(name, range(1980, 2027), "ruzgar_ort_ms"),
+        "ruzgar_tepe": series(name, range(1980, 2027), "ruzgar_tepe_ms"),
+    })
+pm_by = collections.defaultdict(list)
+for a, b, c, d in pm:  # (il, yil, ay) sıralı
+    pm_by[a].append(d)
+backup = {"climate": climate, "pm25": [{"il": n, "seri": pm_by[n]} for n in sorted(NAMES)]}
+os.makedirs(os.path.join(ROOT, "public", "data"), exist_ok=True)
+text = json.dumps(backup, ensure_ascii=False, separators=(",", ":"))
+open(os.path.join(ROOT, "public", "data", "iklim-yedek.json"), "w", encoding="utf-8").write(text)
+print("public/data/iklim-yedek.json", len(text) // 1024, "KB")
