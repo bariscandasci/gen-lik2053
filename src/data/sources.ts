@@ -38,6 +38,15 @@ export const SOURCES = [
   // ───── Veri ─────
   { id: "open-meteo", category: "veri", title: "Open-Meteo Forecast & Elevation API", publisher: "Open-Meteo", url: "https://open-meteo.com", usedFor: "Canlı hava, rakım ve iklim göstergeleri" },
   { id: "era5", category: "veri", title: "ERA5 Reanalysis (Open-Meteo Historical Weather API)", publisher: "ECMWF / Copernicus · Open-Meteo", year: 2020, url: "https://open-meteo.com/en/docs/historical-weather-api", usedFor: "1940'tan bugüne gözlemsel iklim serisi" },
+  {
+    id: "who-gho-pm25",
+    category: "veri",
+    title: "SDGPM25 — Concentrations of fine particulate matter (PM2.5), kentsel yıllık ortalama",
+    publisher: "Dünya Sağlık Örgütü (WHO) Global Health Observatory",
+    year: 2023,
+    url: "https://www.who.int/data/gho/data/indicators/indicator-details/GHO/concentrations-of-fine-particulate-matter-(pm2-5)",
+    usedFor: "Hava kirliliği sekmesinin 2010–2023 PM2.5 (µg/m³) ölçüm serisi; /api/air-quality proxy'si",
+  },
   // ───── Harita ─────
   { id: "esri-imagery", category: "harita", title: "World Imagery", publisher: "Esri", url: "https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9", usedFor: "Uydu altlığı" },
   { id: "aws-terrain", category: "harita", title: "Terrain Tiles (Mapzen / AWS Open Data)", publisher: "Amazon Web Services", url: "https://registry.opendata.aws/terrain-tiles/", usedFor: "Arazi yüksekliği" },
@@ -45,6 +54,15 @@ export const SOURCES = [
   { id: "sdg11", category: "cerceve", title: "SKH 11 — Sürdürülebilir Şehirler ve Topluluklar", publisher: "Birleşmiş Milletler", url: "https://sdgs.un.org/goals/goal11", usedFor: "Plan etiketleri (11.5, 11.6, 11.7, 11.b)" },
   { id: "sdg13", category: "cerceve", title: "SKH 13 — İklim Eylemi", publisher: "Birleşmiş Milletler", url: "https://sdgs.un.org/goals/goal13", usedFor: "Plan etiketleri (13.1, 13.2, 13.3)" },
   { id: "gca-adapt-now", category: "cerceve", title: "Adapt Now: A Global Call for Leadership on Climate Resilience", publisher: "Global Commission on Adaptation", year: 2019, url: "https://gca.org/reports/adapt-now-a-global-call-for-leadership-on-climate-resilience/", usedFor: "Fayda/maliyet oranı aralıkları (ROI motoru)" },
+  {
+    id: "who-aqg-2021",
+    category: "cerceve",
+    title: "WHO global air quality guidelines (2021) — PM2.5 yıllık 5 µg/m³ ve ara hedefler",
+    publisher: "Dünya Sağlık Örgütü (WHO)",
+    year: 2021,
+    url: "https://www.who.int/publications/i/item/9789240034228",
+    usedFor: "PM2.5 kılavuz değeri (5 µg/m³), IT-1 35 / IT-2 25 / IT-3 15 / IT-4 10 referans çizgileri ve 2053 hedefi",
+  },
   // ───── Maliyet ─────
   {
     id: "ipcc-ar4-coastal-costs",

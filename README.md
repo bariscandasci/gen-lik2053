@@ -38,7 +38,7 @@ Tek ekranlık bir **Komuta Merkezi**, iklim riskini ölçmekten bunu bir **COP31
 | **XAI Skor Motoru + Savunma Planı** | 0–100 Dayanıklılık Skoru, 4 alt riskin ağırlıklı katkısı, iklim normali/canlı sinyal ayrıştırması, tarihsel ilhamlı 3 maddelik eylem planı, SKH/COP31 etiketleri, maddelerin puan katkısı ve fon tutarı |
 | **COP31 İklim Uyum Bütçesi** | **$10M – $150M** kaydırıcı, YZ bütçe optimizatörü, canlı **önlenen hasar / ROI (1$ = X$)**, yıllık su (m³) ve CO₂ (t) etkisi, kazanılan dayanıklılık puanı |
 | **Nokta Atışı Mikro Bölge Hedefleme** | Her şehrin en kritik 3 mikro bölgesi, bölgeye özgü mühendislik müdahalesi, Faz-1 bütçe payı ve "Haritada göster" |
-| **600 Yıllık İklim & Dayanıklılık Eğrisi** | 1453–2053: tarihsel dönem (Küçük Buz Çağı, afetler, vakıf su altyapısı), 1940–2025 **ERA5 gözlemi** ve 2026–2053 SSP5-8.5 / SurHattı+COP31 projeksiyonu |
+| **600 Yıllık İklim & Dayanıklılık Eğrisi** | 1453–2053: tarihsel dönem (Küçük Buz Çağı, afetler, vakıf su altyapısı), 1940–2025 **ERA5 gözlemi**, 2010–2023 **WHO PM2.5** ölçümü ve 2026–2053 SSP5-8.5 / SurHattı+COP31 projeksiyonu |
 | **Şehir Karşılaştırma Arenası** | İki şehir (varsayılan **İstanbul vs. Cakarta**) için 4 eksenli **Radar Grafiği** ve 2026 → 2053 **Dayanıklılık Projeksiyon Eğrisi** |
 | **COP31 Uyum Fonu Teklif Özeti** | Tek tıkla kurumsal fizibilite özeti; panoya kopyalanabilir ve yazdırılabilir / PDF |
 
@@ -150,7 +150,7 @@ src/
 │   ├── DefensePlanCard.tsx     # YZ Savunma Planı, SKH/COP31 eşleşmeleri, eylem başına fon
 │   ├── BudgetOptimizer.tsx     # COP31 bütçe kaydırıcısı, YZ dağıtımı, ROI / su / CO₂ kartları
 │   ├── HotspotTargets.tsx      # En kritik 3 mikro bölge ve mühendislik müdahaleleri
-│   ├── ClimateTimeline.tsx     # 600 yıllık iklim & dayanıklılık eğrisi (1453–2053)
+│   ├── ClimateTimeline.tsx     # 600 yıllık iklim, hava kirliliği & dayanıklılık eğrisi (1453–2053)
 │   ├── ProposalModal.tsx       # COP31 Uyum Fonu Teklif Özeti: kopyala / yazdır
 │   ├── ComparisonArena.tsx     # VS modu: radar + 2026→2053 projeksiyon
 │   └── AnimatedNumber.tsx      # Sayaç animasyonu
@@ -163,6 +163,7 @@ src/
     ├── climateEngine.ts        # Open-Meteo istemcisi, skor algoritması, bütçe optimizatörü, plan üreteci
     ├── hotspots.ts             # Mikro bölge önceliklendirme ve genel şablonlar
     ├── timeline.ts             # ERA5 arşiv istemcisi, 600 yıllık seri ve tarihsel endeks
+    ├── airQuality.ts           # WHO GHO PM2.5 istemcisi, ülke→ISO3, 1453–2010 yeniden yapılandırma
     └── types.ts                # Ortak tipler
 ```
 
@@ -177,6 +178,7 @@ Harita `next/dynamic` ile `ssr: false` olarak yüklenir; MapLibre `window` ve We
 - `https://api.open-meteo.com/v1/forecast`: anlık sıcaklık, nem ve rüzgâr; son 30 gün + 7 günlük tahmin için günlük `temperature_2m_max`, `precipitation_sum`, `wind_speed_10m_max`, `et0_fao_evapotranspiration`.
 - `https://api.open-meteo.com/v1/elevation`: noktanın deniz seviyesinden yüksekliği (rakım).
 - `https://archive-api.open-meteo.com/v1/archive`: 1940'tan geçen yıla **ERA5** yeniden analizi; günlük `temperature_2m_mean` ve `precipitation_sum` (600 yıllık zaman ikizinin gözlem dönemi). Seri yılda bir değiştiği için tarayıcıda `localStorage`'a yazılır; bu, ücretsiz kotanın (HTTP 429) tekrar tekrar harcanmasını önler. Arşive ulaşılamazsa rozet **Trend modeli (yedek)** olur.
+- `https://ghoapi.azureedge.net/api/SDGPM25`: **WHO Global Health Observatory** PM2.5 göstergesi (kentsel yıllık ortalama, 2010–2023). GHO uç noktası CORS başlığı göndermediği için istek `/api/air-quality?iso3=TUR` adresindeki Next.js route'u üzerinden sunucu tarafında yapılır ve 24 saat önbelleklenir. Ağ yoksa ülke verisi yerine gömülü gerçek WHO değerleri (TUR · USA · IDN · NGA · GLOBAL) kullanılır.
 
 Bu 37 günlük pencereden şu göstergeler türetilir: ortalama/zirve Tmax, 30°C üstü gün sayısı, toplam ve en yüksek günlük yağış, 20 mm üstü yağışlı gün sayısı, toplam evapotranspirasyon (ET₀), en yüksek rüzgâr ve rakım.
 
@@ -389,13 +391,21 @@ En yüksek öncelikli 3 bölge listelenir; bütçenin kalan %30'u şehir geneli 
 
 ## 600 Yıllık Zaman İkizi (1453–2053)
 
-Karşılaştırma alanının üstündeki eğri; **Sıcaklık**, **Ekstrem Yağış** ve **Dayanıklılık** sekmeleriyle şehrin 600 yıllık hikâyesini tek grafikte gösterir. Yatay eksen parçalıdır: 1453–1940 genişliğin %40'ını, 1940–2026 %35'ini, 2026–2053 %25'ini kaplar. Böylece veri yoğunluğu yüksek modern dönem okunaklı kalır.
+Karşılaştırma alanının üstündeki eğri; **Sıcaklık**, **Ekstrem Yağış**, **Hava Kirliliği** ve **Dayanıklılık** sekmeleriyle şehrin 600 yıllık hikâyesini tek grafikte gösterir. Yatay eksen parçalıdır: 1453–1940 genişliğin %40'ını, 1940–2026 %35'ini, 2026–2053 %25'ini kaplar. Böylece veri yoğunluğu yüksek modern dönem okunaklı kalır.
 
 | Dönem | Kaynak | Yöntem |
 | --- | --- | --- |
 | **1453–1940 · Tarihsel dönem** | Kuzey Yarımküre sıcaklık yeniden yapılandırmaları (PAGES 2k, Mann vd.) | Küçük Buz Çağı düğüm noktaları (ör. 1680 ≈ −0,6°C, 1815 Tambora ≈ −0,55°C) × şehrin bölgesel katsayısı (İstanbul 1,3) |
 | **1940–2025 · Modern gözlem** | Open-Meteo Historical (**ERA5**) | Yıllık ortalama sıcaklık anomalisi ve Rx1day ekstrem yağış endeksi (1940–1970 = 100), 9 yıllık hareketli ortalama |
-| **2026–2053 · Projeksiyon** | Senaryo parametreleri | Kırmızı kesikli **SSP5-8.5 · Önlemsiz** (ΔT +2,4°C, yağış ×1,25) ve yeşil **SurHattı + COP31 Uyum** (Net Sıfır ΔT +1,1°C, skor seçilen bütçeye göre) |
+| **2010–2023 · Hava kirliliği** | **WHO GHO SDGPM25** (kentsel PM2.5, µg/m³) | Gerçek ülke ölçümü; WHO 2021 kılavuzu yıllık 5 µg/m³, ara hedefler 10/15/25/35 |
+| **2026–2053 · Projeksiyon** | Senaryo parametreleri | Kırmızı kesikli **SSP5-8.5 · Önlemsiz** (ΔT +2,4°C, yağış ×1,25, PM2.5 +%28) ve yeşil **SurHattı + COP31 Uyum** (Net Sıfır ΔT +1,1°C, PM2.5 −%68, WHO 5 µg/m³ kılavuz tabanı, skor seçilen bütçeye göre) |
+
+### Hava kirliliği (PM2.5) eğrisi
+
+- **2010–2023:** WHO Global Health Observatory `SDGPM25` göstergesi, kentsel yerleşim tipi, yıllık ortalama µg/m³. CORS nedeniyle `/api/air-quality` sunucu proxy'si kullanılır; seri 24 saat önbelleklenir, tarayıcıda yıl bazlı `localStorage` kopyası tutulur.
+- **1453–2009:** Ölçüm değil, kentsel kömür/biyokütle dumanı ve temiz hava mevzuatı literatürüne dayalı yeniden yapılandırma. Düğüm noktaları sanayi öncesi ≈10 µg/m³'ten 20. yüzyıl kömür zirvesine (İstanbul ≈88, New York ≈62 µg/m³) çıkar, 1956 Clean Air Act / 1970 US Clean Air Act sonrası düşer ve **WHO 2010 değerine birebir bağlanır**. Grafikte "Tarihsel model" çizgisi 2010'a kadar uzanır, sonrasını WHO ölçümü devralır.
+- **2026–2053:** SSP5-8.5 önlemsiz +%28 (fosil kilitlenmesi, iklim kaynaklı toz/duman); SurHattı + COP31 −%68 ve WHO 5 µg/m³ kılavuz tabanı (bu tabanın altına inilmez). WHO eşiğine inilen yıl özet kartında gösterilir; ulaşılamıyorsa kılavuzun kaç katında kalındığı yazılır.
+- Ülke eşlemesi `countryToIso3` ile yapılır; tanınmayan noktalarda WHO **küresel kentsel** ortalaması kullanılır. Eğri üzerinde WHO 5, IT-3 15 ve IT-2 25 referans çizgileri işaretlenir.
 
 **Tarihsel dayanıklılık endeksi**, kayıtlı olaylara dayanan anlatı temelli bir modeldir:
 
@@ -468,4 +478,4 @@ Plan kartındaki her eylem, ilgili SKH hedefi ve COP31 bağlantısıyla etiketle
 
 ---
 
-**Veri ve atıflar:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0) · Esri World Imagery uydu görüntüsü · AWS / Mapzen arazi verisi · ERA5 (Copernicus / ECMWF) · WMO iklim normalleri · WRI Aqueduct · IPCC AR6 · PAGES 2k · GCA *Adapt Now*.
+**Veri ve atıflar:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0) · Esri World Imagery uydu görüntüsü · AWS / Mapzen arazi verisi · ERA5 (Copernicus / ECMWF) · [WHO GHO SDGPM25](https://www.who.int/data/gho/data/indicators/indicator-details/GHO/concentrations-of-fine-particulate-matter-(pm2-5)) + WHO 2021 Hava Kalitesi Kılavuzu · WMO iklim normalleri · WRI Aqueduct · IPCC AR6 · PAGES 2k · GCA *Adapt Now*.

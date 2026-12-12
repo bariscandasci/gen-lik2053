@@ -17,10 +17,11 @@ import {
   YAxis,
   type TooltipProps,
 } from "recharts";
+import { WHO_PM25_GUIDELINE } from "@/lib/airQuality";
 import { ERAS, TIMELINE_TICKS, posToYear, yearToPos, type TimelineResult } from "@/lib/timeline";
 import type { CityAnalysis, CityHistory, HistoryEventKind, TimelinePoint } from "@/lib/types";
 
-type Metric = "temp" | "rain" | "score";
+type Metric = "temp" | "rain" | "pm25" | "score";
 
 interface Props {
   analysis: CityAnalysis;
@@ -31,7 +32,7 @@ interface Props {
   selectedYear?: number;
 }
 
-const METRICS: Record<Metric, { label: string; axis: string; unit: string; keys: [keyof TimelinePoint, keyof TimelinePoint, keyof TimelinePoint, keyof TimelinePoint]; domain?: [number, number] }> = {
+const METRICS: Record<Metric, { label: string; axis: string; unit: string; keys: [keyof TimelinePoint, keyof TimelinePoint, keyof TimelinePoint, keyof TimelinePoint]; domain?: [number | "auto", number | "auto"] }> = {
   temp: {
     label: "Sıcaklık",
     axis: "Sıcaklık anomalisi (°C, 1850–1900'e göre)",
@@ -43,6 +44,13 @@ const METRICS: Record<Metric, { label: string; axis: string; unit: string; keys:
     axis: "Ekstrem yağış endeksi (Rx1day, 1940–1970 = 100)",
     unit: "",
     keys: ["rainHist", "rainObs", "rainCrisis", "rainPlan"],
+  },
+  pm25: {
+    label: "Hava Kirliliği",
+    axis: "PM2.5 (µg/m³, kentsel yıllık ortalama)",
+    unit: " µg/m³",
+    keys: ["pmHist", "pmObs", "pmCrisis", "pmPlan"],
+    domain: [0, "auto"],
   },
   score: {
     label: "Dayanıklılık",
@@ -76,6 +84,7 @@ const EVENT_KIND_LABEL: Record<HistoryEventKind, string> = {
 
 const pct = (v: number) => `${v >= 0 ? "+" : "−"}%${Math.abs(Math.round(v))}`;
 const signed = (v: number, d = 2) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toLocaleString("tr-TR", { maximumFractionDigits: d, minimumFractionDigits: d })}`;
+const pmFmt = (v: number) => v.toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 function TimelineTooltip({ active, payload, metric }: TooltipProps<number, string> & { metric: Metric }) {
   if (!active || !payload?.length) return null;
@@ -105,6 +114,7 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
   const SERIES = useMemo(() => seriesFor(cc), [cc]);
   const cfg = METRICS[metric];
   const { points, events, summary } = timeline;
+  const pm = summary.pm25;
 
   const eventValues = useMemo(() => {
     const byYear = new Map(points.map((p) => [p.year, p]));
@@ -123,11 +133,12 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h2 className="panel-title">
-            <Hourglass className="h-4 w-4" /> 600 Yıllık İklim & Dayanıklılık Eğrisi (1453–2053)
+            <Hourglass className="h-4 w-4" /> 600 Yıllık İklim, Hava Kirliliği & Dayanıklılık Eğrisi (1453–2053)
             <InfoTip label="Yöntem notu" align="left" width="w-96">
-              1453–1940: PAGES 2k / Mann vd. Kuzey Yarımküre yeniden yapılandırması × bölgesel katsayı ({history.regionalFactor}). 1940–2025: ERA5 yıllık ortalama ve Rx1day,
-        9 yıllık hareketli ortalama. 2026–2053: SSP5-8.5 ve Net Sıfır parametreleri, yeşil skor eğrisi seçilen COP31 bütçesine göre. Tarihsel dayanıklılık
-        endeksi, olay kayıtlarına dayanan anlatı tabanlı bir modeldir ve 2026&apos;da canlı skora sabitlenir.
+              1453–1940: PAGES 2k / Mann vd. Kuzey Yarımküre yeniden yapılandırması × bölgesel katsayı ({history.regionalFactor}). 1940–2025: ERA5
+              yıllık ortalama ve Rx1day, 9 yıllık hareketli ortalama. 2026–2053: SSP5-8.5 ve Net Sıfır parametreleri, yeşil skor eğrisi seçilen COP31
+              bütçesine göre. Tarihsel dayanıklılık endeksi, olay kayıtlarına dayanan anlatı tabanlı bir modeldir ve 2026&apos;da canlı skora sabitlenir.
+              Hava kirliliği sekmesi: 2010–güncel WHO GHO SDGPM25 kentsel PM2.5 ölçümü, 1453–2009 literatüre dayalı yeniden yapılandırma.
             </InfoTip>
           </h2>
           <p className="mt-1 text-xs text-slate-400">
@@ -143,6 +154,14 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
             {loadingObserved ? <Loader2 className="h-3 w-3 animate-spin" /> : <Satellite className="h-3 w-3" />}
             {loadingObserved ? "ERA5 yükleniyor" : summary.source === "era5" ? "ERA5 · Open-Meteo geçmiş veri" : "Trend modeli (yedek)"}
           </span>
+          {metric === "pm25" && (
+            <span
+              className="chip border-sky-400/40 text-sky-200"
+              title="WHO Global Health Observatory · SDGPM25 kentsel PM2.5 (2010–güncel)"
+            >
+              WHO GHO · {pm?.iso3 ?? "küresel kentsel"}
+            </span>
+          )}
           <div role="tablist" className="flex rounded-lg border border-slate-700 bg-slate-900/60 p-0.5">
             {(Object.keys(METRICS) as Metric[]).map((m) => (
               <button
@@ -189,6 +208,30 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
             <ReferenceLine x={yearToPos(2026)} stroke={cc.todayLine} strokeDasharray="3 3" label={{ value: "Bugün", position: "top", fill: cc.todayLine, fontSize: 10 }} />
             {selectedYear !== undefined && selectedYear !== 2026 && (
               <ReferenceLine x={yearToPos(selectedYear)} stroke={cc.yearLine} strokeWidth={2} label={{ value: String(selectedYear), position: "top", fill: cc.yearLine, fontSize: 10 }} />
+            )}
+            {metric === "pm25" && (
+              <>
+                <ReferenceLine
+                  y={WHO_PM25_GUIDELINE}
+                  stroke="#38bdf8"
+                  strokeDasharray="4 3"
+                  label={{ value: `WHO ${WHO_PM25_GUIDELINE}`, position: "insideTopRight", fill: "#38bdf8", fontSize: 10 }}
+                />
+                <ReferenceLine
+                  y={15}
+                  stroke="#0ea5e9"
+                  strokeOpacity={0.55}
+                  strokeDasharray="2 4"
+                  label={{ value: "WHO IT-3 · 15", position: "insideTopRight", fill: "#0ea5e9", fontSize: 9 }}
+                />
+                <ReferenceLine
+                  y={25}
+                  stroke="#0284c7"
+                  strokeOpacity={0.4}
+                  strokeDasharray="2 4"
+                  label={{ value: "WHO IT-2 · 25", position: "insideTopRight", fill: "#0284c7", fontSize: 9 }}
+                />
+              </>
             )}
             <CartesianGrid stroke={cc.grid} strokeDasharray="3 3" />
             <XAxis
@@ -240,6 +283,48 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
         </ResponsiveContainer>
       </div>
 
+      {metric === "pm25" && pm ? (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-lg border border-sky-400/30 bg-sky-500/5 px-3 py-2">
+            <div className="text-[10px] uppercase tracking-wider text-sky-200/80">
+              WHO son ölçüm · {pm.iso3 ? `kentsel ${pm.iso3}` : "küresel kentsel"}
+            </div>
+            <div className="font-mono text-sm font-bold text-white">
+              {pmFmt(pm.v2023)} µg/m³
+              <span className="ml-1 text-sky-300">
+                ({pmFmt(pm.v2023 / pm.guideline)}× kılavuz)
+              </span>
+            </div>
+            <div className="text-[10px] text-slate-500">
+              {pm.sampleYears} yılın {pm.yearsOverGuideline}&apos;i WHO kılavuzunun üstünde
+            </div>
+          </div>
+          <div className="rounded-lg border border-slate-600/40 bg-slate-800/30 px-3 py-2">
+            <div className="text-[10px] uppercase tracking-wider text-slate-400">1453 → bugün / 2010 → bugün</div>
+            <div className="font-mono text-sm font-bold text-white">
+              {pct(pm.changeSince1453)} / {pct(pm.changeSince2010)}
+            </div>
+            <div className="text-[10px] text-slate-500">2010 öncesi yeniden yapılandırma, sonrası WHO ölçümü</div>
+          </div>
+          <div className="rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-2">
+            <div className="text-[10px] uppercase tracking-wider text-red-300/80">2053 · SSP5-8.5 önlemsiz</div>
+            <div className="font-mono text-sm font-bold text-white">
+              {pmFmt(pm.crisis2053)} µg/m³ ·{" "}
+              {pmFmt(pm.crisis2053 / pm.guideline)}× kılavuz
+            </div>
+          </div>
+          <div className="rounded-lg border border-emerald-400/30 bg-emerald-500/5 px-3 py-2">
+            <div className="text-[10px] uppercase tracking-wider text-emerald-300/80">2053 · SurHattı + COP31</div>
+            <div className="font-mono text-sm font-bold text-white">
+              {pmFmt(pm.plan2053)} µg/m³
+              <span className="text-emerald-300">
+                {" "}
+                · {pm.guidelineYear ? `${pm.guidelineYear}'de WHO hedefi` : `kılavuzun ${pmFmt(pm.plan2053 / pm.guideline)} katı`}
+              </span>
+            </div>
+          </div>
+        </div>
+      ) : (
       <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-lg border border-amber-400/20 bg-amber-500/5 px-3 py-2">
           <div className="text-[10px] uppercase tracking-wider text-amber-200/80">Küçük Buzul Çağı dibi</div>
@@ -267,7 +352,8 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
             <span className="text-emerald-300"> ({signed((end.scorePlan ?? s0) - s0, 0)})</span>
           </div>
         </div>
-      </div>
+        </div>
+      )}
 
       <p className="mt-3 text-xs leading-relaxed text-slate-300">{history.profile}</p>
       <ol className="mt-2 flex flex-wrap gap-1.5">
@@ -284,6 +370,14 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
           </li>
         ))}
       </ol>
+      {metric === "pm25" && (
+        <p className="mt-2 text-[10px] leading-snug text-slate-500">
+          PM2.5 kentsel yıllık ortalama: 2010–güncel değerler WHO Global Health Observatory SDGPM25 (residence area = urban) gerçek
+          verisidir. 1453–2009 eğrisi ölçüm değil; kentsel kömür/biyokütle dumanı ve temiz hava mevzuatı literatürüne dayalı yeniden
+          yapılandırmadır (sanayi öncesi ≈10 µg/m³, 20. yüzyıl kömür zirvesi). 2026–2053: SSP5-8.5 önlemsiz +%28, SurHattı + COP31 −%68
+          ve WHO 5 µg/m³ kılavuz tabanına yakınsama. WHO 2021 ara hedefleri: IT-1 35 · IT-2 25 · IT-3 15 · IT-4 10 µg/m³.
+        </p>
+      )}
     </section>
   );
 }

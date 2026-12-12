@@ -60,6 +60,11 @@ function buildPlainText(
     `- Küçük Buzul Çağı dibi: ${s.liaMin.year}, ${signed(s.liaMin.value)}°C (1850–1900'e göre)`,
     `- 1453'ten bugüne ısınma: ${signed(s.warmingSince1453)}°C; 1940'tan bugüne: ${signed(s.warmingSince1940)}°C (${s.source === "era5" ? "ERA5 gözlemi" : "trend modeli"})`,
     `- Ekstrem yağış endeksi 1940'tan beri ${pct(s.rainChangeSince1940)}`,
+    ...(s.pm25
+      ? [
+          `- Hava kirliliği (WHO GHO PM2.5, ${s.pm25.iso3 ?? "küresel kentsel"}): son ölçüm ${n(s.pm25.v2023, 1)} µg/m³ — WHO kılavuzu 5 µg/m³'ün ${n(s.pm25.v2023 / s.pm25.guideline, 1)} katı; 2053 önlemsiz ${n(s.pm25.crisis2053, 1)}, SurHattı + COP31 ${n(s.pm25.plan2053, 1)} µg/m³`,
+        ]
+      : []),
     `- 2053: SSP5-8.5 ${signed(s.crisis2053)}°C, Net Sıfır ${signed(s.plan2053)}°C`,
     `- ${history.profile}`,
     "",
@@ -352,6 +357,13 @@ export default function ProposalModal({ analysis: a, history, summary, green, pe
               <li>
                 2053 projeksiyonu: SSP5-8.5 ile {signed(summary.crisis2053)}°C, Net Sıfır yolunda {signed(summary.plan2053)}°C.
               </li>
+              {summary.pm25 && (
+                <li>
+                  Hava kirliliği (WHO GHO PM2.5, {summary.pm25.iso3 ?? "küresel kentsel"}): son ölçüm {n(summary.pm25.v2023, 1)} µg/m³ —
+                  WHO kılavuzu 5 µg/m³&apos;ün {n(summary.pm25.v2023 / summary.pm25.guideline, 1)} katı. 2053: önlemsiz{" "}
+                  {n(summary.pm25.crisis2053, 1)}, SurHattı + COP31 {n(summary.pm25.plan2053, 1)} µg/m³.
+                </li>
+              )}
             </ul>
             <p className="mt-1.5 text-xs italic text-slate-400">{history.profile}</p>
           </Section>

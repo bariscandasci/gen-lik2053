@@ -34,7 +34,8 @@ import {
   withBudget,
 } from "@/lib/climateEngine";
 import { buildTimeline, fetchObservedSeries, genericHistory, modelObservedSeries } from "@/lib/timeline";
-import type { CityAnalysis, ObservedSeries, PathKey, ScenarioKey, TimeState } from "@/lib/types";
+import { countryToIso3, fetchWhoPm25 } from "@/lib/airQuality";
+import type { AirQualitySeries, CityAnalysis, ObservedSeries, PathKey, ScenarioKey, TimeState } from "@/lib/types";
 
 const DefenseMap = dynamic(() => import("@/components/DefenseMap"), {
   ssr: false,
@@ -85,6 +86,7 @@ export default function CommandCenter() {
   const [budgetM, setBudgetM] = useState(DEFAULT_BUDGET_M);
   const [observed, setObserved] = useState<Record<string, ObservedSeries>>({});
   const [observedLoading, setObservedLoading] = useState<Record<string, boolean>>({});
+  const [air, setAir] = useState<Record<string, AirQualitySeries>>({});
   const [showProposal, setShowProposal] = useState(false);
   const [mapNotice, setMapNotice] = useState<string | null>(null);
   /** Kamera sekansı sürerken analiz paneli geçici gizlenir; kamera şehre kilitlenince geri gelir. */
@@ -304,9 +306,19 @@ export default function CommandCenter() {
       .finally(() => setObservedLoading((l) => ({ ...l, [observedKey]: false })));
   }, [observedKey, observed, observedLoading, selected.lat, selected.lon, history, demoMode]);
 
+  useEffect(() => {
+    if (air[observedKey] || demoMode || demoRef.current) return;
+    // WHO GHO ülke/küresel kentsel PM2.5 serisi; hata olursa gömülü gerçek WHO değerleri döner.
+    void fetchWhoPm25(countryToIso3(selected.country)).then((series) =>
+      setAir((prev) => ({ ...prev, [observedKey]: series })),
+    );
+  }, [observedKey, air, selected.country, demoMode]);
+
+  const airSeries = air[observedKey];
+
   const timeline = useMemo(
-    () => buildTimeline(selected, history, observedSeries ?? modelObservedSeries(history)),
-    [selected, history, observedSeries],
+    () => buildTimeline(selected, history, observedSeries ?? modelObservedSeries(history), airSeries),
+    [selected, history, observedSeries, airSeries],
   );
 
   const renderDrawer = (key: DrawerKey) => {
@@ -594,7 +606,11 @@ export default function CommandCenter() {
         <a className="text-emerald-400 hover:underline" href="https://open-meteo.com" target="_blank" rel="noreferrer">
           Open-Meteo
         </a>{" "}
-        · Geçmiş iklim: ERA5 (Open-Meteo Historical) · Harita: Esri World Imagery · Arazi: AWS / Mapzen · BM SKH 11 & 13 · COP31 Antalya ·{" "}
+        · Geçmiş iklim: ERA5 (Open-Meteo Historical) · Hava kirliliği:{" "}
+        <a className="text-sky-400 hover:underline" href="https://www.who.int/data/gho/data/indicators/indicator-details/GHO/concentrations-of-fine-particulate-matter-(pm2-5)" target="_blank" rel="noreferrer">
+          WHO GHO SDGPM25
+        </a>{" "}
+        · Harita: Esri World Imagery · Arazi: AWS / Mapzen · BM SKH 11 & 13 · COP31 Antalya ·{" "}
         <Link href="/kaynaklar" className="font-semibold text-emerald-400 hover:underline">
           Tüm kaynaklar ve varsayımlar →
         </Link>
