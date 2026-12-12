@@ -1,6 +1,6 @@
 import type { CityAnalysis } from "@/lib/types";
 
-const KEY = "surhatti:analyses:v2";
+const KEY = "surhatti:analyses:v3";
 
 type Store = Record<string, CityAnalysis>;
 

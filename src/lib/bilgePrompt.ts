@@ -218,7 +218,7 @@ const fmtM = (v: number) => n(v, v < 10 ? 1 : 0);
 export function buildCostPrompt(a: CityAnalysis, est: CostEstimate) {
   const facts = est.lines.map(
     (l) =>
-      `${l.title}: ayrılan ${fmtM(l.allocatedM)} M$; kapsam ${fmtM(l.scope)} ${l.item.unit}; maliyet aralığı ${fmtM(l.lowM)}–${fmtM(l.highM)} M$ (beklenen ${fmtM(l.baseM)} M$); dayanak: ${
+      `${l.title}: ${l.scopeNote}. Hesap: ${l.calcLabel}. Beklenen ${fmtM(l.baseM)} M$ (aralık ${fmtM(l.lowM)}–${fmtM(l.highM)} M$). COP31 fon payı ${fmtM(l.allocatedM)} M$. Birim fiyat dayanağı: ${
         l.item.basis === "kaynak" ? "doğrudan kaynak" : l.item.basis === "turetme" ? "kaynak rakamlarından türetme" : "ekip varsayımı"
       }`,
   );

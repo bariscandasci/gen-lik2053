@@ -1,13 +1,15 @@
+import { PRESET_BY_ID } from "@/data/presetCities";
 import type { SourceId } from "@/data/sources";
-import type { CityAnalysis } from "@/lib/types";
+import type { CityAnalysis, HotspotTarget, RiskKey } from "@/lib/types";
 
 /**
  * Önlem başına UYGULAMA MALİYETİ tahmini — tamamen kural/tablo tabanlı, YZ rakam üretmez.
  *
- * Yöntem: Bütçe optimizatörünün bir eyleme ayırdığı tutar, şehrin maliyet endeksiyle ölçeklenmiş
- * "beklenen" birim maliyete bölünür → ne kadar KAPSAM (km², ağaç, m³, km kıyı, kişi) satın alındığı.
- * Aynı kapsamın düşük/yüksek birim maliyetle fiyatı → maliyet aralığı.
- * Beklenen maliyet tanım gereği ayrılan tutara eşittir; aralık, birim maliyet belirsizliğini gösterir.
+ * Kapsam, COP31 fon payından geri hesaplanmaz. Önce mikro bölge kaydındaki fiziksel büyüklük
+ * okunur (km², km, m³, ağaç, nüfus). Kayıtta yoksa şehrin kendi iklim göstergelerine,
+ * İstanbul'daki kayıtlı örneklere oranlanan bir formül uygulanır. Tutar = kapsam × birim fiyat
+ * × maliyet endeksi. COP31 fon payı (`allocatedM`) ayrıdır; kaydırıcıdaki bütçenin o eyleme
+ * düşen dilimidir.
  *
  * Birim maliyetler uluslararası referans fiyatlardır (İstanbul = 1.0 endeksi, USD, 2010–2025 karışık yıllar).
  * `basis`: "kaynak" = rakam doğrudan kaynakta; "turetme" = kaynak rakamlarından aritmetik; "varsayim" = ekip varsayımı.
@@ -112,18 +114,42 @@ export const COST_ITEMS: Record<string, CostItem> = {
       "Alt sınır: BM Early Warnings for All, kişi başı yılda ≈0,5 $ × 5 yıl = 2,5 $ (düşük gelirli ülke ortalaması). Beklenen 6 $ ve üst 15 $, mahalle ölçekli çok tehlikeli kentsel sistem için EKİP VARSAYIMIDIR (alt sınırın 2,4–6 katı); kaynakta kentsel kırılım yoktur.",
     sources: ["un-ew4all", "wmo-ew4all"],
   },
+  "clean-air-ring": {
+    actionId: "clean-air-ring",
+    unit: "bin ağaç",
+    unitSize: 1000,
+    unitLabel: "bin ağaç eşdeğeri yeşil kuşak",
+    usd: { low: 142, base: 760, high: 1440 },
+    overheadPct: 0,
+    overheadBasis: "varsayim",
+    opexPct: 0,
+    opexBasis: "varsayim",
+    basis: "varsayim",
+    derivation:
+      "Düşük emisyon bölgesi için ayrı bir birim fiyat tabloda yok. Yeşil kuşak, serin koridor ile aynı 40 yıllık ağaç yaşam döngüsü fiyatından türetilir.",
+    sources: ["iisd-tshwane-trees", "treepeople-la-trees", "usfs-urban-tree-costs"],
+  },
 };
 
 export interface CostLine {
   item: CostItem;
   title: string;
+  /** COP31 fonundan bu eyleme ayrılan pay (M$). Tahmini maliyet değildir. */
   allocatedM: number;
-  /** Satın alınan kapsam, `item.unit` cinsinden. */
+  /** Kapsam, `item.unit` cinsinden (ör. "bin ağaç"). */
   scope: number;
+  /** "41 km² × 22 M$/km²" — kartta ve özette görünen çarpım. */
+  calcLabel: string;
+  /** Kapsamın nereden geldiği, tek cümle. */
+  scopeNote: string;
+  /** "kayit": mikro bölge veya nüfus metninden. "gosterge": iklim göstergesinden oranlanan formül. */
+  scopeFrom: "kayit" | "gosterge";
+  /** Maliyet endeksi ve ek yük uygulanmış birim fiyat. */
+  unitPrice: string;
   lowM: number;
   baseM: number;
   highM: number;
-  /** Yıllık işletme-bakım (M$, beklenen). */
+  /** Yıllık işletme-bakım (M$, beklenen tutar üzerinden). */
   opexM: number;
 }
 
@@ -133,29 +159,393 @@ export interface CostEstimate {
   totalBaseM: number;
   totalHighM: number;
   totalOpexM: number;
+  /** Kaydırıcıdaki COP31 fonu (M$). */
+  fundM: number;
 }
 
-/** Bütçe dağılımından maliyet aralığı ve kapsam tahmini üretir. */
+const SCALE: Record<string, number> = { bin: 1e3, milyon: 1e6, milyar: 1e9 };
+
+/** İstanbul'daki kayıtlı örneklere kilitli gösterge formülleri. Kayıtta sayı yoksa kullanılır. */
+const SPONGE_REF_KM2 = 40;
+const SPONGE_REF_IMP = 0.8;
+const SPONGE_REF_RX = 90;
+const TREES_PER_KM2 = 800;
+const TREE_REF = 12_000;
+const TREE_REF_UHI = 0.85;
+const TREE_REF_TMAX = 29;
+const COAST_KM_AT_FULL = 12;
+const CISTERN_M3_AT_MAX_STRESS = 200_000;
+const PEOPLE_REF = 400_000;
+
+function trFloat(raw: string): number {
+  const t = raw.trim();
+  if (t.includes(",") && /,\d{1,2}$/.test(t)) return Number(t.replace(/\./g, "").replace(",", "."));
+  if (/^\d{1,3}(\.\d{3})+$/.test(t)) return Number(t.replace(/\./g, ""));
+  return Number(t.replace(",", "."));
+}
+
+function scaled(raw: string, word?: string): number {
+  const n = trFloat(raw);
+  if (!Number.isFinite(n)) return 0;
+  return n * (word ? (SCALE[word.toLowerCase()] ?? 1) : 1);
+}
+
+function sumPattern(text: string, re: RegExp): number {
+  let s = 0;
+  for (const m of text.matchAll(re)) s += scaled(m[1], m[2]);
+  return s;
+}
+
+function sumM3(text: string): number {
+  const adet = /(\d+(?:[.,]\d+)?)\s*adet\s+(\d+(?:[.,]\d+)?)\s*(bin|milyon|milyar)?\s*m³/gi;
+  let s = 0;
+  const rest = text.replace(adet, (_, count: string, n: string, word?: string) => {
+    s += trFloat(count) * scaled(n, word);
+    return " ";
+  });
+  return s + sumPattern(rest, /(\d+(?:[.,]\d+)?)\s*(bin|milyon|milyar)?\s*m³/gi);
+}
+
+const qty = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: v >= 100 || Number.isInteger(v) ? 0 : 1 });
+const dec = (v: number, d = 1) => v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+function hotspotText(list: HotspotTarget[]) {
+  return list.map((h) => `${h.name}: ${h.area}. ${h.exposed}. ${h.intervention}`).join("\n");
+}
+
+interface ScopeHit {
+  raw: number;
+  from: "kayit" | "gosterge";
+  note: string;
+}
+
+function spongeScope(a: CityAnalysis): ScopeHit {
+  const text = hotspotText(a.hotspots.filter((h) => h.risk === "flood"));
+  const km2 = sumPattern(text, /(\d+(?:[.,]\d+)?)\s*km²/gi);
+  if (km2 > 0) return { raw: km2, from: "kayit", note: `Taşkın mikro bölgesi kaydındaki ${qty(km2)} km²` };
+  const imp = a.reference.imperviousness;
+  const rx = a.reference.rx1day;
+  const raw = Math.max(0.5, SPONGE_REF_KM2 * (imp / SPONGE_REF_IMP) * (rx / SPONGE_REF_RX));
+  return {
+    raw,
+    from: "gosterge",
+    note: `Kayıtta km² yok. İstanbul Ayamama referansı (${SPONGE_REF_KM2} km²; %${Math.round(SPONGE_REF_IMP * 100)} geçirimsiz, ${SPONGE_REF_RX} mm/gün) bu noktanın geçirimsizliğine (%${Math.round(imp * 100)}) ve ekstrem yağışına (${Math.round(rx)} mm/gün) oranlandı`,
+  };
+}
+
+function treeScope(a: CityAnalysis, risk: RiskKey): ScopeHit {
+  const text = hotspotText(a.hotspots.filter((h) => h.risk === risk));
+  const trees = sumPattern(text, /(\d+(?:[.,]\d+)?)\s*(bin|milyon|milyar)?\s*ağaç/gi);
+  if (trees > 0) return { raw: trees, from: "kayit", note: `Mikro bölge kaydındaki ${qty(trees)} ağaç` };
+  const km2 = sumPattern(text, /(\d+(?:[.,]\d+)?)\s*km²/gi);
+  if (km2 > 0) return { raw: km2 * TREES_PER_KM2, from: "kayit", note: `${qty(km2)} km² × ${TREES_PER_KM2} ağaç/km² (Tarihi Yarımada: 15 km² → 12 bin ağaç)` };
+  const uhi = a.reference.urbanHeatIsland;
+  const tmax = a.reference.summerTmaxNormal;
+  const raw = TREE_REF * (uhi / TREE_REF_UHI) * Math.min(1.6, Math.max(0.4, tmax / TREE_REF_TMAX));
+  return {
+    raw,
+    from: "gosterge",
+    note: `Kayıtta ağaç veya km² yok. ${qty(TREE_REF)} ağaçlık İstanbul referansı, ısı adasına (${dec(uhi, 2)}) ve yaz maksimumuna (${dec(tmax)}°C) oranlandı`,
+  };
+}
+
+function cisternScope(a: CityAnalysis): ScopeHit {
+  const m3 = sumM3(hotspotText(a.hotspots.filter((h) => h.risk === "drought")));
+  if (m3 > 0) return { raw: m3, from: "kayit", note: `Kuraklık mikro bölgesi kaydındaki ${qty(m3)} m³ depolama` };
+  const stress = Math.min(5, Math.max(0, a.reference.waterStress));
+  const raw = Math.max(20_000, (stress / 5) * CISTERN_M3_AT_MAX_STRESS);
+  return {
+    raw,
+    from: "gosterge",
+    note: `Kayıtta hacim yok. Su stresi ${dec(stress)}/5 × ${qty(CISTERN_M3_AT_MAX_STRESS)} m³ (stres tavanı varsayımı)`,
+  };
+}
+
+function coastScope(a: CityAnalysis): ScopeHit {
+  const km = sumPattern(hotspotText(a.hotspots.filter((h) => (h.risk as string) === "coastal")), /(\d+(?:[.,]\d+)?)\s*km(?!²)/gi);
+  if (km > 0) return { raw: km, from: "kayit", note: `Kıyı mikro bölgesi kaydındaki ${qty(km)} km` };
+  const ex = a.reference.coastalExposure;
+  if (ex <= 0) return { raw: 0, from: "gosterge", note: "Kıyı maruziyeti yok; kapsam 0 km" };
+  return {
+    raw: ex * COAST_KM_AT_FULL,
+    from: "gosterge",
+    note: `Kayıtta km yok. Kıyı maruziyeti ${dec(ex, 2)} × ${COAST_KM_AT_FULL} km (İstanbul Haliç: 0,60 → yaklaşık 7 km)`,
+  };
+}
+
+function peopleScope(a: CityAnalysis): ScopeHit {
+  const preset = a.isPreset ? PRESET_BY_ID[a.id] : undefined;
+  if (preset) {
+    const people = sumPattern(preset.population, /(\d+(?:[.,]\d+)?)\s*(bin|milyon|milyar)/gi);
+    if (people > 0) return { raw: people, from: "kayit", note: `Şehir nüfusu ${preset.population}` };
+  }
+  const exposed = sumPattern(hotspotText(a.hotspots), /(\d+(?:[.,]\d+)?)\s*(bin|milyon|milyar)?\s*kişi/gi);
+  if (exposed > 0) return { raw: exposed, from: "kayit", note: `Mikro bölgelerde kayıtlı ${qty(exposed)} kişi` };
+  const raw = PEOPLE_REF * a.reference.imperviousness * (0.6 + a.reference.urbanHeatIsland);
+  return {
+    raw,
+    from: "gosterge",
+    note: `Nüfus kaydı yok. ${qty(PEOPLE_REF)} kişilik ilçe referansı × geçirimsizlik ${dec(a.reference.imperviousness, 2)} × (0,60 + ısı adası ${dec(a.reference.urbanHeatIsland, 2)})`,
+  };
+}
+
+const SCOPE_OF: Record<string, (a: CityAnalysis) => ScopeHit> = {
+  "sponge-city": spongeScope,
+  "cool-corridors": (a) => treeScope(a, "heat"),
+  "digital-cistern": cisternScope,
+  "golden-horn-chain": coastScope,
+  "early-warning": peopleScope,
+  "clean-air-ring": (a) => treeScope(a, "air"),
+};
+
+const REAL_UNIT: Record<string, string> = {
+  "sponge-city": "km²",
+  "cool-corridors": "ağaç",
+  "digital-cistern": "m³",
+  "golden-horn-chain": "km",
+  "early-warning": "kişi",
+  "clean-air-ring": "ağaç",
+};
+
+function formatUsd(usd: number): string {
+  if (usd >= 1_000_000) {
+    const m = usd / 1e6;
+    return `${m.toLocaleString("tr-TR", { maximumFractionDigits: m < 10 ? 2 : 1 })} M$`;
+  }
+  const digits = usd >= 10 ? 0 : 1;
+  return `${usd.toLocaleString("tr-TR", { maximumFractionDigits: digits })} $`;
+}
+
+/** Plandaki her önlemin kapsamını ve tutarını üretir. Fon payı ayrı alanda durur. */
 export function estimateCosts(a: CityAnalysis): CostEstimate {
   const lines: CostLine[] = [];
   for (const al of a.finance.allocations) {
     const item = COST_ITEMS[al.actionId];
-    if (!item || al.amountM <= 0) continue;
-    const factor = a.costIndex * (1 + item.overheadPct / 100);
-    const unitBaseM = (item.usd.base * item.unitSize * factor) / 1e6;
-    const scope = al.amountM / unitBaseM;
-    const priced = (usd: number) => scope * ((usd * item.unitSize * factor) / 1e6);
+    const resolve = SCOPE_OF[al.actionId];
+    if (!item || !resolve) continue;
+    const hit = resolve(a);
+    const overhead = 1 + item.overheadPct / 100;
+    const factor = a.costIndex * overhead;
+    const effectiveUsd = item.usd.base * factor;
+    const priced = (usd: number) => (hit.raw * usd * factor) / 1e6;
+    const parts = [formatUsd(item.usd.base)];
+    if (item.overheadPct > 0) parts.push(`× ${overhead.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ek yük`);
+    if (a.costIndex !== 1) parts.push(`× endeks ${a.costIndex.toLocaleString("tr-TR", { maximumFractionDigits: 2 })}`);
+    const unitPrice = parts.length === 1 ? formatUsd(effectiveUsd) : `${formatUsd(effectiveUsd)} (${parts.join(" ")})`;
     lines.push({
       item,
       title: al.title,
       allocatedM: al.amountM,
-      scope,
+      scope: item.unitSize > 0 ? hit.raw / item.unitSize : hit.raw,
+      calcLabel: `${qty(hit.raw)} ${REAL_UNIT[al.actionId] ?? item.unit} × ${unitPrice}`,
+      scopeNote: hit.note,
+      scopeFrom: hit.from,
+      unitPrice,
       lowM: priced(item.usd.low),
-      baseM: al.amountM,
+      baseM: priced(item.usd.base),
       highM: priced(item.usd.high),
-      opexM: (al.amountM * item.opexPct) / 100,
+      opexM: (priced(item.usd.base) * item.opexPct) / 100,
     });
   }
   const sum = (f: (l: CostLine) => number) => lines.reduce((s, l) => s + f(l), 0);
-  return { lines, totalLowM: sum((l) => l.lowM), totalBaseM: sum((l) => l.baseM), totalHighM: sum((l) => l.highM), totalOpexM: sum((l) => l.opexM) };
+  return {
+    lines,
+    totalLowM: sum((l) => l.lowM),
+    totalBaseM: sum((l) => l.baseM),
+    totalHighM: sum((l) => l.highM),
+    totalOpexM: sum((l) => l.opexM),
+    fundM: a.finance.budgetM,
+  };
+}
+
+export interface WorkLine {
+  name: string;
+  /** Ne inşa edildiği, tek cümle. */
+  spec: string;
+  quantity: number;
+  unit: string;
+  /** Maliyet endeksi uygulanmış birim fiyat (USD). */
+  unitUsd: number;
+  amountM: number;
+}
+
+export interface WorkBreakdown {
+  lines: WorkLine[];
+  basis: string;
+}
+
+interface SharePart {
+  name: string;
+  spec: string;
+  share: number;
+  unitUsd: number;
+  unit: string;
+}
+
+interface DensityPart {
+  name: string;
+  spec: string;
+  /** 1 km² müdahale alanındaki miktar. */
+  perKm2: number;
+  unitUsd: number;
+  unit: string;
+}
+
+const SPONGE_PER_KM2: DensityPart[] = [
+  {
+    name: "Geçirgen kaplama",
+    spec: "Araç yolu ve otoparkta geçirimli beton; altında kırmataş drenaj tabakası ve taşma borusu.",
+    perKm2: 50_000,
+    unitUsd: 160,
+    unit: "m²",
+  },
+  {
+    name: "Biyo-hendek",
+    spec: "1,5 m genişlikte bitkili hendek, şev eğimi 1:3, tabanda delikli dren borusu.",
+    perKm2: 10,
+    unitUsd: 350_000,
+    unit: "km",
+  },
+  {
+    name: "Yağmur bahçesi",
+    spec: "Yaklaşık 250 m²'lik bahçeler: geçirimli toprak, taşma savağı ve en az 30 cm su tutma.",
+    perKm2: 25_000,
+    unitUsd: 120,
+    unit: "m²",
+  },
+  {
+    name: "Dere yatağı rehabilitasyonu",
+    spec: "Beton kanalın doğal yatak ve taşkın sekisine dönüştürülmesi, şev bitkilendirmesi.",
+    perKm2: 2,
+    unitUsd: 2_500_000,
+    unit: "km",
+  },
+  {
+    name: "Yeşil tutma hacmi",
+    spec: "Yağmur göleti ve bahçe depolaması; dip savak ve 24 saatte boşalma.",
+    perKm2: 20_000,
+    unitUsd: 75,
+    unit: "m³",
+  },
+  {
+    name: "Drenaj dijital ikizi",
+    spec: "Yağış ve su seviyesi istasyonu, havza hidrolik modeli, tutma hacmini kritik alt havzaya yönlendiren senaryo.",
+    perKm2: 40,
+    unitUsd: 25_000,
+    unit: "istasyon",
+  },
+];
+
+const SHARE_RECIPES: Record<string, { basis: string; parts: SharePart[] }> = {
+  "cool-corridors": {
+    basis: "Fon beş işe bölünür. Ağaç birim fiyatı 40 yıllık dikim ve bakımdır (760 $). Diğer birim fiyatlar ve paylar ekip varsayımıdır.",
+    parts: [
+      { name: "Koridor ağaçlandırması", spec: "En sıcak mahallelerde sokak ağacı: kök hacmi, sulama çukuru ve ilk yıl destek.", share: 0.5, unitUsd: 760, unit: "ağaç" },
+      { name: "Serin çatı", spec: "Yüksek yansıtıcılıklı kaplama. Çatı yüzey sıcaklığını düşürmek için açık renk, nefes alan katman.", share: 0.3, unitUsd: 28, unit: "m²" },
+      { name: "Gölgeli yaya aksı", spec: "Pergola veya sık ağaç hizası, yaya genişliğinde gölge. Direk aralığı yaklaşık 4 m.", share: 0.15, unitUsd: 520, unit: "m" },
+      { name: "Yer termal istasyonu", spec: "Yüzey sıcaklığı ölçer. Uydu haritasındaki öncelik sırasını mevsimsel olarak günceller.", share: 0.05, unitUsd: 4_500, unit: "istasyon" },
+    ],
+  },
+  "digital-cistern": {
+    basis: "Fon dört işe bölünür. Depolama birim fiyatı 265 $/m³ tanka %25 sayaç ve kaçak tespiti eklenerek 331 $/m³ alınır. Paylar ekip varsayımıdır.",
+    parts: [
+      { name: "Yağmur suyu deposu", spec: "Çatı toplama, ilk yıkama ayırıcı, taşma borusu ve kapalı tank.", share: 0.55, unitUsd: 331, unit: "m³" },
+      { name: "Gri su geri kazanımı", spec: "Lavabo ve duş suyunu rezervuara alan hat, kaba filtre ve bahçe/rezervuar vanası.", share: 0.25, unitUsd: 1_400, unit: "bağlantı" },
+      { name: "Akıllı sayaç", spec: "Abone ve depo çıkışında tüketim ölçer. Gece debisi eşiğiyle kaçak bayrağı.", share: 0.15, unitUsd: 220, unit: "sayaç" },
+      { name: "Talep tahmin modeli", spec: "Baraj doluluk ve tüketim serisinden 6 aylık kuraklık uyarısı. Tek kurulum.", share: 0.05, unitUsd: 45_000, unit: "kurulum" },
+    ],
+  },
+  "early-warning": {
+    basis: "Fon dört işe bölünür. Kişi başı 6 $ referansı sistemin genel ölçeğidir. Aşağıdaki adetler bu fonun saha kurulumu olarak bölünmesidir. Paylar ekip varsayımıdır.",
+    parts: [
+      { name: "Ölçüm istasyonu", spec: "Yağış, su seviyesi ve sıcaklık. 15 dakika kayıt, dere ve mazgal kotuna montaj.", share: 0.4, unitUsd: 2_800, unit: "istasyon" },
+      { name: "Mahalle uyarı düğümü", spec: "Eşik aşılınca siren ve hücre yayını. 72 saatlik uyarıyı mahalle ölçeğinde iletir.", share: 0.25, unitUsd: 7_500, unit: "düğüm" },
+      { name: "Eşik kalibrasyonu", spec: "Alt havza başına yağış-seviye eğrisi. Sel, sıcak dalgası ve fırtına eşikleri ayrı ayrı.", share: 0.2, unitUsd: 35_000, unit: "havza" },
+      { name: "Beş yıl işletme", spec: "İletişim hattı, pil ve sensör kalibrasyonu. İstasyon başına yıllık tutar, beş yılla çarpılmış bütçe.", share: 0.15, unitUsd: 420, unit: "istasyon-yıl" },
+    ],
+  },
+  "wind-shield": {
+    basis: "Fon dört işe bölünür. Ağaç sırasının birim fiyatı, 4 m aralıklı çift sıra ve 760 $/ağaç yaşam döngüsünden türetilir (380 $/m). Paylar ekip varsayımıdır.",
+    parts: [
+      { name: "Rüzgâr perdesi", spec: "Hakim rüzgara dik çift ağaç sırası. Sıra yüksekliği bina saçağını geçecek tür seçimi.", share: 0.45, unitUsd: 380, unit: "m" },
+      { name: "Çatı ve cephe sabitleme", spec: "Çatı kaplaması, baca ve sundurma bağlantılarının fırtına kontrolü ve sıkılaştırma.", share: 0.3, unitUsd: 1_800, unit: "yapı" },
+      { name: "Anemometre istasyonu", spec: "10 m rüzgar hızı ve yönü. Fırtına eşiğini mahalle uyarı ağına verir.", share: 0.15, unitUsd: 4_200, unit: "istasyon" },
+      { name: "Perde bakımı, beş yıl", spec: "Kayıp fidanın yenilenmesi ve ilk yılların sulaması. Metre başına yıllık tutar.", share: 0.1, unitUsd: 12, unit: "m-yıl" },
+    ],
+  },
+  "clean-air-ring": {
+    basis: "Fon dört işe bölünür. Ağaç birim fiyatı serin koridor ile aynı 760 $'dır. Kamera, ısı pompası desteği ve sensör fiyatları ile paylar ekip varsayımıdır.",
+    parts: [
+      { name: "Düşük emisyon denetimi", spec: "Kuşak girişinde plaka okuma ve egzoz denetim kamerası. Kışın tepe saatte ağır taşıtı sınırlar.", share: 0.25, unitUsd: 8_000, unit: "kamera" },
+      { name: "Isı pompası dönüşümü", spec: "Kömür veya odun sobasının yerine ısı pompası için hane başı destek. Tam cihaz bedeli değildir.", share: 0.4, unitUsd: 4_500, unit: "hane" },
+      { name: "Yeşil kuşak", spec: "Rüzgar koridorunu kapatmayan ağaç sırası. Kış inversiyonunda sokak kanyonunu havalandıracak aralık.", share: 0.25, unitUsd: 760, unit: "ağaç" },
+      { name: "Mahalle hava sensörü", spec: "PM2.5 ölçer. Kış tepe saatini öğrenip mahalle uyarısını üretir.", share: 0.1, unitUsd: 3_200, unit: "sensör" },
+    ],
+  },
+  "golden-horn-chain": {
+    basis: "Fon üç işe bölünür. Hibrit kıyı referansı 2,35 M$/km'dir. Doğa temelli kuşak bunun alt sınıcına, kapak ve rıhtım deniz duvarı fiyatına yakındır. Paylar ekip varsayımıdır.",
+    parts: [
+      { name: "Yaşayan kıyı kuşağı", spec: "Tuz bataklığı veya kumul tamponu. Dalga enerjisini sert duvardan önce söndürür.", share: 0.4, unitUsd: 1_200_000, unit: "km" },
+      { name: "Taşkın kapağı ve rıhtım", spec: "Hareketli kapak ve yaklaşık 2 m yükseltilmiş rıhtım. Fırtına kabarmasında kapanır.", share: 0.45, unitUsd: 3_800_000, unit: "km" },
+      { name: "Gelgit seviye sensörü", spec: "Su kotu ve dalga. Kapak kapanma saatini modele bağlar.", share: 0.15, unitUsd: 12_000, unit: "sensör" },
+    ],
+  },
+};
+
+function indexLabel(costIndex: number) {
+  return costIndex === 1 ? "" : ` Birim fiyatlara maliyet endeksi ${costIndex.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} uygulanır.`;
+}
+
+function withRemainder(amountM: number, lines: WorkLine[]): WorkLine[] {
+  if (lines.length === 0) return lines;
+  const drift = amountM - lines.reduce((s, l) => s + l.amountM, 0);
+  const last = lines[lines.length - 1];
+  last.amountM += drift;
+  last.quantity = last.unitUsd > 0 ? (last.amountM * 1e6) / last.unitUsd : 0;
+  return lines;
+}
+
+function fromShares(amountM: number, costIndex: number, parts: SharePart[]): WorkLine[] {
+  return withRemainder(
+    amountM,
+    parts.map((p) => {
+      const unitUsd = p.unitUsd * costIndex;
+      const lineAmount = amountM * p.share;
+      return {
+        name: p.name,
+        spec: p.spec,
+        unit: p.unit,
+        unitUsd,
+        amountM: lineAmount,
+        quantity: unitUsd > 0 ? (lineAmount * 1e6) / unitUsd : 0,
+      };
+    }),
+  );
+}
+
+/**
+ * Karttaki fonun iş kalemleri. Tutarlar paylarla fonu böler ve toplama eşit olur.
+ * Sünger şehirde miktarlar, 22 M$/km² referansının altı işe ayrılmasından gelir.
+ */
+export function workBreakdown(actionId: string, amountM: number, costIndex: number): WorkBreakdown | null {
+  if (amountM <= 0 || costIndex <= 0) return null;
+  if (actionId === "sponge-city") {
+    const km2 = (amountM * 1e6) / (22e6 * costIndex);
+    const lines = withRemainder(
+      amountM,
+      SPONGE_PER_KM2.map((p) => {
+        const unitUsd = p.unitUsd * costIndex;
+        const quantity = p.perKm2 * km2;
+        return { name: p.name, spec: p.spec, unit: p.unit, unitUsd, quantity, amountM: (quantity * unitUsd) / 1e6 };
+      }),
+    );
+    const kmLabel = km2.toLocaleString("tr-TR", { maximumFractionDigits: km2 < 10 ? 2 : 1 });
+    return {
+      lines,
+      basis: `Bu fon ${kmLabel} km² sünger şehir alanı alır (22 M$/km²). Altı işin kilometrekareye düşen miktarı ekip varsayımıdır ve toplamı bu referansa eşittir.${indexLabel(costIndex)}`,
+    };
+  }
+  const recipe = SHARE_RECIPES[actionId];
+  if (!recipe) return null;
+  return { lines: fromShares(amountM, costIndex, recipe.parts), basis: recipe.basis + indexLabel(costIndex) };
 }

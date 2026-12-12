@@ -1,5 +1,6 @@
 import { PRESET_BY_ID, PRESET_CITIES } from "@/data/presetCities";
 import { genericHotspots, rankHotspots } from "@/lib/hotspots";
+import { estimateWind, windMeanToRisk, windPeakToRisk } from "@/lib/wind";
 import { floodBase, floodDelta, floodRecordsOrEstimate, isFloodYear } from "@/lib/flood";
 import { droughtBase, droughtMonthsOrClimate, droughtStressDelta, isDroughtYear } from "@/lib/drought";
 import { TEMP_FIRST_YEAR, TEMP_LAST_YEAR, earlyDecadeDt, isTempYear, observedDt, tempBase } from "@/lib/temperature";
@@ -29,14 +30,14 @@ import type {
 /*  Sabitler                                                           */
 /* ------------------------------------------------------------------ */
 
-export const RISK_KEYS: RiskKey[] = ["heat", "flood", "drought", "coastal", "air"];
+export const RISK_KEYS: RiskKey[] = ["heat", "flood", "drought", "wind", "air"];
 
 /** Skor = 100 − Σ (ağırlık × alt risk). Ağırlıkların toplamı 1'dir. */
 export const RISK_WEIGHTS: Record<RiskKey, number> = {
   heat: 0.22,
   flood: 0.25,
   drought: 0.18,
-  coastal: 0.2,
+  wind: 0.2,
   air: 0.15,
 };
 
@@ -48,7 +49,7 @@ export const RISK_META: Record<RiskKey, { label: string; short: string; color: s
   heat: { label: "Aşırı Sıcak", short: "Sıcak", color: "#f97316" },
   flood: { label: "Sel & Taşkın", short: "Sel", color: "#38bdf8" },
   drought: { label: "Kuraklık & Su Stresi", short: "Kuraklık", color: "#f5c451" },
-  coastal: { label: "Kıyı & Rakım Riski", short: "Kıyı", color: "#a78bfa" },
+  wind: { label: "Rüzgar Hızı", short: "Rüzgâr", color: "#a78bfa" },
   air: { label: "Hava Kirliliği", short: "Hava", color: "#94a3b8" },
 };
 
@@ -78,7 +79,7 @@ interface ScenarioModifiers {
   /** Nüfus & varlık maruziyeti çarpanı */
   exposure: number;
   /** Hava kirliliği için takvim yılı (ölçüm 2013–2026, öncesi geri tahmin, sonrası projeksiyon) */
-  airYear: number;
+  dataYear: number;
   /** Temiz hava politikası çarpanı (1: mevcut; <1: Net Sıfır yolunun ortak yararı) */
   airPolicy: number;
   /** Kayıtlı sel sayısından gelen temel sel riski sapması (puan) */
@@ -86,11 +87,11 @@ interface ScenarioModifiers {
 }
 
 const MODIFIERS: Record<"now" | "crisis" | "netZero", ScenarioModifiers> = {
-  now: { dT: 0, precipFactor: 1, waterStressDelta: 0, slrM: 0, years: 0, urbanDelta: 0, exposure: 1, airYear: 2026, airPolicy: 1, floodDelta: 0 },
+  now: { dT: 0, precipFactor: 1, waterStressDelta: 0, slrM: 0, years: 0, urbanDelta: 0, exposure: 1, dataYear: 2026, airPolicy: 1, floodDelta: 0 },
   // IPCC AR6 SSP5-8.5 orta-yüzyıl bölgesel değerlerinin sadeleştirilmiş hâli
-  crisis: { dT: 2.4, precipFactor: 1.25, waterStressDelta: 0.8, slrM: 0.4, years: 27, urbanDelta: 0.1, exposure: 1.12, airYear: 2053, airPolicy: 1, floodDelta: 0 },
+  crisis: { dT: 2.4, precipFactor: 1.25, waterStressDelta: 0.8, slrM: 0.4, years: 27, urbanDelta: 0.1, exposure: 1.12, dataYear: 2053, airPolicy: 1, floodDelta: 0 },
   // 2053 Net Sıfır yolu (SSP1-2.6'ya yakın)
-  netZero: { dT: 1.1, precipFactor: 1.1, waterStressDelta: 0.35, slrM: 0.2, years: 27, urbanDelta: 0.03, exposure: 1.04, airYear: 2053, airPolicy: 0.8, floodDelta: 0 },
+  netZero: { dT: 1.1, precipFactor: 1.1, waterStressDelta: 0.35, slrM: 0.2, years: 27, urbanDelta: 0.03, exposure: 1.04, dataYear: 2053, airPolicy: 0.8, floodDelta: 0 },
 };
 
 /* ------------------------------------------------------------------ */
@@ -182,7 +183,7 @@ function historicalModifiers(year: number, province: string | null = null): Scen
     years: Math.max(year - TODAY_YEAR, -SUBSIDENCE_ONSET_YEARS),
     urbanDelta: -0.6 * lessPeople,
     exposure: 0.6 + 0.4 * Math.sqrt(popRatio),
-    airYear: year,
+    dataYear: year,
     airPolicy: 1,
     floodDelta: floodDelta(province, year),
   };
@@ -198,7 +199,7 @@ function lerpModifiers(a: ScenarioModifiers, b: ScenarioModifiers, w: number): S
     years: l(a.years, b.years),
     urbanDelta: l(a.urbanDelta, b.urbanDelta),
     exposure: l(a.exposure, b.exposure),
-    airYear: l(a.airYear, b.airYear),
+    dataYear: l(a.dataYear, b.dataYear),
     airPolicy: l(a.airPolicy, b.airPolicy),
     floodDelta: l(a.floodDelta, b.floodDelta),
   };
@@ -212,7 +213,7 @@ function modifiersForYear(year: number, path: PathKey, province: string | null =
   const target = path === "crisis" ? MODIFIERS.crisis : MODIFIERS.netZero;
   // Isınma başta yavaş, sonra hızlanır (t^1.3); 2053'te hazır senaryo değerlerine tam eşit.
   // Hava kirliliğinde yıl doğrusal ilerler (ısınma eğrisinden bağımsız); politika etkisi 2053'e doğru artar.
-  return { ...lerpModifiers(MODIFIERS.now, target, Math.pow(futureProgress(year), 1.3)), airYear: year };
+  return { ...lerpModifiers(MODIFIERS.now, target, Math.pow(futureProgress(year), 1.3)), dataYear: year };
 }
 
 export const SCENARIO_CLIMATE = {
@@ -421,12 +422,15 @@ export function effectiveElevation(ref: CityReference, ind: ClimateIndicators, m
   return ind.elevation - m.slrM - (ref.subsidenceMmYr * m.years) / 1000;
 }
 
-function coastalRisk(ref: CityReference, ind: ClimateIndicators, m: ScenarioModifiers): RiskBreakdown {
-  const elev = Math.max(effectiveElevation(ref, ind, m), -5);
-  const E = ref.coastalExposure;
-  const baseline = clamp(100 * E * Math.exp(-elev / 60) + 0.1 * ref.subsidenceMmYr);
-  const live = clamp(E * Math.max(0, ind.maxWind - 40) * 0.4);
-  return { baseline, live, value: clamp((baseline + live) * m.exposure) };
+/**
+ * Rüzgar hızı riski (10 m, il bazlı): %75 yıllık ortalama (1 → 0, 4 m/s → 100) + %25 yıl içi en yüksek aylık maksimum (5 → 0, 25 m/s → 100).
+ * 1980–2026 gerçek veri; 1980 öncesi ilin 1980–1999 ortalaması, 2026 sonrası son 10 yılın ortalaması (rüzgar için senaryo trendi yoktur).
+ */
+function windRisk(ref: CityReference, _ind: ClimateIndicators, m: ScenarioModifiers): RiskBreakdown {
+  const est = estimateWind(ref.air?.province ?? null, m.dataYear);
+  const baseline = windMeanToRisk(est.mean);
+  const live = windPeakToRisk(est.peak);
+  return { baseline, live, value: clamp((BASELINE_WEIGHT * baseline + LIVE_WEIGHT * live) * m.exposure) };
 }
 
 /**
@@ -434,7 +438,7 @@ function coastalRisk(ref: CityReference, ind: ClimateIndicators, m: ScenarioModi
  * 2013–2026 gerçek ölçüm; diğer yıllar `estimatePm25` tahmini.
  */
 export function airRisk(ref: CityReference, m: ScenarioModifiers): RiskBreakdown {
-  const est = estimatePm25(ref.air?.province ?? null, m.airYear, { dT: m.dT, policy: m.airPolicy });
+  const est = estimatePm25(ref.air?.province ?? null, m.dataYear, { dT: m.dT, policy: m.airPolicy });
   const baseline = pm25ToRisk(est.annual);
   const live = pm25PeakToRisk(est.peak);
   return { baseline, live, value: clamp((BASELINE_WEIGHT * baseline + LIVE_WEIGHT * live) * m.exposure) };
@@ -445,7 +449,7 @@ function computeRisks(ref: CityReference, ind: ClimateIndicators, m: ScenarioMod
     heat: heatRisk(ref, ind, m),
     flood: floodRisk(ref, ind, m),
     drought: droughtRisk(ref, ind, m),
-    coastal: coastalRisk(ref, ind, m),
+    wind: windRisk(ref, ind, m),
     air: airRisk(ref, m),
   };
 }
@@ -544,25 +548,25 @@ const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
     describe: ({ ref }) =>
       `Su stresi indeksi 2053'te ${Math.min(5, ref.waterStress + MODIFIERS.crisis.waterStressDelta).toFixed(1)}/5'e çıkıyor. Çatı yağmur suyu hasadı, gri su geri kazanımı ve IoT sayaçlarla kayıp-kaçak tespiti; YZ talep tahmini baraj doluluk krizlerini 6 ay önceden öngörür.`,
   },
-  coastal: {
-    id: "golden-horn-chain",
-    category: "Yaşayan Sahil Suru",
-    title: "Haliç Zinciri 2.0: Akıllı Kıyı Kalkanı",
-    historicInspiration: "1453'te Haliç'i kapatan dev zincir — bu kez denizin kendisine karşı",
-    maxReductions: { coastal: 0.6, flood: 0.15 },
-    costScaleM: 50,
-    bcr: 5.5,
-    waterM3PerM: 9000,
-    co2TPerM: 85,
+  wind: {
+    id: "wind-shield",
+    category: "Rüzgâr Kalkanı",
+    title: "Rüzgâr Kalkanı: Rüzgâr Perdesi ve Fırtına Erken Uyarısı",
+    historicInspiration: "Anadolu köy ve konaklarının rüzgâr perdesi ağaç sıraları ile yüksek avlu duvarları",
+    maxReductions: { wind: 0.35, heat: 0.03 },
+    costScaleM: 12,
+    bcr: 3.5,
+    waterM3PerM: 0,
+    co2TPerM: 90,
     tags: [
-      { tag: "SKH 11", detail: "11.b Entegre afet risk planı" },
-      { tag: "SKH 13", detail: "13.1 Kıyı uyumu" },
-      { tag: "COP31", detail: "Kıyı kentleri dayanıklılık gündemi" },
+      { tag: "SKH 11", detail: "11.5 Afet kayıplarını azaltma" },
+      { tag: "SKH 13", detail: "13.1 İklim kaynaklı tehlikelere dayanıklılık" },
+      { tag: "COP31", detail: "Doğa temelli çözümler ve erken uyarı" },
     ],
-    describe: ({ ref, ind }) => {
-      const elev = effectiveElevation(ref, ind, MODIFIERS.crisis);
-      const driver = ref.subsidenceMmYr >= 10 ? `yılda ${ref.subsidenceMmYr} mm yer çökmesi` : "fırtına kabarması";
-      return `2053'te etkin rakım ${elev.toFixed(1)} m; +${MODIFIERS.crisis.slrM * 100} cm deniz seviyesi ve ${driver} kıyı şeridini tehdit ediyor. Mangrov/tuz bataklığı kuşağı, hareketli taşkın kapakları ve YZ ile gelgit-fırtına kabarması tahmini.`;
+    describe: ({ name, ref }) => {
+      const province = ref.air?.province ?? null;
+      const now = estimateWind(province, TODAY_YEAR);
+      return `${name} için yıllık ortalama 10 m rüzgar hızı ${now.mean.toFixed(1)} m/s, yıl içi en yüksek aylık maksimum ${now.peak.toFixed(0)} m/s (1980–2026 il verisi). Rüzgâr perdesi ağaç sıraları, çatı-cephe sabitleme denetimi ve fırtına erken uyarısı hasarı azaltır; rüzgar için senaryo trendi yoktur, değerler son 10 yılın ortalamasıdır.`;
     },
   },
   air: {
@@ -592,7 +596,7 @@ const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
     category: "Erken Uyarı Sistemi",
     title: "Sur Gözcüleri: YZ Erken Uyarı Ağı",
     historicInspiration: "Galata ve Beyazıt yangın kuleleri; surlardaki gözcü burçları",
-    maxReductions: { heat: 0.2, flood: 0.22, drought: 0.1, coastal: 0.15, air: 0.1 },
+    maxReductions: { heat: 0.2, flood: 0.22, drought: 0.1, wind: 0.15, air: 0.1 },
     costScaleM: 8,
     bcr: 9,
     waterM3PerM: 0,
@@ -980,7 +984,7 @@ export function dataQuality(year: number): { label: string; tone: "past" | "now"
 /** Seçili yıl ve yol için PM2.5 değeri (ölçüm / geri tahmin / projeksiyon) ve türü; panel ve grafikler kullanır. */
 export function airEstimateFor(province: string | null, year: number, path: PathKey): Pm25Estimate {
   const m = modifiersForYear(year, path, province);
-  return estimatePm25(province, m.airYear, { dT: m.dT, policy: m.airPolicy });
+  return estimatePm25(province, m.dataYear, { dT: m.dT, policy: m.airPolicy });
 }
 
 /** Seçili yıl için ilin yıllık ortalama sıcaklığı (°C), "bugüne" göre sapması ve verinin türü (ölçüm / geri tahmin / bugün / senaryo tahmini). */

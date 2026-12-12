@@ -29,13 +29,13 @@ const GENERIC_TEMPLATES: Record<RiskKey, Omit<HotspotDef, "id" | "lat" | "lon">>
     exposed: "Kentin içme suyu arzı",
     intervention: "Havza koruma bandı, akıllı sayaçla kaçak tespiti, yağmur suyu hasadı",
   },
-  coastal: {
-    name: "0–5 m Alçak Kıyı Bandı",
-    risk: "coastal",
-    severity: 1.2,
-    area: "Kıyıya 1 km mesafedeki alçak alan",
-    exposed: "Kıyı yerleşimi ve liman altyapısı",
-    intervention: "Yaşayan sahil şeridi (mangrov/tuzla), kumul restorasyonu, fırtına kabarması erken uyarısı",
+  wind: {
+    name: "Rüzgâra Açık Yamaç ve Kıyı Şeridi",
+    risk: "wind",
+    severity: 1.1,
+    area: "Açık, ağaçsız ve yüksek rüzgar hızlı kenar mahalleler",
+    exposed: "Çatı, cephe, enerji hatları ve açık hava altyapısı",
+    intervention: "Rüzgâr perdesi ağaç sıraları, çatı ve cephe sabitleme denetimi, fırtına erken uyarısı ve vinç/geçici yapı güvenliği",
   },
   air: {
     name: "Kış Hava Kirliliği Odağı",
@@ -51,7 +51,7 @@ const GENERIC_OFFSETS: Record<RiskKey, [number, number]> = {
   heat: [0, 0],
   flood: [-0.035, 0.03],
   drought: [0.05, -0.04],
-  coastal: [-0.02, -0.05],
+  wind: [-0.02, -0.05],
   air: [0.03, 0.04],
 };
 
