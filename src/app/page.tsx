@@ -3,7 +3,7 @@
 import { useRemoteData } from "@/lib/remoteData";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Crosshair, FileText, Globe2, Landmark, Check, Layers, Loader2, Maximize2, MousePointerClick, RefreshCw, Satellite, Share2, ShieldCheck, Target, Wallet, Wifi, WifiOff, type LucideIcon } from "lucide-react";
+import { ChevronDown, Crosshair, Download, FileText, Globe2, Landmark, Check, Layers, Loader2, Maximize2, MousePointerClick, RefreshCw, Satellite, Share2, ShieldCheck, Target, Wallet, Wifi, WifiOff, type LucideIcon } from "lucide-react";
 import Header, { SECTIONS, type Section } from "@/components/Header";
 import BilgeDrawer from "@/components/BilgeDrawer";
 import MapSummaryCard from "@/components/MapSummaryCard";
@@ -15,6 +15,7 @@ import BudgetOptimizer from "@/components/BudgetOptimizer";
 import HotspotTargets from "@/components/HotspotTargets";
 import ClimateTimeline from "@/components/ClimateTimeline";
 import ProposalModal from "@/components/ProposalModal";
+import { reportHref } from "@/lib/reportUrl";
 import MapSearch from "@/components/MapSearch";
 import MapFocusHud, { type DrawerKey } from "@/components/MapFocusHud";
 import ProvinceRanking from "@/components/ProvinceRanking";
@@ -447,6 +448,24 @@ function CommandCenter() {
     window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
   }, [urlReady, selectedId, analyses, year, path, budgetM, focusMode, satellite, showProvinces, provinceLayer, pm25Year, pm25Month, pm25Province, tab, section, cmp]);
 
+  /** Seçili şehir, yıl, yol ve bütçeyle yazdırma düzenli rapor sayfasını yeni sekmede açar. */
+  const openReport = useCallback(() => {
+    const isCustom = selectedId === CUSTOM_ID;
+    const c = analyses[selectedId];
+    const href = reportHref({
+      cityId: isCustom ? null : selectedId,
+      lat: isCustom ? c?.lat : undefined,
+      lon: isCustom ? c?.lon : undefined,
+      label: isCustom ? c?.label : undefined,
+      year,
+      path,
+      budgetM,
+      demo: demoMode,
+      print: true,
+    });
+    window.open(href, "_blank", "noopener");
+  }, [selectedId, analyses, year, path, budgetM, demoMode]);
+
   const shareLink = useCallback(async () => {
     const url = window.location.href.replace(/([?&])demo=1&?/, "$1").replace(/[?&]$/, "");
     try {
@@ -824,12 +843,20 @@ function CommandCenter() {
               );
             })}
           </section>
-          <button
-            onClick={() => setShowProposal(true)}
-            className="flex items-center justify-center gap-2 self-start rounded-xl border border-emerald-500/50 bg-emerald-500/10 px-4 py-2.5 text-sm font-bold text-emerald-300 transition hover:bg-emerald-500/20"
-          >
-            <FileText className="h-4 w-4" /> Proje Teklif Özeti Oluştur
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setShowProposal(true)}
+              className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-500/10 px-4 py-2.5 text-sm font-bold text-emerald-300 transition hover:bg-emerald-500/20"
+            >
+              <FileText className="h-4 w-4" /> Proje Teklif Özeti Oluştur
+            </button>
+            <button
+              onClick={openReport}
+              className="flex items-center justify-center gap-2 rounded-xl border border-slate-600/60 bg-slate-800/40 px-4 py-2.5 text-sm font-bold text-slate-200 transition hover:bg-slate-800/70"
+            >
+              <Download className="h-4 w-4" /> PDF Rapor
+            </button>
+          </div>
         </div>
       )}
 
