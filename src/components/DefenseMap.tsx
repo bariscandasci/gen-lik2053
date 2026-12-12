@@ -4,6 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { GeoJSONSource, Map as GLMap, Marker, Popup, setWorkerUrl, type StyleSpecification } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import TransitionHud from "@/components/map/TransitionHud";
+import { TURKEY_BORDER } from "@/data/turkeyBorder";
 import { runSkyZoom, type CameraPhase } from "@/lib/cameraSequence";
 import { RISK_META, scoreBand } from "@/lib/climateEngine";
 import { sfxTick, sfxWhoosh } from "@/lib/sfx";
@@ -45,13 +46,42 @@ const ESRI_IMAGERY = "https://server.arcgisonline.com/ArcGIS/rest/services/World
 const ESRI_LABELS = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
 const TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 
-const CARTO = (variant: "light_all" | "dark_all") => ["a", "b", "c", "d"].map((n) => `https://${n}.basemaps.cartocdn.com/${variant}/{z}/{x}/{y}@2x.png`);
+// Anahtar gerektirmeyen CARTO raster altlıkları (eski "rastertiles" yolu): açık = Voyager, koyu = Dark All.
+const CARTO_SUBDOMAINS = ["a", "b", "c", "d"];
+const CARTO = (variant: "voyager" | "dark_all") => CARTO_SUBDOMAINS.map((n) => `https://${n}.basemaps.cartocdn.com/rastertiles/${variant}/{z}/{x}/{y}.png`);
 const CARTO_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a> · Veri: <a href="https://open-meteo.com">Open-Meteo</a>';
 
 /** Hangi katmanın görüneceği: uydu seçiliyse uydu, değilse temaya uygun (açık/koyu) temiz harita. */
 type Basemap = "sat" | "light" | "dark";
 const basemapOf = (isDark: boolean, satellite: boolean): Basemap => (satellite ? "sat" : isDark ? "dark" : "light");
 const BG: Record<Basemap, string> = { sat: "#020617", light: "#e2e8f0", dark: "#0b1120" };
+
+/* Türkiye odağı */
+const TURKEY_CENTER: [number, number] = [35.2433, 38.9637];
+const TURKEY_ZOOM = 5.6;
+const TURKEY_BOUNDS: [[number, number], [number, number]] = [
+  [24.5, 34.5],
+  [46.0, 43.5],
+];
+const TURKEY_MIN_ZOOM = 5.2;
+/** Türkiye dışını soluklaştıran maske: dünya poligonu + Türkiye deliği. */
+const MASK_DATA: GeoJSON.Feature<GeoJSON.Polygon> = {
+  type: "Feature",
+  properties: {},
+  geometry: {
+    type: "Polygon",
+    coordinates: [
+      [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]],
+      ...TURKEY_BORDER.coordinates.map((poly) => poly[0].slice().reverse()),
+    ],
+  },
+};
+const MASK_PAINT: Record<Basemap, { color: string; opacity: number }> = {
+  sat: { color: "#020617", opacity: 0.55 },
+  light: { color: "#f8fafc", opacity: 0.6 },
+  dark: { color: "#020617", opacity: 0.55 },
+};
+const BORDER_COLOR: Record<Basemap, string> = { sat: "#34d399", light: "#047857", dark: "#34d399" };
 
 function buildStyle(initial: Basemap): StyleSpecification {
   const vis = (b: Basemap) => ({ visibility: (initial === b ? "visible" : "none") as "visible" | "none" });
@@ -66,7 +96,7 @@ function buildStyle(initial: Basemap): StyleSpecification {
         attribution: 'Imagery &copy; <a href="https://www.esri.com">Esri</a>, Maxar, Earthstar Geographics · Veri: <a href="https://open-meteo.com">Open-Meteo</a>',
       },
       labels: { type: "raster", tiles: [ESRI_LABELS], tileSize: 256, maxzoom: 15 },
-      light: { type: "raster", tiles: CARTO("light_all"), tileSize: 256, maxzoom: 19, attribution: CARTO_ATTR },
+      light: { type: "raster", tiles: CARTO("voyager"), tileSize: 256, maxzoom: 19, attribution: CARTO_ATTR },
       dark: { type: "raster", tiles: CARTO("dark_all"), tileSize: 256, maxzoom: 19, attribution: CARTO_ATTR },
       // Arazi ve gölgelendirme aynı DEM'i ayrı kaynaklardan okur (MapLibre önerisi).
       dem: { type: "raster-dem", tiles: [TERRARIUM], tileSize: 256, maxzoom: 15, encoding: "terrarium", attribution: "Terrain: Mapzen / AWS" },
@@ -214,9 +244,10 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
       map = new GLMap({
         container: containerRef.current,
         style: buildStyle(basemapRef.current),
-        center: [30, 22],
-        zoom: 1.3,
-        minZoom: 1,
+        center: TURKEY_CENTER,
+        zoom: TURKEY_ZOOM,
+        minZoom: TURKEY_MIN_ZOOM,
+        maxBounds: TURKEY_BOUNDS,
         maxZoom: 17,
         maxPitch: 70,
         attributionControl: { compact: true },
@@ -232,6 +263,11 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
     ro.observe(containerRef.current);
 
     map.on("load", () => {
+      const m = MASK_PAINT[basemapRef.current];
+      map.addSource("tr-mask", { type: "geojson", data: MASK_DATA });
+      map.addSource("tr-border", { type: "geojson", data: { type: "Feature", properties: {}, geometry: TURKEY_BORDER } });
+      map.addLayer({ id: "tr-mask", type: "fill", source: "tr-mask", paint: { "fill-color": m.color, "fill-opacity": m.opacity } });
+      map.addLayer({ id: "tr-border", type: "line", source: "tr-border", paint: { "line-color": BORDER_COLOR[basemapRef.current], "line-width": 1.6, "line-opacity": 0.9 } });
       map.addSource("zone", { type: "geojson", data: EMPTY });
       map.addLayer({ id: "zone-fill", type: "fill", source: "zone", filter: ["==", ["get", "ring"], "fill"], paint: { "fill-color": ["get", "color"], "fill-opacity": 0.1 } });
       map.addLayer({
@@ -289,6 +325,9 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
     const shadow = basemap === "light" ? "#64748b" : "#000000";
     map.setPaintProperty("hill", "hillshade-shadow-color", shadow);
     map.setPaintProperty("hill", "hillshade-accent-color", shadow);
+    map.setPaintProperty("tr-mask", "fill-color", MASK_PAINT[basemap].color);
+    map.setPaintProperty("tr-mask", "fill-opacity", MASK_PAINT[basemap].opacity);
+    map.setPaintProperty("tr-border", "line-color", BORDER_COLOR[basemap]);
   }, [ready, basemap]);
 
   // 2) Savunma halkası: seçili şehre ve senaryo rengine göre

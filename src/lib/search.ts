@@ -1,18 +1,18 @@
-import { COUNTRY_POINTS } from "@/data/countries";
+import { TR_PLACES } from "@/data/trPlaces";
 import type { CityAnalysis } from "@/lib/types";
 
 /**
- * Harita arama sonucu. `kind` ile ülke merkezi mi yoksa hazır şehir mi
- * olduğu ayrılır; seçimde farklı davranış uygulanır.
+ * Harita arama sonucu. `kind`: hazır şehir (canlı analiz verisi var), il merkezi ya da ilçe.
+ * Seçimde farklı davranış uygulanır. Arama yalnızca Türkiye içindir.
  */
 export interface PlaceResult {
   /** Listede anahtar olarak kullanılan benzersiz kimlik. */
   key: string;
-  kind: "city" | "country";
-  /** Hazır şehir kimliği (city) ya da ISO kodu (country). */
+  kind: "city" | "province" | "district";
+  /** Hazır şehir kimliği (city) ya da "il/ilçe" anahtarı. */
   id: string;
   name: string;
-  /** Ülke için İngilizce ad, şehir için ülke adı. */
+  /** İlçe için bağlı olduğu il; il için "İl"; hazır şehir için ülke. */
   subtitle: string;
   flag: string;
   lat: number;
@@ -52,48 +52,29 @@ export function foldTr(value: string): string {
     .trim();
 }
 
-/** Türkçede yaygın kullanılan ama resmî addan farklı ülke adları. */
-const COUNTRY_ALIASES: Record<string, string[]> = {
-  GB: ["ingiltere", "britanya", "uk", "britain", "england"],
-  US: ["abd", "usa", "amerika", "america", "birlesik devletler", "state"],
-  AE: ["bae", "dubai"],
-  CZ: ["cekya", "czechia"],
-  KR: ["guney kore"],
-  KP: ["kuzey kore"],
-  MM: ["myanmar", "burma"],
-  CI: ["fildisi"],
-  CD: ["demokratik kongo"],
-  CG: ["kongo"],
-};
-
 interface Candidate {
   place: PlaceResult;
   folded: string[];
 }
 
-let countryIndex: Candidate[] | null = null;
+let placeIndex: Candidate[] | null = null;
 
-function countryCandidates(): Candidate[] {
-  if (countryIndex) return countryIndex;
-  countryIndex = COUNTRY_POINTS.map((c) => {
-    const name = c.nameTr ?? c.name;
-    const subtitle = c.nameTr ? c.name : "Ülke";
-    const labels = [name, c.name, c.code, ...(COUNTRY_ALIASES[c.code] ?? [])];
-    return {
-      place: {
-        key: `country-${c.code}`,
-        kind: "country" as const,
-        id: c.code,
-        name,
-        subtitle,
-        flag: c.flag,
-        lat: c.lat,
-        lon: c.lon,
-      },
-      folded: labels.map(foldTr),
-    };
-  });
-  return countryIndex;
+function placeCandidates(): Candidate[] {
+  if (placeIndex) return placeIndex;
+  placeIndex = TR_PLACES.map((t) => ({
+    place: {
+      key: `${t.kind}-${t.province}-${t.name}`,
+      kind: t.kind,
+      id: `${t.province}/${t.name}`,
+      name: t.name,
+      subtitle: t.province,
+      flag: "🇹🇷",
+      lat: t.lat,
+      lon: t.lon,
+    },
+    folded: [foldTr(t.name)],
+  }));
+  return placeIndex;
 }
 
 /**
@@ -113,8 +94,8 @@ function matchScore(folded: string[], query: string): number | null {
 }
 
 /**
- * Ülke adları + hazır şehirler üzerinde çevrimdışı arama.
- * Hazır şehirler eşit puanda ülke merkezlerinin önüne geçer (canlı verisi var).
+ * Türkiye il ve ilçeleri + hazır şehirler üzerinde çevrimdışı arama.
+ * Hazır şehirler eşit puanda il/ilçelerin önüne geçer (canlı verisi var).
  */
 export function searchPlaces(query: string, cities: CityAnalysis[], limit = 8): PlaceResult[] {
   const q = foldTr(query);
@@ -142,10 +123,13 @@ export function searchPlaces(query: string, cities: CityAnalysis[], limit = 8): 
     });
   }
 
-  for (const candidate of countryCandidates()) {
+  // Hazır şehirle aynı adı taşıyan il merkezi tekrar listelenmesin.
+  const presetNames = new Set(cities.map((c) => foldTr(c.shortName)));
+  for (const candidate of placeCandidates()) {
+    if (candidate.place.kind === "province" && presetNames.has(candidate.folded[0])) continue;
     const score = matchScore(candidate.folded, q);
     if (score === null) continue;
-    hits.push({ score, place: candidate.place });
+    hits.push({ score: score + (candidate.place.kind === "district" ? 0.1 : 0), place: candidate.place });
   }
 
   hits.sort((a, b) => a.score - b.score || a.place.name.localeCompare(b.place.name, "tr"));

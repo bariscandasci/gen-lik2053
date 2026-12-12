@@ -61,7 +61,7 @@ export default function MapFocusHud(p: Props) {
   return (
     <>
       {/* Üst sol: marka + şehirler */}
-      <div className={`absolute left-3 top-3 z-[800] flex max-w-[calc(100%-7.5rem)] items-center gap-2 rounded-xl p-1.5 pr-2 lg:max-w-[58%] ${hud}`}>
+      <div className={`absolute left-3 top-3 z-[800] flex max-w-[calc(100%-7.5rem)] items-center gap-2 rounded-xl p-1.5 pr-2 lg:max-w-[calc(100%-26rem)] ${hud}`}>
         <div className="hidden shrink-0 pl-2 pr-1 sm:block">
           <div className="text-[11px] font-black uppercase tracking-[0.2em] text-white">SurHattı</div>
         </div>

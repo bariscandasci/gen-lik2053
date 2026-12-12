@@ -39,7 +39,7 @@ const DefenseMap = dynamic(() => import("@/components/DefenseMap"), {
   loading: () => (
     <div className="grid h-full w-full place-items-center bg-slate-950 text-emerald-300/70">
       <div className="flex items-center gap-2 text-sm">
-        <Loader2 className="h-4 w-4 animate-spin" /> Küresel savunma haritası yükleniyor…
+        <Loader2 className="h-4 w-4 animate-spin" /> Türkiye iklim savunma haritası yükleniyor…
       </div>
     </div>
   ),
@@ -130,7 +130,7 @@ export default function CommandCenter() {
     setBudgetM(v);
   };
 
-  /** dive: true → Sky-Zoom sekansı (şehir geçişleri); false → düz uçuş (küresel görünüm, mikro bölge). */
+  /** dive: true → Sky-Zoom sekansı (şehir geçişleri); false → düz uçuş (Türkiye görünümü, mikro bölge). */
   const flyTo = useCallback((lat: number, lon: number, zoom: number, opts?: { dive?: boolean; label?: string }) => {
     focusKey.current += 1;
     setFocus({ lat, lon, zoom, key: focusKey.current, dive: opts?.dive, label: opts?.label });
@@ -235,7 +235,7 @@ export default function CommandCenter() {
           setSelectedId(CUSTOM_ID);
           setAnalysisCount((n) => n + 1);
           // Haritadan seçilen noktaya Sky-Zoom ile in; kamera zaten yakındaysa harita tek yumuşak geçiş yapar.
-          // Ülke aramasında kapalı: ülke merkezi için bölgesel uçuş (handleCountryPick) yeterli.
+          // İl/ilçe aramasında kapalı: bölgesel uçuş (handlePlacePick) yeterli.
           if (options?.dive !== false) flyTo(aLat, aLon, 14, { dive: true, label: label ?? `${aLat.toFixed(2)}°, ${aLon.toFixed(2)}°` });
           return;
         }
@@ -256,11 +256,11 @@ export default function CommandCenter() {
 
   const handleMapClick = useCallback((lat: number, lon: number) => void analyzePoint(lat, lon), [analyzePoint]);
 
-  /** Arama çubuğundan ülke seçimi: haritada ülkeye uç, merkez noktasını analiz et. */
-  const handleCountryPick = useCallback(
-    (place: { name: string; lat: number; lon: number }) => {
-      flyTo(place.lat, place.lon, 4);
-      void analyzePoint(place.lat, place.lon, { label: place.name, retryOnWater: true, dive: false });
+  /** Arama çubuğundan il/ilçe seçimi: haritada oraya uç, merkez noktasını analiz et. */
+  const handlePlacePick = useCallback(
+    (place: { name: string; lat: number; lon: number; kind?: string }) => {
+      flyTo(place.lat, place.lon, place.kind === "district" ? 10 : 9);
+      void analyzePoint(place.lat, place.lon, { label: place.name, dive: false });
     },
     [analyzePoint, flyTo],
   );
@@ -346,7 +346,7 @@ export default function CommandCenter() {
         <section className="panel overflow-hidden lg:col-span-3">
           <div className="flex flex-col gap-3 p-4 pb-3 md:flex-row md:items-center md:justify-between">
             <h2 className="panel-title">
-              <Target className="h-4 w-4" /> Küresel Savunma Haritası
+              <Target className="h-4 w-4" /> Türkiye İklim Savunma Haritası
             </h2>
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
               <BilgeBadge className="mr-1" />
@@ -391,10 +391,10 @@ export default function CommandCenter() {
                 <RefreshCw className="h-3 w-3" /> Yenile
               </button>
               <button
-                onClick={() => flyTo(22, 30, 2)}
+                onClick={() => flyTo(38.9637, 35.2433, 6.6)}
                 className="flex items-center gap-1 rounded-md border border-slate-800 px-2 py-1 transition hover:border-slate-600 hover:text-white"
               >
-                <Globe2 className="h-3 w-3" /> Küresel
+                <Globe2 className="h-3 w-3" /> Türkiye
               </button>
             </div>
           </div>
@@ -448,7 +448,7 @@ export default function CommandCenter() {
               cities={cityList}
               busy={Boolean(loading[CUSTOM_ID])}
               onPickCity={handleSelect}
-              onPickCountry={handleCountryPick}
+              onPickPlace={handlePlacePick}
               className={focusMode ? "right-[7.5rem] top-3" : "right-3 top-3"}
             />
             {focusMode && (

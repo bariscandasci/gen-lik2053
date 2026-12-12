@@ -9,7 +9,7 @@ export const SKY_ZOOM = {
   /** Aşama 1: bulunduğu yerden dikey yükseliş (pitch ve bearing sıfırlanır). */
   ascent: { durationMs: 1100, pitch: 0, bearing: 0, minDeltaZoom: 0.4 },
   /** Yüksek irtifa zoom'u mesafeye göre ayarlanır: yakın hedef daha alçak, uzak hedef daha yüksek uçar. */
-  cruise: { nearKm: 300, farKm: 9000, nearZoom: 4.4, farZoom: 2.2 },
+  cruise: { nearKm: 100, farKm: 1200, nearZoom: 6.2, farZoom: 5.4 },
   /** Aşama 2: yay çizerek hedef koordinata geçiş. Süre mesafeyle uzar. */
   pan: { minMs: 1100, maxMs: 2300, msPerKm: 0.18, curve: 1.1 },
   /** Aşama 3: GTA'daki gibi belirgin 3 kademe; her kademe kısa bir kilitlenmeyle (hold) biter. */
