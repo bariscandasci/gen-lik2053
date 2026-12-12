@@ -202,6 +202,8 @@ export interface CityAnalysis {
   lat: number;
   lon: number;
   isPreset: boolean;
+  /** Hazır şehir olmayan noktalar için kullanıcı/arama kaynaklı görünen ad. */
+  label?: string;
   /** Rakım API'si tam 0 m döndürdü ve en yakın hazır şehre uzak: büyük olasılıkla açık deniz. */
   openWater?: boolean;
   source: DataSource;
