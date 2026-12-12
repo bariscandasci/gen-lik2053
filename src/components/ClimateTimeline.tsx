@@ -328,6 +328,24 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
                     ))}
                   </ul>
                 </div>
+                {d.image && (
+                  <figure className="md:col-span-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(d.image.file)}?width=480`}
+                      alt={d.image.caption}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className="max-h-44 w-auto rounded-md border border-slate-700/70 object-contain"
+                    />
+                    <figcaption className="text-[11px] text-slate-400">
+                      {d.image.caption}. {d.image.license} · {d.image.credit} ·{" "}
+                      <a href={`https://commons.wikimedia.org/wiki/File:${encodeURIComponent(d.image.file.replace(/ /g, "_"))}`} target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline">
+                        dosya sayfası
+                      </a>
+                    </figcaption>
+                  </figure>
+                )}
                 {d.caveat && <p className="md:col-span-3 text-[11px] text-amber-200/80">Not: {d.caveat}</p>}
                 <p className="md:col-span-3 text-[11px] text-slate-400">
                   Kaynaklar:{" "}

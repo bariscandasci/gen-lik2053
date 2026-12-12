@@ -15,6 +15,8 @@ export interface EventDetail {
   sources: SourceId[];
   /** Kaynaklar arası çelişki veya doğrulanamayan nokta */
   caveat?: string;
+  /** Wikimedia Commons görseli (yalnızca kamu malı/CC lisanslı). Dosya adı Special:FilePath ile çağrılır. */
+  image?: { file: string; caption: string; license: string; credit: string };
 }
 
 const DROUGHT_1591 = (city: string, local: string): EventDetail => ({
@@ -38,6 +40,7 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
     needs: ["Hasarlı surların, camilerin ve su yollarının hızlı onarımı", "Enkazdan sonra barınma ve gıda", "Deprem sonrası kentin yeniden inşa edilecek malzeme ve usta gücü"],
     sources: ["ev-wiki-1509"],
     caveat: "Ölü sayısı tahminleri 1.000 ile 13.000 arasında değişiyor; tsunami yüksekliği tartışmalı.",
+    image: { file: "Damage report of the great earthquake in Constantinople on September 10, 1509.jpg", caption: "1509 İstanbul depremi hasar raporu (dönem belgesi)", license: "Kamu malı", credit: "Anonim, Wikimedia Commons" },
   },
   "istanbul:1563": {
     cause: "Büyüyen kentin içme suyu talebi mevcut kaynakları aşıyordu; Belgrad Ormanı havzasındaki kaynaklardan yeni bir su yolu gerekti.",
@@ -52,6 +55,7 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
     needs: ["Kış dönemi gıda ve yakacak stoku", "Alternatif (kara) tedarik yolları", "Kıtlığa karşı fiyat ve dağıtım denetimi"],
     sources: ["ev-yavuz-2007", "ev-arkeonews-bosphorus"],
     caveat: "Olayın yılı kaynaklara göre değişiyor.",
+    image: { file: "Ivan Constantinovich Aivazovsky - Frozen Bosphorus Under Snow (detail).JPG", caption: "Aivazovsky, Karla kaplı donmuş Boğaz (19. yy tablo; 1621 olayının görüntüsü değil, çizim örneğidir)", license: "Kamu malı", credit: "I. K. Aivazovsky, Wikimedia Commons" },
   },
   "istanbul:1660": {
     cause: "24 Temmuz 1660'ta Hocapaşa çevresinde başlayan yangın; ahşap evler, dar sokaklar, sıcak ve kuru rüzgâr yangını hızla büyüttü.",
@@ -66,6 +70,7 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
     needs: ["Su toplama bentleri ve kanalların bakımı", "Dağıtım merkezi (maksem) ve çeşme ağı", "Orman havzasının korunması"],
     sources: ["ev-iae-taksim", "ev-su-taksim"],
     caveat: "Kâğıthane bağlantısı doğrulanamadı; metne alınmadı.",
+    image: { file: "Maksem Cami, Taksim.jpg", caption: "Taksim Maksemi'nin bugünkü hali (Maksem Cami, Taksim)", license: "CC BY-SA 3.0", credit: "Wikimedia Commons katkıcısı (dosya sayfasında adı yazar)" },
   },
   "istanbul:1766": {
     cause: "22 Mayıs 1766'da Marmara segmentinde büyük bir deprem oldu; bu, İstanbul'u etkileyen son büyük Marmara depremlerinden biri.",
@@ -73,6 +78,7 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
     needs: ["Hasar tespiti ve hızlı onarım", "Dayanıklı yapı uygulamaları", "Su yolları ve limanların yeniden ayağa kaldırılması"],
     sources: ["ev-wiki-1766"],
     caveat: "Bu depremde su yollarının hasarına dair doğrudan bir kaynak bulunamadı; çizelge başlığındaki ifade doğrulanmalı.",
+    image: { file: "WallsOfConstantinopleDamagedByEarthquake.jpg", caption: "Depremden hasar görmüş İstanbul surları (18.–19. yy gravürü)", license: "Kamu malı", credit: "Gravür, Wikimedia Commons" },
   },
   "istanbul:1883": {
     cause: "Osmanlı kenti, geleneksel çeşme/su yolu sistemiyle büyüyen nüfusun suyunu karşılamakta zorlanıyordu.",
