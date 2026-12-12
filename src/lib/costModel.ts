@@ -1,4 +1,5 @@
 import { PRESET_BY_ID } from "@/data/presetCities";
+import { profileFor, populationLabel } from "@/lib/planProfile";
 import type { SourceId } from "@/data/sources";
 import type { CityAnalysis, HotspotTarget, PlanIntensity, RiskKey } from "@/lib/types";
 
@@ -142,6 +143,76 @@ export const COST_ITEMS: Record<string, CostItem> = {
     basis: "varsayim",
     derivation:
       "Küçük tesis torba filtresi için ekip varsayımı: 40–200 bin $, beklenen 80 bin $. Türkiye sanayi bacası için kaynak fiyatı yok.",
+    sources: [],
+  },
+  "clean-heating": {
+    actionId: "clean-heating",
+    unit: "bin hane",
+    unitSize: 1000,
+    unitLabel: "bin hanede yalıtım ve verimli ısıtma",
+    usd: { low: 3_000, base: 5_700, high: 9_000 },
+    overheadPct: 0,
+    overheadBasis: "varsayim",
+    opexPct: 2,
+    opexBasis: "varsayim",
+    basis: "varsayim",
+    derivation: "Ekip varsayımı: hane başına bina kabuğu yalıtımı 3.500 $ + verimli ısıtma dönüşümü 2.200 $ = 5.700 $. Türkiye için kaynaklı birim fiyat bulunamadı; yerel fiyatla teyit edilmelidir.",
+    sources: [],
+  },
+  "farm-irrigation": {
+    actionId: "farm-irrigation",
+    unit: "ha",
+    unitSize: 1,
+    unitLabel: "hektar damla sulama",
+    usd: { low: 1_500, base: 2_500, high: 4_000 },
+    overheadPct: 15,
+    overheadBasis: "varsayim",
+    opexPct: 3,
+    opexBasis: "varsayim",
+    basis: "varsayim",
+    derivation: "Ekip varsayımı: hektar başına damla sulama hattı 2.500 $ (1.500–4.000 $), sayaç ve kayıp-kaçak için %15 ek yük. Kaynaklı birim fiyat yok; yerel teyit gerekir.",
+    sources: [],
+  },
+  "flood-plain": {
+    actionId: "flood-plain",
+    unit: "km",
+    unitSize: 1,
+    unitLabel: "km dere yatağı ve taşkın ovası",
+    usd: { low: 1.5e6, base: 2.5e6, high: 4e6 },
+    overheadPct: 0,
+    overheadBasis: "varsayim",
+    opexPct: 2,
+    opexBasis: "varsayim",
+    basis: "varsayim",
+    derivation: "Ekip varsayımı: dere yatağı rehabilitasyonu 2,5 M$/km (sünger şehirdeki aynı kalem); alt ve üst uç ±%40–60. Kaynaklı birim fiyat yok.",
+    sources: [],
+  },
+  "wind-screen": {
+    actionId: "wind-screen",
+    unit: "km",
+    unitSize: 1,
+    unitLabel: "km rüzgâr perdesi (çift ağaç sırası)",
+    usd: { low: 71_000, base: 380_000, high: 720_000 },
+    overheadPct: 0,
+    overheadBasis: "varsayim",
+    opexPct: 0,
+    opexBasis: "varsayim",
+    basis: "turetme",
+    derivation: "Ağaç başına 40 yıllık maliyet: alt 142 $ (Tshwane), beklenen 760 $ (Los Angeles), üst 1.440 $ (ABD). Çift sıra, 4 m aralık = 0,5 ağaç/m olduğundan 380 $/m beklenen; km başına 380.000 $.",
+    sources: ["iisd-tshwane-trees", "treepeople-la-trees", "usfs-urban-tree-costs"],
+  },
+  "port-shield": {
+    actionId: "port-shield",
+    unit: "km rıhtım",
+    unitSize: 1,
+    unitLabel: "km rıhtım ve drenaj yükseltme",
+    usd: { low: 2e6, base: 3.8e6, high: 6e6 },
+    overheadPct: 0,
+    overheadBasis: "varsayim",
+    opexPct: 2,
+    opexBasis: "varsayim",
+    basis: "varsayim",
+    derivation: "Ekip varsayımı: yükseltilmiş rıhtım ve taşkın kapağı 3,8 M$/km (Haliç kıyı hattındaki aynı kalem). Liman sahası ve yapı tipine göre çok değişir; kaynaklı birim fiyat yok.",
     sources: [],
   },
 };
@@ -312,6 +383,9 @@ function peopleScope(a: CityAnalysis): ScopeHit {
   }
   const exposed = sumPattern(hotspotText(a.hotspots), /(\d+(?:[.,]\d+)?)\s*(bin|milyon|milyar)?\s*kişi/gi);
   if (exposed > 0) return { raw: exposed, from: "kayit", note: `Mikro bölgelerde kayıtlı ${qty(exposed)} kişi` };
+  const prov = a.reference.air?.province ?? null;
+  const prof = profileFor(prov);
+  if (prof) return { raw: prof.population, from: "kayit", note: `${prov} ilinin yaklaşık nüfusu ${populationLabel(prof.population)} (TÜİK ADNKS yoğunluğu × il alanı)` };
   const raw = PEOPLE_REF * a.reference.imperviousness * (0.6 + a.reference.urbanHeatIsland);
   return {
     raw,
@@ -320,7 +394,29 @@ function peopleScope(a: CityAnalysis): ScopeHit {
   };
 }
 
+/**
+ * Yerel envanter kaydı (km, hektar, hane) olmayan eylemlerde kapsam, bütçe payından geri hesaplanır:
+ * kapsam = pay ÷ (beklenen birim fiyat × endeks × ek yük). Bu bir fizibilite değil, "bu bütçe ne kadar iş alır" hesabıdır.
+ */
+function budgetScope(actionId: string): (a: CityAnalysis) => ScopeHit {
+  return (a) => {
+    const item = COST_ITEMS[actionId];
+    const alloc = a.finance.allocations.find((x) => x.actionId === actionId)?.amountM ?? 0;
+    const unit = item.usd.base * a.costIndex * (1 + item.overheadPct / 100);
+    return {
+      raw: unit > 0 ? (alloc * 1e6) / unit : 0,
+      from: "gosterge",
+      note: "Bu eylem için yerel envanter kaydı yok; kapsam, bütçe payının birim fiyata bölünmesiyle hesaplandı",
+    };
+  };
+}
+
 const SCOPE_OF: Record<string, (a: CityAnalysis) => ScopeHit> = {
+  "clean-heating": budgetScope("clean-heating"),
+  "farm-irrigation": budgetScope("farm-irrigation"),
+  "flood-plain": budgetScope("flood-plain"),
+  "wind-screen": budgetScope("wind-screen"),
+  "port-shield": budgetScope("port-shield"),
   "sponge-city": spongeScope,
   "cool-corridors": (a) => treeScope(a, "heat"),
   "digital-cistern": cisternScope,
@@ -331,6 +427,11 @@ const SCOPE_OF: Record<string, (a: CityAnalysis) => ScopeHit> = {
 };
 
 const REAL_UNIT: Record<string, string> = {
+  "clean-heating": "hane",
+  "farm-irrigation": "ha",
+  "flood-plain": "km",
+  "wind-screen": "km",
+  "port-shield": "km",
   "sponge-city": "km²",
   "cool-corridors": "ağaç",
   "digital-cistern": "m³",
@@ -590,6 +691,93 @@ const SHARE_RECIPES: Record<string, { basis: string; parts: SharePart[]; byBand?
         parts: [
           { name: "Baca filtresi", spec: "Mevcut tesiste torba filtre veya eşdeğeri.", share: 0.7, unitUsd: 80_000, unit: "baca" },
           { name: "Mahalle hava sensörü", spec: "Filtre çıkışı ile mahalle PM2.5 aynı ekranda.", share: 0.3, unitUsd: 1_500, unit: "sensör" },
+        ],
+      },
+    },
+  },
+  "clean-heating": {
+    basis: "Fon yalıtım, ısıtma dönüşümü, ölçüm ve uyarı modeline bölünür. Tüm birim fiyatlar ekip varsayımıdır (yalıtım 3.500 $, ısıtma 2.200 $ hane başına); mahalle sensörü 1.500 $.",
+    parts: [
+      { name: "Bina kabuğu yalıtımı", spec: "Dış duvar ve çatı yalıtımı, pencere sızdırmazlığı. Isıtma yükünü ve yakıt tüketimini düşürür.", share: 0.5, unitUsd: 3_500, unit: "hane" },
+      { name: "Verimli ısıtma dönüşümü", spec: "Kömür ve kalitesiz yakıtlı sobanın verimli ısıtma sistemine dönüşümü.", share: 0.3, unitUsd: 2_200, unit: "hane" },
+      { name: "Mahalle hava sensörü", spec: "PM2.5 ölçer. Dönüşen mahalle ile dönüşmeyen mahalle aynı eşikte izlenir.", share: 0.1, unitUsd: 1_500, unit: "sensör" },
+      { name: "Kış inversiyon uyarı modeli", spec: "Meteoroloji ve sensör verisinden inversiyon günü uyarısı. Tek kurulum.", share: 0.1, unitUsd: 45_000, unit: "kurulum" },
+    ],
+    byBand: {
+      orta: {
+        basis: "Orta bantta fon yalıtım ve ısıtma dönüşümüne gider. Birim fiyatlar ekip varsayımıdır.",
+        parts: [
+          { name: "Bina kabuğu yalıtımı", spec: "Dış duvar ve çatı yalıtımı, pencere sızdırmazlığı.", share: 0.55, unitUsd: 3_500, unit: "hane" },
+          { name: "Verimli ısıtma dönüşümü", spec: "Kömür ve kalitesiz yakıtlı sobanın verimli ısıtma sistemine dönüşümü.", share: 0.35, unitUsd: 2_200, unit: "hane" },
+          { name: "Mahalle hava sensörü", spec: "PM2.5 ölçer.", share: 0.1, unitUsd: 1_500, unit: "sensör" },
+        ],
+      },
+    },
+  },
+  "farm-irrigation": {
+    basis: "Fon damla sulama, sayaç ve sensöre bölünür. Tüm birim fiyatlar ekip varsayımıdır; yerel fiyatla teyit edilmelidir.",
+    parts: [
+      { name: "Damla sulama hattı", spec: "Ana boru, yan boru ve damlatıcı. Salma sulamaya göre su kaybını azaltır.", share: 0.6, unitUsd: 2_500, unit: "ha" },
+      { name: "Sulama sayacı ve kayıp-kaçak tespiti", spec: "Kanal ve boru hattında debi ölçer. Gece debisi eşiğiyle kaçak bayrağı.", share: 0.25, unitUsd: 220, unit: "sayaç" },
+      { name: "Toprak nemi sensörü", spec: "Kök bölgesi nemini ölçer; sulama çizelgesini veriye bağlar.", share: 0.15, unitUsd: 450, unit: "sensör" },
+    ],
+    byBand: {
+      orta: {
+        basis: "Orta bantta fon damla sulama hattına ve sayaca gider. Birim fiyatlar ekip varsayımıdır.",
+        parts: [
+          { name: "Damla sulama hattı", spec: "Ana boru, yan boru ve damlatıcı.", share: 0.8, unitUsd: 2_500, unit: "ha" },
+          { name: "Sulama sayacı", spec: "Kanal ve boru hattında debi ölçer.", share: 0.2, unitUsd: 220, unit: "sayaç" },
+        ],
+      },
+    },
+  },
+  "flood-plain": {
+    basis: "Fon dere yatağı, tutma hacmi ve istasyon ağına bölünür. Dere yatağı 2,5 M$/km, istasyon 25.000 $, tutma hacmi 75 $/m³: ekip varsayımıdır.",
+    parts: [
+      { name: "Dere yatağı rehabilitasyonu", spec: "Daralmış yatağın genişletilmesi, doğal taşkın sekisi ve şev bitkilendirmesi.", share: 0.5, unitUsd: 2_500_000, unit: "km" },
+      { name: "Yeşil tutma hacmi", spec: "Taşkın ovasında yağmur göleti ve depolama; dip savak ve 24 saatte boşalma.", share: 0.3, unitUsd: 75, unit: "m³" },
+      { name: "Havza yağış ve seviye istasyonu", spec: "Yağış ve dere seviyesi. Uyarı eşiğini havzaya göre kalibre eder.", share: 0.2, unitUsd: 25_000, unit: "istasyon" },
+    ],
+    byBand: {
+      orta: {
+        basis: "Orta bantta fon dere yatağına ve tutma hacmine gider. Fiyatlar ekip varsayımıdır.",
+        parts: [
+          { name: "Dere yatağı rehabilitasyonu", spec: "Daralmış yatağın genişletilmesi ve şev bitkilendirmesi.", share: 0.65, unitUsd: 2_500_000, unit: "km" },
+          { name: "Yeşil tutma hacmi", spec: "Yağmur göleti ve depolama; dip savak.", share: 0.35, unitUsd: 75, unit: "m³" },
+        ],
+      },
+    },
+  },
+  "wind-screen": {
+    basis: "Fon rüzgâr perdesi, çatı sabitleme ve anemometreye bölünür. Perde 380 $/m (760 $ ağaç ÷ 2); anemometre 6.500 $ kaynaklı; sabitleme birim fiyatı doğrulanacak.",
+    parts: [
+      { name: "Rüzgâr perdesi", spec: "Hakim rüzgara dik çift ağaç sırası. 4 m aralık, 760 $/ağaç yaşam döngüsünden 380 $/m.", share: 0.45, unitUsd: 380, unit: "m" },
+      { name: "Çatı ve cephe sabitleme", spec: "Çatı kaplaması, baca ve sundurma bağlantılarının fırtına kontrolü.", share: 0.4, unitUsd: 1_800, unit: "yapı" },
+      { name: "Anemometre istasyonu", spec: "10 m rüzgar hızı ve yönü. Fırtına eşiğini ölçer.", share: 0.15, unitUsd: 6_500, unit: "istasyon" },
+    ],
+    byBand: {
+      orta: {
+        basis: "Orta bantta fon rüzgâr perdesine ve anemometreye gider. Çatı sabitleme programı açılmaz.",
+        parts: [
+          { name: "Rüzgâr perdesi", spec: "Hakim rüzgara dik çift ağaç sırası. 380 $/m.", share: 0.8, unitUsd: 380, unit: "m" },
+          { name: "Anemometre istasyonu", spec: "10 m rüzgar hızı ve yönü.", share: 0.2, unitUsd: 6_500, unit: "istasyon" },
+        ],
+      },
+    },
+  },
+  "port-shield": {
+    basis: "Fon rıhtım, vinç sabitleme ve meteoroloji istasyonuna bölünür. Rıhtım 3,8 M$/km ve vinç sabitleme birim fiyatı ekip varsayımıdır; anemometre 6.500 $ kaynaklıdır.",
+    parts: [
+      { name: "Rıhtım ve drenaj yükseltme", spec: "Yükseltilmiş rıhtım ve sahada yağış drenajı; taşkın ve dalga kabarmasında sahayı korur.", share: 0.45, unitUsd: 3_800_000, unit: "km" },
+      { name: "Vinç ve yığın sabitleme", spec: "Fırtına eşiğinde vinç ve konteyner yığınının bağlanması.", share: 0.35, unitUsd: 250_000, unit: "vinç" },
+      { name: "Anemometre istasyonu", spec: "Liman sahasında 10 m rüzgar hızı ve yönü; eşikte operasyonu durdurma uyarısı.", share: 0.2, unitUsd: 6_500, unit: "istasyon" },
+    ],
+    byBand: {
+      orta: {
+        basis: "Orta bantta fon rıhtım drenajına ve meteoroloji istasyonuna gider. Vinç sabitleme programı açılmaz.",
+        parts: [
+          { name: "Rıhtım ve drenaj yükseltme", spec: "Sahada yağış drenajı ve düşük kot düzeltmesi.", share: 0.85, unitUsd: 3_800_000, unit: "km" },
+          { name: "Anemometre istasyonu", spec: "Liman sahasında 10 m rüzgar hızı ve yönü.", share: 0.15, unitUsd: 6_500, unit: "istasyon" },
         ],
       },
     },

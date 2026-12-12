@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Calculator, Castle, CheckCircle2, Download, Droplets, Globe2, Landmark, Leaf, Sparkles, Sprout, Waves, Wind, Zap } from "lucide-react";
+import { Anchor, BellRing, Calculator, Castle, CheckCircle2, Download, Droplets, Factory, Flame, Globe2, Landmark, Leaf, Sparkles, Sprout, Waves, Wheat, Wind, Zap } from "lucide-react";
 import { useMemo } from "react";
 import { GREEN_AI, RISK_META, greenAISavings } from "@/lib/climateEngine";
 import { estimateCosts, workBreakdown } from "@/lib/costModel";
@@ -36,6 +36,12 @@ const ACTION_ICONS: Record<string, typeof Sprout> = {
   "flood-harvest": Droplets,
   "golden-horn-chain": Castle,
   "wind-shield": Wind,
+  "wind-screen": Wind,
+  "clean-air-ring": Factory,
+  "clean-heating": Flame,
+  "farm-irrigation": Wheat,
+  "flood-plain": Waves,
+  "port-shield": Anchor,
   "early-warning": BellRing,
 };
 

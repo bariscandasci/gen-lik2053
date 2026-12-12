@@ -5,6 +5,7 @@ import { estimateWind, windMeanToRisk, windPeakToRisk } from "@/lib/wind";
 import { floodBase, floodCoverage, floodDelta, floodExpected, floodRecordsOrEstimate, isFloodYear } from "@/lib/flood";
 import { droughtBase, droughtMonthsOrClimate, droughtStressDelta, isDroughtYear } from "@/lib/drought";
 import { TEMP_FIRST_YEAR, TEMP_LAST_YEAR, earlyDecadeDt, isTempYear, observedDt, tempBase } from "@/lib/temperature";
+import { factText, factsFor, WIND_TURBINE_MIN_10M, type PlanFacts } from "@/lib/planProfile";
 import { airProvinceFor, estimatePm25, pm25PeakToRisk, pm25ToRisk, type Pm25Estimate } from "@/lib/pm25";
 import type {
   CityAnalysis,
@@ -509,6 +510,8 @@ interface PlanContext {
   name: string;
   ref: CityReference;
   ind: ClimateIndicators;
+  /** İlin nüfus, ekonomi, liman, kıyı ve arazi profili; il bilinmiyorsa null (genel şablon). */
+  facts: PlanFacts | null;
 }
 
 interface ActionTemplate {
@@ -526,6 +529,33 @@ interface ActionTemplate {
   co2TPerM: number;
   tags: { tag: SdgTag; detail: string }[];
   describe: (ctx: PlanContext) => string;
+}
+
+/**
+ * Tarihî ilham metni. İstanbul'a özgü yapılar (Yerebatan, Binbirdirek, Galata, Beyazıt, Bozdoğan Kemeri, Haliç) yalnızca İstanbul'da
+ * kullanılır; Karabük'te Safranbolu avluları kalır. Diğer illerde Anadolu geneli için doğru olan genel bir ilham kullanılır.
+ */
+const GENERIC_INSPIRATION: Record<string, string> = {
+  "cool-corridors": "Anadolu'nun avlulu, kalın duvarlı geleneksel evleri: avlu ağacı ve çardakla yazın serin kalan yerleşim düzeni",
+  "sponge-city": "Anadolu'da dere yatağına uyumlu taş köprü ve istinat duvarı geleneği",
+  "flood-plain": "Anadolu'da dere yatağına uyumlu taş köprü ve istinat duvarı geleneği",
+  "digital-cistern": "Anadolu'da Osmanlı vakıf çeşmeleri ve su yolları: suyu depolayıp mahalleye dağıtan kamu geleneği",
+  "farm-irrigation": "Anadolu'da Osmanlı vakıf çeşmeleri ve su yolları: suyu depolayıp dağıtan kamu geleneği",
+  "flood-harvest": "Anadolu'da su kemerleri, sarnıçlar ve çeşmeler: yağmuru tutup kurak mevsimde dağıtan su mühendisliği",
+  "wind-shield": "Anadolu köy ve konaklarının rüzgâr perdesi ağaç sıraları ile yüksek avlu duvarları",
+  "wind-screen": "Anadolu köy ve konaklarının rüzgâr perdesi ağaç sıraları ile yüksek avlu duvarları",
+  "clean-air-ring": "Anadolu kentlerinin bahçe ve su kuşakları: şehrin nefes alan yeşil kuşağı",
+  "clean-heating": "Anadolu'nun kalın duvarlı taş ve kerpiç yapıları: ısıyı tutan geleneksel yalıtım",
+  "early-warning": "Anadolu'da yol üstü kule ve gözetleme noktaları: tehlikeyi önceden bildiren uyarı hattı",
+  "port-shield": "Anadolu kıyılarında dalgakıran ve rıhtımla korunan antik ve Osmanlı dönemi ticaret limanları",
+};
+const ISTANBUL_INSPIRATION: Record<string, string> = { "cool-corridors": "Osmanlı külliye bahçeleri ve mahalle çeşmeleri: gölge ve suyla serinleyen İstanbul dokusu" };
+
+function inspirationOf(t: ActionTemplate, facts: PlanFacts | null): string {
+  if (!facts) return t.historicInspiration;
+  if (facts.province === "İstanbul") return ISTANBUL_INSPIRATION[t.id] ?? t.historicInspiration;
+  if (facts.province === "Karabük" && t.id === "cool-corridors") return t.historicInspiration;
+  return GENERIC_INSPIRATION[t.id] ?? t.historicInspiration;
 }
 
 const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
@@ -663,7 +693,16 @@ function bandOf(value: number): PlanIntensity | null {
   return value >= RISK_SEVERE ? "yuksek" : "orta";
 }
 
-function chooseIdeas(values: Record<RiskKey, number>): IdeaChoice[] {
+/**
+ * Risk puanlarından ve ilin profilinden eylem seçer (en çok 3 kart). Aynı risk, ilin özelliğine göre farklı bir işe dönüşür:
+ *  - sel: yoğun yerleşimde sünger şehir, seyrek yerleşimde dere yatağı ve taşkın ovası düzenlemesi
+ *  - kuraklık: tarım ağırlıklı ilde damla sulama, diğerlerinde kent sarnıcı
+ *  - hava: sanayi ağırlıklı ilde baca filtresi, diğerlerinde konut ısınması ve düşük emisyon
+ *  - rüzgar: ortalama hız türbin eşiğini aşıyorsa türbin ve kalkan, aşmıyorsa yalnız perde ve sabitleme
+ *  - liman ekseni olan ilde (yılda ≥ 5 Mt) sel/rüzgar eşikteyse ayrıca liman ve lojistik dayanıklılığı
+ * `facts` null ise (il bilinmiyor) önceki genel şablon kullanılır.
+ */
+export function chooseIdeas(values: Record<RiskKey, number>, facts: PlanFacts | null): IdeaChoice[] {
   const choices: IdeaChoice[] = [];
   const flood = bandOf(values.flood);
   const drought = bandOf(values.drought);
@@ -678,16 +717,23 @@ function chooseIdeas(values: Record<RiskKey, number>): IdeaChoice[] {
       priority: Math.max(values.flood, values.drought),
     });
   } else if (flood) {
-    choices.push({ id: "sponge-city", intensity: flood, because: [{ risk: "flood", value: values.flood }], priority: values.flood });
+    choices.push({ id: facts && !facts.dense ? "flood-plain" : "sponge-city", intensity: flood, because: [{ risk: "flood", value: values.flood }], priority: values.flood });
   } else if (drought) {
-    choices.push({ id: "digital-cistern", intensity: drought, because: [{ risk: "drought", value: values.drought }], priority: values.drought });
+    choices.push({ id: facts?.agrarian ? "farm-irrigation" : "digital-cistern", intensity: drought, because: [{ risk: "drought", value: values.drought }], priority: values.drought });
   }
   const heat = bandOf(values.heat);
   if (heat) choices.push({ id: "cool-corridors", intensity: heat, because: [{ risk: "heat", value: values.heat }], priority: values.heat });
   const air = bandOf(values.air);
-  if (air) choices.push({ id: "clean-air-ring", intensity: air, because: [{ risk: "air", value: values.air }], priority: values.air });
+  if (air) choices.push({ id: facts && !facts.industrial ? "clean-heating" : "clean-air-ring", intensity: air, because: [{ risk: "air", value: values.air }], priority: values.air });
   const wind = bandOf(values.wind);
-  if (wind) choices.push({ id: "wind-shield", intensity: wind, because: [{ risk: "wind", value: values.wind }], priority: values.wind });
+  if (wind) choices.push({ id: facts && !facts.turbineSuitable ? "wind-screen" : "wind-shield", intensity: wind, because: [{ risk: "wind", value: values.wind }], priority: values.wind });
+  if (facts?.port) {
+    const driver = (["flood", "wind"] as const).filter((k) => values[k] >= RISK_QUIET);
+    if (driver.length) {
+      const top = Math.max(...driver.map((k) => values[k]));
+      choices.push({ id: "port-shield", intensity: bandOf(top) ?? "orta", because: driver.map((k) => ({ risk: k, value: values[k] })), priority: top });
+    }
+  }
 
   const synergy = choices.find((c) => c.id === "flood-harvest");
   const rest = choices.filter((c) => c.id !== "flood-harvest").sort((a, b) => b.priority - a.priority);
@@ -696,42 +742,45 @@ function chooseIdeas(values: Record<RiskKey, number>): IdeaChoice[] {
   return picked;
 }
 
-function makeTemplate(id: string, intensity: PlanIntensity, active: RiskKey[]): ActionTemplate | null {
+function makeTemplate(id: string, intensity: PlanIntensity, active: RiskKey[], facts: PlanFacts | null = null): ActionTemplate | null {
   const droughtToo = active.includes("drought");
   const windToo = active.includes("wind");
   if (id === "cool-corridors") {
     const base = ACTION_LIBRARY.heat;
-    const describe: ActionTemplate["describe"] = ({ name, ref }) => {
+    const describe: ActionTemplate["describe"] = ({ name, ref, facts }) => {
       const hot = (ref.summerTmaxNormal + MODIFIERS.crisis.dT).toFixed(1);
+      const where = facts ? ` ${factText.people(facts)}${facts.dense ? ": gölge ve serinletme en çok kalabalık mahallelere değer" : ""}.` : "";
       const water = droughtToo ? " Kuraklık da eşikte: tür kuraklığa dayanıklı seçilir, sulama sarnıç veya taşkın deposuyla sınırlanır." : "";
       if (intensity === "orta") {
-        return `${name} için yaz maksimumu 2053'te ~${hot}°C. Orta bantta öneri sokak ve avlu ağacıdır: gölge ve 1–2°C yüzey serinlemesi. Serin çatı ve geniş koridor bu bantta açılmaz.${water}`;
+        return `${name} için yaz maksimumu 2053'te ~${hot}°C.${where} Orta bantta öneri sokak ve avlu ağacıdır: gölge ve 1–2°C yüzey serinlemesi. Serin çatı ve geniş koridor bu bantta açılmaz.${water}`;
       }
-      return `${name} için yaz maksimumu 2053'te ~${hot}°C. Yüksek bantta kent ormanı, serin çatı ve gölgeli yaya aksı birlikte uygulanır; yüzey sıcaklığında 2–4°C düşüş hedeflenir.${water}`;
+      return `${name} için yaz maksimumu 2053'te ~${hot}°C.${where} Yüksek bantta kent ormanı, serin çatı ve gölgeli yaya aksı birlikte uygulanır; yüzey sıcaklığında 2–4°C düşüş hedeflenir.${water}`;
     };
     if (intensity === "yuksek") return { ...base, describe };
     return { ...base, title: "Sokak Ağacı ve Gölge", category: "Yeşil Altyapı · Ağaç", costScaleM: 22, maxReductions: { heat: 0.4 }, bcr: 3, describe };
   }
   if (id === "sponge-city") {
     const base = ACTION_LIBRARY.flood;
-    const describe: ActionTemplate["describe"] = ({ ref }) => {
+    const describe: ActionTemplate["describe"] = ({ ref, facts }) => {
       const rain = Math.round(ref.rx1day * MODIFIERS.crisis.precipFactor);
+      const where = facts ? `${factText.people(facts)}: geçirimsiz yüzey ve kent drenajı belirleyici. ` : "";
       if (intensity === "orta") {
-        return `Günlük ${rain} mm'ye çıkabilecek yağışa karşı orta bantta geçirgen kaplama ve biyo-hendek yeter. Dere yatağını baştan açmak ve büyük tutma göleti bu bantta yok. Kuraklık eşiğin altında olduğu için tutulan su kuraklık deposuna bağlanmaz.`;
+        return `${where}Günlük ${rain} mm'ye çıkabilecek yağışa karşı orta bantta geçirgen kaplama ve biyo-hendek yeter. Dere yatağını baştan açmak ve büyük tutma göleti bu bantta yok. Kuraklık eşiğin altında olduğu için tutulan su kuraklık deposuna bağlanmaz.`;
       }
-      return `Günlük ${rain} mm'ye ulaşabilecek aşırı yağışa karşı geçirgen kaplama, biyo-hendek, yağmur bahçesi ve dere yatağı rehabilitasyonu. YZ destekli drenaj dijital ikizi, taşkın tutma hacmini en kritik havzalara yönlendirir (%${Math.round(ref.imperviousness * 100)} geçirimsiz yüzey hedefi: −%20).`;
+      return `${where}Günlük ${rain} mm'ye ulaşabilecek aşırı yağışa karşı geçirgen kaplama, biyo-hendek, yağmur bahçesi ve dere yatağı rehabilitasyonu. YZ destekli drenaj dijital ikizi, taşkın tutma hacmini en kritik havzalara yönlendirir (%${Math.round(ref.imperviousness * 100)} geçirimsiz yüzey hedefi: −%20).`;
     };
     if (intensity === "yuksek") return { ...base, describe };
     return { ...base, title: "Geçirgen Kaplama ve Biyo-hendek", category: "Yeşil Altyapı · Sünger Şehir", costScaleM: 18, maxReductions: { flood: 0.35, heat: 0.05 }, bcr: 3.4, describe };
   }
   if (id === "digital-cistern") {
     const base = ACTION_LIBRARY.drought;
-    const describe: ActionTemplate["describe"] = ({ ref }) => {
+    const describe: ActionTemplate["describe"] = ({ ref, facts }) => {
       const stress = Math.min(5, ref.waterStress + MODIFIERS.crisis.waterStressDelta).toFixed(1);
+      const where = facts ? ` ${factText.people(facts)}; tarımın payı düşük (%${facts.profile.gva.agri.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}), bu yüzden kent suyu ve depolama öne çıkar.` : "";
       if (intensity === "orta") {
-        return `Su stresi 2053'te ${stress}/5. Sel eşiğin altında olduğu için taşkın suyu bu plana girmez. Orta bantta çatı yağmur suyu tankı ve kaçak sayacı yeter; gri su hattı ve altı aylık talep modeli açılmaz.`;
+        return `Su stresi 2053'te ${stress}/5.${where} Sel eşiğin altında olduğu için taşkın suyu bu plana girmez. Orta bantta çatı yağmur suyu tankı ve kaçak sayacı yeter; gri su hattı ve altı aylık talep modeli açılmaz.`;
       }
-      return `Su stresi indeksi 2053'te ${stress}/5'e çıkıyor. Çatı yağmur suyu hasadı, gri su geri kazanımı ve IoT sayaçlarla kayıp-kaçak tespiti; YZ talep tahmini baraj doluluk krizlerini 6 ay önceden öngörür.`;
+      return `Su stresi indeksi 2053'te ${stress}/5'e çıkıyor.${where} Çatı yağmur suyu hasadı, gri su geri kazanımı ve IoT sayaçlarla kayıp-kaçak tespiti; YZ talep tahmini baraj doluluk krizlerini 6 ay önceden öngörür.`;
     };
     if (intensity === "yuksek") return { ...base, describe };
     return { ...base, title: "Çatı Sarnıcı", category: "Akıllı Su Yönetimi · Sarnıç Mirası", costScaleM: 16, maxReductions: { drought: 0.35 }, bcr: 3.2, describe };
@@ -769,10 +818,11 @@ function makeTemplate(id: string, intensity: PlanIntensity, active: RiskKey[]): 
       const now = estimateWind(ref.air?.province ?? null, TODAY_YEAR);
       const mean = now.mean.toFixed(1);
       const peak = now.peak.toFixed(0);
+      const suit = ` Ortalama, türbin eşiğinin (10 m'de ${WIND_TURBINE_MIN_10M.toLocaleString("tr-TR")} m/s ≈ hub yüksekliğinde 6 m/s) üzerinde.`;
       if (intensity === "orta") {
-        return `${name} için yıllık ortalama 10 m rüzgar ${mean} m/s, en yüksek aylık maksimum ${peak} m/s. Bu ortalama büyük santral eşiğinin (yaklaşık 6 m/s) altında. Orta bantta çatı tipi küçük türbin ve rüzgar koridorunu kapatmama yeter. Rüzgar perdesi ve çatı sabitleme programı açılmaz.`;
+        return `${name} için yıllık ortalama 10 m rüzgar ${mean} m/s, en yüksek aylık maksimum ${peak} m/s.${suit} Orta bantta çatı tipi küçük türbin ve rüzgar koridorunu kapatmama yeter. Rüzgar perdesi ve çatı sabitleme programı açılmaz.`;
       }
-      return `${name} için yıllık ortalama 10 m rüzgar ${mean} m/s, en yüksek aylık maksimum ${peak} m/s. Yüksek bantta dağıtık küçük türbin elektrik üretir; perde ve çatı-cephe sabitleme fırtına hasarını keser. Ortalama 6 m/s'nin altındaysa büyük santral yine açılmaz.`;
+      return `${name} için yıllık ortalama 10 m rüzgar ${mean} m/s, en yüksek aylık maksimum ${peak} m/s.${suit} Yüksek bantta dağıtık küçük türbin elektrik üretir; perde ve çatı-cephe sabitleme fırtına hasarını keser.`;
     };
     if (intensity === "yuksek") {
       return { ...base, title: "Rüzgar Türbini ve Fırtına Kalkanı", category: "Rüzgar · Elektrik ve Kalkan", maxReductions: { wind: 0.35, heat: 0.03 }, co2TPerM: 160, describe };
@@ -781,12 +831,13 @@ function makeTemplate(id: string, intensity: PlanIntensity, active: RiskKey[]): 
   }
   if (id === "clean-air-ring") {
     const base = ACTION_LIBRARY.air;
-    const describe: ActionTemplate["describe"] = ({ name, ref }) => {
+    const describe: ActionTemplate["describe"] = ({ name, ref, facts }) => {
       const province = ref.air?.province ?? null;
       const now = estimatePm25(province, TODAY_YEAR);
       const crisis = estimatePm25(province, YEAR_MAX, { dT: MODIFIERS.crisis.dT });
+      const source = facts ? ` Kaynak sanayi: ${factText.industry(facts)}${facts.port ? `; ${factText.port(facts)}` : ""}.` : "";
       const corridor = windToo ? " Rüzgar da eşikte: yeni tesis rüzgar koridorunu kapatmayacak ve kirli havayı konuta süpürmeyecek şekilde skorlanır." : "";
-      const head = `${name} için yıllık PM2.5 ${now.annual.toFixed(1)} µg/m³ (DSÖ rehberi 5). Önlem alınmazsa 2053'te ~${crisis.annual.toFixed(1)} µg/m³.`;
+      const head = `${name} için yıllık PM2.5 ${now.annual.toFixed(1)} µg/m³ (DSÖ rehberi 5). Önlem alınmazsa 2053'te ~${crisis.annual.toFixed(1)} µg/m³.${source}`;
       if (intensity === "orta") {
         return `${head} Orta bantta mevcut fabrika bacasına filtre ve sürekli toz ölçümü. Yeni tesis için yer seçimi programı bu bantta açılmaz.${corridor}`;
       }
@@ -794,6 +845,91 @@ function makeTemplate(id: string, intensity: PlanIntensity, active: RiskKey[]): 
     };
     if (intensity === "yuksek") return { ...base, title: "Baca Filtresi ve YZ Yer Seçimi", category: "Temiz Hava · Sanayi", describe };
     return { ...base, title: "Baca Filtresi", category: "Temiz Hava · Sanayi", costScaleM: 14, maxReductions: { air: 0.28 }, bcr: 3.4, describe };
+  }
+  if (id === "clean-heating") {
+    const base = ACTION_LIBRARY.air;
+    const describe: ActionTemplate["describe"] = ({ name, ref, facts }) => {
+      const province = ref.air?.province ?? null;
+      const now = estimatePm25(province, TODAY_YEAR);
+      const crisis = estimatePm25(province, YEAR_MAX, { dT: MODIFIERS.crisis.dT });
+      const head = `${name} için yıllık PM2.5 ${now.annual.toFixed(1)} µg/m³ (DSÖ rehberi 5), yıl içi en yüksek aylık ortalama ${now.peak.toFixed(1)} µg/m³. Önlem alınmazsa 2053'te ~${crisis.annual.toFixed(1)} µg/m³.`;
+      const why = facts
+        ? ` ${factText.people(facts)}; ${factText.industry(facts)}: sanayi payı baca filtresi kartını açacak düzeyde değil, bu yüzden konut ısınması ve kent içi trafik hedeflenir.${facts.highland ? ` ${factText.elevation(facts)}: kışın ısınma yükü yüksek olduğundan yalıtım en etkili iştir.` : ""}`
+        : "";
+      if (intensity === "orta") return `${head}${why} Orta bantta bina kabuğu yalıtımı ve verimli ısıtma dönüşümü. Düşük emisyon bölgesi bu bantta açılmaz.`;
+      return `${head}${why} Yüksek bantta yalıtım ve ısıtma dönüşümüne ek olarak düşük emisyon bölgesi, kış inversiyon uyarısı ve mahalle ölçümü birlikte uygulanır.`;
+    };
+    if (intensity === "yuksek") {
+      return { ...base, id, title: "Temiz Isınma ve Düşük Emisyon Bölgesi", category: "Temiz Hava · Konut Isınması", costScaleM: 26, maxReductions: { air: 0.5, heat: 0.03 }, bcr: 3.4, co2TPerM: 240, waterM3PerM: 0, describe };
+    }
+    return { ...base, id, title: "Konut Isınmasında Yalıtım ve Verimli Isıtma", category: "Temiz Hava · Konut Isınması", costScaleM: 16, maxReductions: { air: 0.3 }, bcr: 3.4, co2TPerM: 240, waterM3PerM: 0, describe };
+  }
+  if (id === "farm-irrigation") {
+    const base = ACTION_LIBRARY.drought;
+    const describe: ActionTemplate["describe"] = ({ name, ref, facts }) => {
+      const stress = Math.min(5, ref.waterStress + MODIFIERS.crisis.waterStressDelta).toFixed(1);
+      const why = facts ? ` ${factText.agri(facts)} (${factText.people(facts)}): su kullanımının ağırlığı tarımdadır.` : "";
+      if (intensity === "orta") {
+        return `${name} için su stresi 2053'te ${stress}/5.${why} Orta bantta damla sulama hattı ve sulama sayacı. Kayıp-kaçak ve toprak nemi programı açılmaz.`;
+      }
+      return `${name} için su stresi 2053'te ${stress}/5.${why} Yüksek bantta damla sulama, sulama kayıp-kaçak tespiti ve toprak nemi sensörleriyle sulama çizelgesi birlikte uygulanır; YZ talep tahmini kuraklığı mevsim öncesinden bildirir.`;
+    };
+    const tags: ActionTemplate["tags"] = [
+      { tag: "SKH 13", detail: "13.1 Kuraklığa dayanıklılık" },
+      { tag: "Yeşil YZ", detail: "Su verimli tarım ve kuraklık erken uyarısı" },
+    ];
+    const common = { ...base, id, category: "Su Yönetimi · Tarım", bcr: 3.6, co2TPerM: 25, waterM3PerM: 60_000, tags, describe };
+    if (intensity === "yuksek") return { ...common, title: "Tarımda Su Verimliliği: Damla Sulama ve Kayıp-Kaçak", costScaleM: 26, maxReductions: { drought: 0.55, heat: 0.03 } };
+    return { ...common, title: "Damla Sulama ve Sulama Sayacı", costScaleM: 14, maxReductions: { drought: 0.35 } };
+  }
+  if (id === "flood-plain") {
+    const base = ACTION_LIBRARY.flood;
+    const describe: ActionTemplate["describe"] = ({ ref, facts }) => {
+      const rain = Math.round(ref.rx1day * MODIFIERS.crisis.precipFactor);
+      const why = facts ? `${factText.people(facts)}: yoğun yerleşim eşiğinin altında olduğundan kent sünger şehri yerine dere ve ova düzenlemesi seçildi. ` : "";
+      if (intensity === "orta") return `${why}Günlük ${rain} mm'ye çıkabilecek yağış için orta bantta dere yatağı düzenlemesi ve tutma hacmi. İstasyon ağı ve geniş taşkın ovası bu bantta açılmaz.`;
+      return `${why}Günlük ${rain} mm'ye ulaşabilecek aşırı yağış için dere yatağı rehabilitasyonu, taşkın ovası ve tutma hacmi; havza yağış ve seviye istasyonlarıyla uyarı eşiği kalibre edilir.`;
+    };
+    const common = { ...base, id, category: "Su Döngüsü · Dere Yatağı", co2TPerM: 30, waterM3PerM: 20_000, bcr: 4.0, describe };
+    if (intensity === "yuksek") return { ...common, title: "Dere Yatağı ve Taşkın Ovası Rehabilitasyonu", costScaleM: 28, maxReductions: { flood: 0.55, heat: 0.03 } };
+    return { ...common, title: "Dere Yatağı Düzenlemesi", costScaleM: 16, maxReductions: { flood: 0.35 } };
+  }
+  if (id === "wind-screen") {
+    const base = ACTION_LIBRARY.wind;
+    const describe: ActionTemplate["describe"] = ({ name, ref }) => {
+      const now = estimateWind(ref.air?.province ?? null, TODAY_YEAR);
+      const head = `${name} için yıllık ortalama 10 m rüzgar ${now.mean.toFixed(1)} m/s, en yüksek aylık maksimum ${now.peak.toFixed(0)} m/s. Ortalama, türbin eşiğinin (10 m'de ${WIND_TURBINE_MIN_10M.toLocaleString("tr-TR")} m/s ≈ hub yüksekliğinde 6 m/s) altında: türbin önerilmez, risk fırtına hasarından gelir.`;
+      if (intensity === "orta") return `${head} Orta bantta rüzgâr perdesi ve anemometre istasyonu. Çatı sabitleme programı açılmaz.`;
+      return `${head} Yüksek bantta rüzgâr perdesi, çatı ve cephe sabitleme ve fırtına eşiği için anemometre ağı birlikte uygulanır.`;
+    };
+    if (intensity === "yuksek") return { ...base, id, title: "Rüzgâr Perdesi ve Çatı Sabitleme", category: "Rüzgâr · Fırtına Kalkanı", costScaleM: 12, maxReductions: { wind: 0.35, heat: 0.03 }, bcr: 3.5, co2TPerM: 90, describe };
+    return { ...base, id, title: "Rüzgâr Perdesi", category: "Rüzgâr · Fırtına Kalkanı", costScaleM: 8, maxReductions: { wind: 0.2 }, bcr: 3.5, co2TPerM: 90, describe };
+  }
+  if (id === "port-shield") {
+    const describe: ActionTemplate["describe"] = ({ name, ref, facts }) => {
+      const wind = estimateWind(ref.air?.province ?? null, TODAY_YEAR);
+      const head = `${name} için ${facts ? factText.port(facts) : "liman ve lojistik ekseni var"}.`;
+      const risk = ` Aşırı yağış ve fırtına rıhtım, vinç ve yığın alanında operasyonu durdurur; en yüksek aylık rüzgar ${wind.peak.toFixed(0)} m/s.`;
+      if (intensity === "orta") return `${head}${risk} Orta bantta rıhtım drenajı ve liman meteoroloji istasyonu; vinç sabitleme programı açılmaz.`;
+      return `${head}${risk} Yüksek bantta rıhtım ve drenaj yükseltme, vinç ve yığın sabitleme ile liman meteoroloji istasyonu birlikte uygulanır.`;
+    };
+    return {
+      id,
+      category: "Ticaret ve Lojistik · Liman",
+      title: intensity === "yuksek" ? "Liman ve Lojistik Hattı Dayanıklılığı" : "Liman Drenajı ve Fırtına Uyarısı",
+      historicInspiration: "Anadolu kıyılarında dalgakıran ve rıhtımla korunan antik ve Osmanlı dönemi ticaret limanları",
+      maxReductions: intensity === "yuksek" ? { wind: 0.2, flood: 0.2 } : { wind: 0.12, flood: 0.12 },
+      costScaleM: intensity === "yuksek" ? 30 : 18,
+      bcr: 3.0,
+      waterM3PerM: 0,
+      co2TPerM: 80,
+      tags: [
+        { tag: "SKH 11", detail: "11.5 Afet kayıplarını azaltma" },
+        { tag: "SKH 13", detail: "13.1 İklim kaynaklı tehlikelere dayanıklılık" },
+        { tag: "Yeşil YZ", detail: "Meteorolojik erken uyarı" },
+      ],
+      describe,
+    };
   }
   if (id === "early-warning") {
     const base = ACTION_LIBRARY.warning;
@@ -804,8 +940,8 @@ function makeTemplate(id: string, intensity: PlanIntensity, active: RiskKey[]): 
     return {
       ...base,
       maxReductions,
-      describe: ({ name }) =>
-        `${name} için uyarı ağı yalnızca eşikteki başlıklara bakar: ${names}. 72 saat önceden, mahalle ölçeğinde. Eşiğin altındaki risk için sensör kurulmaz.`,
+      describe: ({ name, facts }) =>
+        `${name} için uyarı ağı yalnızca eşikteki başlıklara bakar: ${names}. 72 saat önceden, mahalle ölçeğinde.${facts ? ` ${factText.people(facts)}.` : ""} Eşiğin altındaki risk için sensör kurulmaz.`,
     };
   }
   return null;
@@ -887,13 +1023,15 @@ function buildScenarios({ name, ref, ind, budgetM, costIndex, hotspotDefs, lat, 
 
   const byPriority = [...RISK_KEYS].sort((a, b) => crisisRisks[b].value - crisisRisks[a].value);
   const values = Object.fromEntries(RISK_KEYS.map((k) => [k, crisisRisks[k].value])) as Record<RiskKey, number>;
-  const picked = chooseIdeas(values);
+  const province = ref.air?.province ?? null;
+  const facts = factsFor(province, estimateWind(province, TODAY_YEAR).mean);
+  const picked = chooseIdeas(values, facts);
   const active = RISK_KEYS.filter((k) => values[k] >= RISK_QUIET);
   const chosen = picked.flatMap((p) => {
-    const template = makeTemplate(p.id, p.intensity, active);
+    const template = makeTemplate(p.id, p.intensity, active, facts);
     return template ? [{ ...p, template }] : [];
   });
-  const warning = chosen.length ? makeTemplate("early-warning", "yuksek", active) : null;
+  const warning = chosen.length ? makeTemplate("early-warning", "yuksek", active, facts) : null;
   const templates = warning ? [...chosen.map((c) => c.template), warning] : [];
   const meta: { intensity?: PlanIntensity; because: { risk: RiskKey; value: number }[] }[] = [
     ...chosen.map((c) => ({ intensity: c.intensity, because: c.because })),
@@ -906,7 +1044,7 @@ function buildScenarios({ name, ref, ind, budgetM, costIndex, hotspotDefs, lat, 
 
   let current = nzRisks;
   let prevScore = nzScore;
-  const ctx: PlanContext = { name, ref, ind };
+  const ctx: PlanContext = { name, ref, ind, facts };
   const actions: DefenseAction[] = optimized.map(({ template: t, saturation, amountM }, i) => {
     current = applyReductions(current, t.maxReductions, saturation);
     const s = Math.round(rawScore(current));
@@ -928,7 +1066,7 @@ function buildScenarios({ name, ref, ind, budgetM, costIndex, hotspotDefs, lat, 
       id: t.id,
       category: t.category,
       title: t.title,
-      historicInspiration: t.historicInspiration,
+      historicInspiration: inspirationOf(t, facts),
       description: t.describe(ctx),
       reason,
       targetRisks: m?.because.map((b) => b.risk) ?? (Object.keys(t.maxReductions) as RiskKey[]),
