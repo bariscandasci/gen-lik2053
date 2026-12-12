@@ -16,3 +16,7 @@ offload/
 
 # Kurulu maplibre-gl sürümünden prebuild/predev ile üretilir
 public/maplibre/
+
+# Playwright
+/test-results/
+/playwright-report/
