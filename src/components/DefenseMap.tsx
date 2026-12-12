@@ -368,14 +368,36 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
     map.setPaintProperty("tr-mask", "fill-color", MASK_PAINT[basemap].color);
     map.setPaintProperty("tr-mask", "fill-opacity", MASK_PAINT[basemap].opacity);
     map.setPaintProperty("tr-border", "line-color", BORDER_COLOR[basemap]);
-    // 3D arazi açıkken MapLibre, üstüne giydirilen katmanları (altlık, maske) önbellekli dokudan çizer;
-    // görünürlük/renk değişimi bir sonraki etkileşime kadar ekrana yansımaz. Arazi yeniden kurulup yeniden çizim tetiklenir.
-    const terrain = map.getTerrain();
-    if (terrain) {
-      map.setTerrain(null);
-      map.setTerrain(terrain);
-    }
-    map.triggerRepaint();
+    // 3D arazi açıkken MapLibre, üstüne giydirilen katmanları (altlık, maske) önbellekli dokudan çizer; görünürlük/renk
+    // değişimi ve yeni altlığın karoları sonradan geldiğinde ekran bir etkileşime kadar eski kalabilir. Bu yüzden arazi
+    // hemen, sonraki karede, yeni altlık karoları geldikçe ve harita boşa çıkınca (idle) yeniden kurulur.
+    const refresh = () => {
+      const t = map.getTerrain();
+      if (t) {
+        map.setTerrain(null);
+        map.setTerrain(t);
+      }
+      map.triggerRepaint();
+    };
+    let quiet: number | undefined;
+    const scheduleRefresh = () => {
+      window.clearTimeout(quiet);
+      quiet = window.setTimeout(refresh, 200);
+    };
+    const onSourceData = (e: { sourceId?: string; dataType?: string }) => {
+      if (e.dataType === "source" && e.sourceId === basemap) scheduleRefresh();
+    };
+    refresh();
+    const raf = requestAnimationFrame(refresh);
+    map.on("sourcedata", onSourceData);
+    map.once("idle", scheduleRefresh);
+    const stop = window.setTimeout(() => map.off("sourcedata", onSourceData), 8000);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(quiet);
+      window.clearTimeout(stop);
+      map.off("sourcedata", onSourceData);
+    };
   }, [ready, basemap]);
 
   // 1c) Koroplet: skorlar ya da görünürlük değişince veri/katman güncellenir.
