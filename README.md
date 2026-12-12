@@ -3,7 +3,14 @@
 > **1453'ten 2053'e Küresel İklim Kalkanı.**
 > 1453'te Theodosius Surları ve Haliç zinciri İstanbul'u dış tehditlere karşı koruyordu. Fethin 600. yılı olan **2053 Net Sıfır** hedefine giderken ortak düşmanımız iklim krizi. SurHattı, surları bu kez sele, kuraklığa, aşırı sıcaklara ve deniz seviyesi yükselmesine karşı **açıklanabilir ve yeşil bir yapay zekâ** ile örüyor.
 
-![SurHattı 2053 Komuta Merkezi](docs/screenshot.png)
+![SurHattı 2053 · Odak modu: 81 il, gerçek PM2.5 ölçümleriyle boyalı](docs/screenshot.png)
+
+<p align="center">
+  <img src="docs/screenshot-analiz.png" alt="İklim Analizi sekmesi: XAI skor motoru ve PM2.5 paneli" width="49%">
+  <img src="docs/screenshot-rapor.png" alt="PDF rapor sayfası (A4)" width="31%">
+</p>
+
+<sub>Ekran görüntüleri çevrimdışı (demo) modda alınmıştır: harita altlığı görünmez, il renkleri 81 ilin gerçek PM2.5 ölçümlerinden gelir; skor panelindeki değerler referans veri setindendir.</sub>
 
 ---
 
