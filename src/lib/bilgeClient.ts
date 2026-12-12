@@ -161,7 +161,9 @@ export async function streamBilge(
         if (piece) gotToken = true;
         raw += piece;
         opts.onText(opts.clean(raw));
-        if (opts.stop?.some((st) => raw.includes(st))) {
+        // Baştaki boşluk durdurma dizisi sayılmaz (ör. cevap " \n" ile başlayabilir).
+        const probe = raw.replace(/^\s+/, "");
+        if (opts.stop?.some((st) => probe.includes(st))) {
           stoppedByUs = true;
           ctrl.abort(); // sunucu üretimi durdurur, GPU serbest kalır
           break;

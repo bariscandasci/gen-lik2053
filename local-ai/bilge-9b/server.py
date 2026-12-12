@@ -60,7 +60,7 @@ OFFLOAD_DIR = BASE_DIR / "offload"
 ROLE_LABELS = {"system": "Sistem", "user": "Kullanıcı", "assistant": "Asistan"}
 TURN_STOP = "\n### Kullanıcı:"
 # `raw` (few-shot tamamlama) kipinde base modelin kendi kendine yeni soru üretmesini engelleyen varsayılan durdurma dizileri.
-RAW_STOPS = ["\nSoru:", "\nSORU:", "\nKullanıcı:", "###"]
+RAW_STOPS = ["\n\n", "\nSoru:", "\nSORU:", "\nKullanıcı", "###"]
 
 state: dict = {"model": None, "tokenizer": None, "device": None, "loaded_at": None, "load_seconds": None}
 generate_lock = threading.Lock()

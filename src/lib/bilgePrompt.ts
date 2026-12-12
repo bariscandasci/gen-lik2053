@@ -138,7 +138,8 @@ export const QUICK_QUESTIONS = [
 ];
 
 /** Base model üretimi bu dizilerden birini görünce durur (kendi kendine yeni soru üretmesin). */
-export const QA_STOP = ["\nSoru:", "\nSORU:", "\nKullanıcı:", "###"];
+// "\n\n": few-shot örnekleri boş satırla ayrıldığı için model cevabı bitirince boş satır koyar; orada durmak gereksiz belirteç üretimini keser.
+export const QA_STOP = ["\n\n", "\nSoru:", "\nSORU:", "\nKullanıcı", "###"];
 export const QA_REPETITION_PENALTY = 1.18;
 
 // Prompt kısa tutulur: RTX 3050 + CPU hibrit modda istem işleme süresi istem uzunluğuyla doğru orantılıdır.
@@ -181,7 +182,7 @@ export function buildQaPrompt(a: CityAnalysis, _history: CityHistory, question: 
 
 /** Base model çıktısını sohbet cevabına çevirir: yeni soru/rol etiketinde keser, soru yankısını ve tekrar eden cümleleri atar. */
 export function cleanAnswer(raw: string, question = "") {
-  let text = raw.split(/\n\s*(?:Soru|SORU|Kullanıcı|Asistan)\s*:|###|\[SON\]/)[0];
+  let text = raw.replace(/^\s+/, "").split(/\n\s*\n|\n\s*(?:Soru|SORU|Kullanıcı|Asistan)\b|###|\[SON\]/)[0];
   text = tidyModelText(text);
   const q = question.trim().replace(/\s+/g, " ");
   if (q && text.toLowerCase().startsWith(q.toLowerCase())) text = text.slice(q.length).replace(/^[\s?:.\-–]+/, "");
