@@ -112,6 +112,14 @@ export const SUSTAINABILITY: Record<string, Sustainability> = {
     thirsty: false,
     waterSaver: false,
   },
+  "slope-guard": {
+    water: T("notr", "drenaj su tutmaz", "Çevirme hendeği yamaç suyunu kaymanın dışına alır; depolama hacmi yoktur."),
+    energy: T("notr", "etkisi küçük", "Eğimölçer ve yağmur ölçer düşük güçle çalışır."),
+    carbon: T("dikkat", "belirsiz", "Seki ve hendek yapımının gömülü karbonu hesaplanmadı. Yamaç ormanını kesmemek tutulan karbonu yerinde bırakır."),
+    sideEffect: "Aktif kayma üzerindeki yeni yapı durur. Yamaç ormanı kesilmez. Islah, kaymayı sıfırlamaz.",
+    thirsty: false,
+    waterSaver: false,
+  },
   "early-warning": {
     water: T("notr", "su etkisi yok", "Doğrudan su etkisi beklenmez."),
     energy: T("dikkat", "sensör ve iletim enerjisi", "Sensör ve iletim ağı sürekli çalışır; tüketim düşüktür."),

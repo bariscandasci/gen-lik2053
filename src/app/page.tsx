@@ -382,7 +382,7 @@ function CommandCenter() {
   );
 
   /* ---------- Paylaşılabilir URL ---------- */
-  // Açılışta: ?section=climate|plans|compare · ?city= | ?pt=lat,lon&label= · cmp=id,id[,id] · year · path · budget · view=focus · sat=1 · prov=0 · layer=heat|flood|drought|wind|air|pm25 · py=2013–2026 · pm=1–12 · pp=il · tab=plan|budget|cost|none
+  // Açılışta: ?section=climate|plans|compare · ?city= | ?pt=lat,lon&label= · cmp=id,id[,id] · year · path · budget · view=focus · sat=1 · prov=0 · layer=heat|flood|drought|wind|air|landslide|pm25 · py=2013–2026 · pm=1–12 · pp=il · tab=plan|budget|cost|none
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const y = Number(q.get("year"));

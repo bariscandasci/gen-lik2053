@@ -1,6 +1,6 @@
 "use client";
 
-import { Anchor, BellRing, Calculator, Castle, CheckCircle2, Download, Droplets, Factory, Flame, Globe2, Landmark, Leaf, Sparkles, Sprout, Waves, Wheat, Wind, Zap } from "lucide-react";
+import { Anchor, BellRing, Calculator, Castle, CheckCircle2, Download, Droplets, Factory, Flame, Globe2, Landmark, Leaf, Mountain, Sparkles, Sprout, Waves, Wheat, Wind, Zap } from "lucide-react";
 import { useMemo } from "react";
 import { GREEN_AI, RISK_META, greenAISavings } from "@/lib/climateEngine";
 import { estimateCosts, workBreakdown } from "@/lib/costModel";
@@ -46,6 +46,7 @@ const ACTION_ICONS: Record<string, typeof Sprout> = {
   "flood-plain": Waves,
   "port-shield": Anchor,
   "early-warning": BellRing,
+  "slope-guard": Mountain,
 };
 
 const money = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: v < 10 ? 1 : 0 });

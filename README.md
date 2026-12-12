@@ -49,7 +49,7 @@ Tek ekranlık bir **Komuta Merkezi**, iklim riskini ölçmekten bunu bir **İkli
 | **Açık / Koyu Tema** | İlk açılış her zaman açık mod; sağ üstteki Güneş/Ay düğmesiyle koyu moda geçilir ve tercih `localStorage` (`surhatti-theme`) içinde kalıcıdır. Harita altlığı da temaya uyar |
 | **Paylaşılabilir URL** | Şehir/nokta, yıl, senaryo, bütçe ve görünüm adrese yazılır; **Paylaş** düğmesi bağlantıyı kopyalar (bkz. [Paylaşılabilir URL](#paylaşılabilir-url)) |
 | **Harita Arama Çubuğu** | 81 il + öne çıkan ilçeler ve hazır şehirler üzerinde **çevrimdışı arama** (aksan duyarsız: "gumushane" → Gümüşhane); seçince harita oraya uçar ve merkez noktasını anlık analiz eder · `/` kısayolu |
-| **XAI Skor Motoru + Savunma Planı** | 0–100 Dayanıklılık Skoru, 5 alt riskin (sıcak, sel, kuraklık, rüzgar, **hava kirliliği**) ağırlıklı katkısı, iklim normali/canlı sinyal ayrıştırması, tarihsel ilhamlı 3 maddelik eylem planı, SKH/Yeşil YZ etiketleri, maddelerin puan katkısı ve bütçe tutarı |
+| **XAI Skor Motoru + Savunma Planı** | 0–100 Dayanıklılık Skoru, 6 alt riskin (sıcak, sel, kuraklık, rüzgar, **hava kirliliği**, **heyelan**) ağırlıklı katkısı, iklim normali/canlı sinyal ayrıştırması, tarihsel ilhamlı 3 maddelik eylem planı, SKH/Yeşil YZ etiketleri, maddelerin puan katkısı ve bütçe tutarı |
 | **İklim Uyum Proje Bütçesi** | **$10M – $150M** kaydırıcı, YZ bütçe optimizatörü, canlı **önlenen hasar / ROI (1$ = X$)**, yıllık su (m³) ve CO₂ (t) etkisi, kazanılan dayanıklılık puanı |
 | **Nokta Atışı Mikro Bölge Hedefleme** | Her şehrin en kritik 3 mikro bölgesi, bölgeye özgü mühendislik müdahalesi, Faz-1 bütçe payı ve "Haritada göster" |
 | **600 Yıllık İklim & Dayanıklılık Eğrisi** | 1453–2053: tarihsel yeniden yapılandırma, 1940–2025 **ERA5 yeniden analizi** ve 2026–2053 SSP5-8.5 / SurHattı Planı projeksiyonu; il'e özgü kaynaklı olay kartları ve 8 küresel referans (bkz. *Tarihsel olaylar*) |
@@ -348,16 +348,19 @@ Kara kutu yoktur. Her sayı arayüzde ve aşağıda açıkça görülür.
 ### Ana formül
 
 ```
-Dayanıklılık Skoru = 100 − (0,22·H + 0,25·S + 0,18·K + 0,20·R + 0,15·A)
+Dayanıklılık Skoru = 100 − (0,18·H + 0,21·S + 0,15·K + 0,17·R + 0,13·A + 0,16·L)
 ```
 
 | Sembol | Alt risk (0–100, yüksek = kötü) | Ağırlık |
 | --- | --- | --- |
-| **H** | Aşırı Sıcak | 0,22 |
-| **S** | Sel & Taşkın | 0,25 |
-| **K** | Kuraklık & Su Stresi | 0,18 |
-| **R** | Rüzgar Hızı (il bazlı 10 m rüzgar, 1980–2026) | 0,20 |
-| **A** | Hava Kirliliği (PM2.5) | 0,15 |
+| **H** | Aşırı Sıcak | 0,18 |
+| **S** | Sel & Taşkın | 0,21 |
+| **K** | Kuraklık & Su Stresi | 0,15 |
+| **R** | Rüzgar Hızı (il bazlı 10 m rüzgar, 1980–2026) | 0,17 |
+| **A** | Hava Kirliliği (PM2.5) | 0,13 |
+| **L** | Heyelan (AFAD 2015, 1959–2013) | 0,16 |
+
+Heyelan ağırlığı 0,16'dır. AFAD yerleşim kayıtlarında (1950–2008) afet olaylarının %45'i ve hasarlı yapıların %21'i heyelandır; deprem bu skorda yoktur. Diğer ağırlıklar eski paylarını koruyacak şekilde 0,84 ile ölçeklenip iki ondalığa yuvarlandı. Toplam 1'dir.
 
 Isı, sel ve kuraklık riskleri **%75 iklim normali + %25 canlı Open-Meteo sinyali** olarak harmanlanır. Böylece skor hem uzun dönemli iklimi yansıtır hem de canlı veriye tepki verir. Ardından senaryonun maruziyet çarpanı uygulanır ve sonuç 0–100 aralığına kırpılır.
 
@@ -466,18 +469,35 @@ Koordinat, düştüğü ilin serisiyle eşleşir (`provinceAt`); il dışındaki
 
 Tarihsel oranlar ve trend uzatması ölçüm değildir; yalnızca ölçüm verisi olmayan yıllarda görünürlük için kullanılan şeffaf varsayımlardır. Aylık tepe, ilin ölçüm yıllarındaki ortalama tepe/yıllık oranıyla tahmin edilir.
 
+**Heyelan (L)** (`src/lib/landslide.ts`, `src/data/landslide.ts`)
+
+```
+envanter = 100 · √(olay / 409)          # 1959–2013, Trabzon 409 → 100
+yağış    = 1 + 0,25 · (Y − 1)           # Y senaryo yağış çarpanı; 2026'da 1,00
+L        = envanter · yağış · maruziyet
+```
+
+| Dönem | Tür | Yöntem |
+| --- | --- | --- |
+| 1959–2013 | **Gerçek il sayımı (grafik)** | ÇEM *Heyelanlar* (2016) kitabındaki AFAD 2015 çubuk grafiği, 81 il. Çubuk yüksekliği 0–400 ekseninden okundu |
+| Her yıl | Aynı envanter | Yıllık seri yoktur. Grafikte seçilemeyen kısa çubuklar 0 yazıldı (kabaca 8 olayın altı); bu, sıfır olay iddiası değildir |
+| 2027–2053 | Senaryo | Yağış çarpanı riski sınırlı büyütür. Katsayı yayımlanmış değildir; ÇEM yağışın sığ kaymayı tetiklediğini yazar |
+
+En yüksek çubuklar, aynı grafiğin yayımlanmış okumasıyla ±2 olay içindedir: Trabzon 409, Rize 356, Giresun 226, Artvin 194, Ordu 184, Kastamonu 157, Bartın 157, Zonguldak 141. 1950–2008 yerleşim envanteri (Demir; 13.494 olay, Trabzon 1.123) ayrı bir sayım olduğu için bu tabloya karıştırılmadı. NASA Global Landslide Catalog'un Türkiye kesiti 21 medya kaydıdır ve il skoruna girmedi.
+
 ### Örnek: İstanbul (2026, canlı veri)
 
 | Alt risk | Değer | × Ağırlık | Katkı |
 | --- | --- | --- | --- |
-| Aşırı Sıcak | 33 | 0,22 | −7,3 |
-| Sel & Taşkın | 53 | 0,25 | −13,3 |
-| Kuraklık | 48 | 0,18 | −8,6 |
-| Rüzgar Hızı | 33 | 0,20 | −6,6 |
-| Hava Kirliliği | 16 | 0,15 | −2,4 |
-| **Skor** | | | **100 − 38 = 62** |
+| Aşırı Sıcak | 33 | 0,18 | −5,9 |
+| Sel & Taşkın | 53 | 0,21 | −11,1 |
+| Kuraklık | 48 | 0,15 | −7,2 |
+| Rüzgar Hızı | 69 | 0,17 | −11,7 |
+| Hava Kirliliği | 46 | 0,13 | −6,0 |
+| Heyelan | 32 | 0,16 | −5,1 |
+| **Skor** | | | **100 − 47 = 53** |
 
-Örnek çevrimdışı referans veriyle hesaplanmıştır; canlı veride sıcak, sel ve kuraklık değerleri küçük farklılıklar gösterebilir. Hava Kirliliği değeri ölçüm verisinden gelir.
+Örnek, paketteki çevrimdışı yedekle hesaplanmıştır. Canlı veride sıcak, sel ve kuraklık küçük farklılıklar gösterebilir. Hava kirliliği ölçümden, heyelan 1959–2013 il sayımından gelir (İstanbul 43 olay → 32).
 
 ---
 
@@ -589,7 +609,7 @@ risk_çarpanı = Σ (azaltımₖ · kriz_riskiₖ) / Σ azaltımₖ / 60
 
 **Açgözlü optimum dağıtım.** Bütçe 0,5 M$'lık dilimlerle, o anda marjinal faydası `FMO · risk_çarpanı · e^(−b/C)` en yüksek olan eyleme verilir. Fayda fonksiyonu içbükey olduğu için bu yöntem optimum dağıtımı bulur. Bir sonraki doların getirisi (marjinal ROI) 1,5'in altına düşerse panel "doygunluk" uyarısı gösterir.
 
-**Hangi kart açılır.** 2053 kriz riski 0–100'dür. 25'in altı plana girmez: %10'luk bir rüzgar için türbin kartı açılmaz. 25–54 orta banttır (sokak ağacı, mevcut bacaya filtre, çatı tipi küçük türbin, sade sarnıç veya yalnızca geçirgen kaplama). 55 ve üzeri yüksek banttır (kent ormanı, filtre ile birlikte YZ tesis yer seçimi, türbin ve fırtına kalkanı, tam sünger şehir veya gri su). Sel ve kuraklık birlikte 25'in üstündeyse iki ayrı kart açılmaz; taşkın suyu çökeltmeden sonra kuraklık deposuna bağlanır ve bu kart üçlüye her zaman girer. Kalan yerlere en yüksek riskler gelir. En fazla üç önlem ve bir erken uyarı vardır. Uyarı yalnızca eşiği geçen başlıklara bakılır.
+**Hangi kart açılır.** 2053 kriz riski 0–100'dür. 25'in altı plana girmez: %10'luk bir rüzgar için türbin kartı açılmaz. 25–54 orta banttır (sokak ağacı, mevcut bacaya filtre, çatı tipi küçük türbin, sade sarnıç, yalnızca geçirgen kaplama veya yamaç drenajı). 55 ve üzeri yüksek banttır (kent ormanı, filtre ile birlikte YZ tesis yer seçimi, türbin ve fırtına kalkanı, tam sünger şehir, gri su veya ıslah sekisi ve eğimölçer). Heyelan 25–54'te çevirme hendeği ve yağış eşiği açılır; 55 ve üzerinde ıslah sekisi, eğimölçer ve yamaç ormanının korunması eklenir. Sel ve kuraklık birlikte 25'in üstündeyse iki ayrı kart açılmaz; taşkın suyu çökeltmeden sonra kuraklık deposuna bağlanır ve bu kart üçlüye her zaman girer. Kalan yerlere en yüksek riskler gelir. En fazla üç önlem ve bir erken uyarı vardır. Uyarı yalnızca eşiği geçen başlıklara bakılır.
 
 | Eylem | Maliyet ölçeği (M$) | FMO | Su (m³/yıl, M$ başına) | CO₂ (t/yıl, M$ başına) |
 | --- | --- | --- | --- | --- |
@@ -598,6 +618,7 @@ risk_çarpanı = Σ (azaltımₖ · kriz_riskiₖ) / Σ azaltımₖ / 60
 | Dijital Sarnıç Ağı | 30 | 3,8 | 55.000 | 18 |
 | Haliç Zinciri 2.0 | 50 | 5,5 | 9.000 | 85 |
 | YZ Erken Uyarı Ağı | 8 | 9,0 | — | 2 |
+| Yamaç Islahı ve Heyelan İzleme | 22 (orta bant 12) | 3,6 | — | 40 |
 
 FMO değerleri, uyum yatırımları için literatürdeki aralıklarla (erken uyarı ≈ 1:9–10, doğa temelli çözümler ≈ 1:3–6; GCA *Adapt Now* 2019, UNDRR) tutarlı temsili büyüklüklerdir. Su ve CO₂ etkileri de aynı doygunluk eğrisini izler.
 
@@ -656,7 +677,7 @@ endeks(y) = taban + Σ olay_etkisi(y)
 Sağ panelin altındaki **"Proje Teklif Özeti Oluştur"** düğmesi, kurumsal fizibilite raporu formatında bir özet açar:
 
 1. Yönetici özeti (bugünkü skor, talep edilen fon, beklenen 2053 skoru, önlenen hasar)
-2. Mevcut risk profili (5 alt risk, Open-Meteo canlı + PM2.5 veri seti)
+2. Mevcut risk profili (6 alt risk, Open-Meteo canlı + PM2.5 veri seti + AFAD heyelan envanteri)
 3. 600 yıllık trend analizi (Küçük Buz Çağı dibi, 1453 ve 1940'tan bugüne ısınma, 2053 projeksiyonu)
 4. Bütçe dağılımı (YZ ROI optimizasyonu)
 5. Öncelikli mikro bölgeler (Faz-1)

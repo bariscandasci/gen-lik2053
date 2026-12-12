@@ -1,4 +1,5 @@
 import { PRESET_BY_ID } from "@/data/presetCities";
+import { landslideCount } from "@/lib/landslide";
 import { profileFor, populationLabel } from "@/lib/planProfile";
 import type { SourceId } from "@/data/sources";
 import type { CityAnalysis, HotspotTarget, PlanIntensity, RiskKey } from "@/lib/types";
@@ -215,6 +216,20 @@ export const COST_ITEMS: Record<string, CostItem> = {
     derivation: "Ekip varsayımı: yükseltilmiş rıhtım ve taşkın kapağı 3,8 M$/km (Haliç kıyı hattındaki aynı kalem). Liman sahası ve yapı tipine göre çok değişir; kaynaklı birim fiyat yok.",
     sources: [],
   },
+  "slope-guard": {
+    actionId: "slope-guard",
+    unit: "seki",
+    unitSize: 1,
+    unitLabel: "ıslah sekisi",
+    usd: { low: 8_000, base: 18_000, high: 40_000 },
+    overheadPct: 0,
+    overheadBasis: "varsayim",
+    opexPct: 2,
+    opexBasis: "varsayim",
+    basis: "varsayim",
+    derivation: "Birim fiyat ekip varsayımıdır. ÇEM kitapçığı çevirme hendeği ve ıslah sekisini yöntem olarak tarif eder; Türkiye'de doğrulanmış birim fiyat bu dosyada yoktur.",
+    sources: [],
+  },
 };
 
 export interface CostLine {
@@ -375,6 +390,16 @@ function coastScope(a: CityAnalysis): ScopeHit {
   };
 }
 
+function slopeScope(a: CityAnalysis): ScopeHit {
+  const count = landslideCount(a.reference.air?.province ?? null);
+  const raw = Math.max(2, Math.round(count / 30));
+  return {
+    raw,
+    from: "kayit",
+    note: `1959–2013 AFAD kaydı ${qty(count)} olay. Kapsam: 30 olayda 1 ıslah sekisi, en az 2. Birim fiyat ekip varsayımıdır`,
+  };
+}
+
 function peopleScope(a: CityAnalysis): ScopeHit {
   const preset = a.isPreset ? PRESET_BY_ID[a.id] : undefined;
   if (preset) {
@@ -424,6 +449,7 @@ const SCOPE_OF: Record<string, (a: CityAnalysis) => ScopeHit> = {
   "early-warning": peopleScope,
   "clean-air-ring": stackScope,
   "flood-harvest": harvestScope,
+  "slope-guard": slopeScope,
 };
 
 const REAL_UNIT: Record<string, string> = {
@@ -439,6 +465,7 @@ const REAL_UNIT: Record<string, string> = {
   "early-warning": "kişi",
   "clean-air-ring": "baca",
   "flood-harvest": "m³",
+  "slope-guard": "seki",
 };
 
 function formatUsd(usd: number): string {
@@ -778,6 +805,24 @@ const SHARE_RECIPES: Record<string, { basis: string; parts: SharePart[]; byBand?
         parts: [
           { name: "Rıhtım ve drenaj yükseltme", spec: "Sahada yağış drenajı ve düşük kot düzeltmesi.", share: 0.85, unitUsd: 3_800_000, unit: "km" },
           { name: "Anemometre istasyonu", spec: "Liman sahasında 10 m rüzgar hızı ve yönü.", share: 0.15, unitUsd: 6_500, unit: "istasyon" },
+        ],
+      },
+    },
+  },
+  "slope-guard": {
+    basis: "Fon çevirme hendeği, ıslah sekisi, eğimölçer ve yağmur ölçere bölünür. Yöntem ÇEM heyelan kitapçığındandır. Birim fiyatlar ekip varsayımıdır.",
+    parts: [
+      { name: "Çevirme hendeği", spec: "Yamaç üstünden gelen yüzey suyunu kayma kütlesinin dışına alır.", share: 0.4, unitUsd: 85, unit: "m" },
+      { name: "Islah sekisi", spec: "Dere ve yamaçta küçük tutucu eşik. Malzemeyi aşağı taşımadan tutar.", share: 0.35, unitUsd: 18_000, unit: "seki" },
+      { name: "Eğimölçer", spec: "Aktif kaymada yer değiştirme. Eşik aşılınca uyarı üretir.", share: 0.15, unitUsd: 4_500, unit: "adet" },
+      { name: "Yağmur ölçer", spec: "Yağış eşiği. Heyelan uyarısını yağışa bağlar.", share: 0.1, unitUsd: 2_200, unit: "istasyon" },
+    ],
+    byBand: {
+      orta: {
+        basis: "Orta bantta fon çevirme hendeğine ve yağmur ölçere gider. Islah sekisi ve eğimölçer programı açılmaz. Birim fiyatlar ekip varsayımıdır.",
+        parts: [
+          { name: "Çevirme hendeği", spec: "Yamaç üstünden gelen yüzey suyunu kayma kütlesinin dışına alır.", share: 0.85, unitUsd: 85, unit: "m" },
+          { name: "Yağmur ölçer", spec: "Yağış eşiği. Heyelan uyarısını yağışa bağlar.", share: 0.15, unitUsd: 2_200, unit: "istasyon" },
         ],
       },
     },

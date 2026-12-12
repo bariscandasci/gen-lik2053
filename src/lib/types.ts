@@ -1,4 +1,4 @@
-export type RiskKey = "heat" | "flood" | "drought" | "wind" | "air";
+export type RiskKey = "heat" | "flood" | "drought" | "wind" | "air" | "landslide";
 
 /** "year": Zaman Makinesi ile seçilen serbest yıl (1453–2053). Diğerleri hazır senaryo kısayollarıdır. */
 export type ScenarioKey = "2026" | "2053-crisis" | "2053-resilient" | "year";

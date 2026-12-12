@@ -1,12 +1,13 @@
 "use client";
 
-import { Activity, Droplets, Flame, Gauge, Tornado, Waves, Wifi, WifiOff, Wind } from "lucide-react";
+import { Activity, Droplets, Flame, Gauge, Mountain, Tornado, Waves, Wifi, WifiOff, Wind } from "lucide-react";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import InfoTip from "@/components/InfoTip";
 import { useInk } from "@/lib/theme";
 import { BASELINE_WEIGHT, LIVE_WEIGHT, RISK_KEYS, RISK_META, RISK_WEIGHTS, airEstimate, droughtEstimate, floodEstimate, heatEstimate, scenarioMeta, scoreBand } from "@/lib/climateEngine";
 import { estimateWind } from "@/lib/wind";
 import { PM25_EU, PM25_WHO } from "@/lib/pm25";
+import { landslideCount } from "@/lib/landslide";
 import type { CityAnalysis, RiskKey, ScenarioKey, TimeState } from "@/lib/types";
 
 const RISK_ICONS: Record<RiskKey, typeof Flame> = {
@@ -15,9 +16,10 @@ const RISK_ICONS: Record<RiskKey, typeof Flame> = {
   drought: Droplets,
   wind: Tornado,
   air: Wind,
+  landslide: Mountain,
 };
 
-const RISK_LETTER: Record<RiskKey, string> = { heat: "H", flood: "S", drought: "K", wind: "R", air: "A" };
+const RISK_LETTER: Record<RiskKey, string> = { heat: "H", flood: "S", drought: "K", wind: "R", air: "A", landslide: "L" };
 
 interface Props {
   analysis: CityAnalysis;
@@ -79,7 +81,8 @@ export default function ResilienceScorePanel({ analysis, scenario, time, loading
   const wind = estimateWind(analysis.reference.air?.province ?? null, meta.year);
   const windKind = wind.kind === "measured" ? "ölçüm" : wind.kind === "backcast" ? "geri tahmin" : "tahmin";
   const airKind = air.kind === "measured" ? "ölçüm" : air.kind === "backcast" ? "geri tahmin" : "tahmin";
-  const airPlace = analysis.reference.air?.province ?? "Türkiye ortalaması";
+  const province = analysis.reference.air?.province ?? null;
+  const airPlace = province ?? "Türkiye ortalaması";
 
   return (
     <section className="panel p-5">
@@ -144,7 +147,7 @@ export default function ResilienceScorePanel({ analysis, scenario, time, loading
                 <span className="flex items-center gap-1.5 font-semibold text-slate-200">
                   <Icon className="h-4 w-4" style={{ color: ink(rm.color) }} />
                   {rm.label}
-                  {((k === "air" && air.kind !== "measured") || (k === "heat" && heat.kind !== "measured") || (k === "drought" && dr.kind !== "measured") || (k === "flood" && fl.kind !== "measured") || (k === "wind" && wind.kind !== "measured")) && (
+                  {((k === "air" && air.kind !== "measured") || (k === "heat" && heat.kind !== "measured") || (k === "drought" && dr.kind !== "measured") || (k === "flood" && fl.kind !== "measured") || (k === "wind" && wind.kind !== "measured") || (k === "landslide" && !province)) && (
                     <span className="rounded border border-amber-400/40 px-1 text-[9px] font-semibold uppercase text-amber-300" title="Bu yıl için ölçüm verisi yok; tahmin kullanılıyor">
                       tahmin
                     </span>
@@ -160,6 +163,8 @@ export default function ResilienceScorePanel({ analysis, scenario, time, loading
                         ? `${airPlace} · ${meta.year}: ${dr.months === null ? "senaryo parametresi (aşağıdaki ay sayısı kullanılmaz)" : `şiddetli kuraklık ${dr.months.toFixed(dr.months % 1 ? 1 : 0)} ay`} (${drKind}) · 2021–2025 ortalaması ${dr.base.toFixed(1)} ay. İklim normali: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · canlı sinyal: ${r.live.toFixed(0)} (×${LIVE_WEIGHT}). 1982–2025 CHIRPS SPI-12 il verisi gerçek; öncesi iklim normaline, sonrası senaryoya dayalı tahmindir.`
                       : k === "air"
                         ? `${airPlace} · ${meta.year}: yıllık PM2.5 ${air.annual.toFixed(1)} µg/m³ (${airKind}) · kış tepe ayı ${air.peak.toFixed(0)} µg/m³. Yıllık ortalama: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · tepe ay: ${r.live.toFixed(0)} (×${LIVE_WEIGHT}). DSÖ rehberi ${PM25_WHO}, AB sınırı ${PM25_EU} µg/m³. 2013–2026 gerçek ölçüm, diğer yıllar tahmindir.`
+                      : k === "landslide"
+                        ? `${airPlace} · 1959–2013 AFAD kaydı ${landslideCount(province)} heyelan. Risk = 100 × √(sayı / 409); Trabzon 100. Grafikte seçilemeyen kısa çubuklar 0 yazıldı. Bu yıllık bir seri değildir; her yıl aynı envanter kullanılır. Yağış senaryosu riski sınırlı büyütür.`
                         : `İklim normali: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · canlı sinyal: ${r.live.toFixed(0)} (×${LIVE_WEIGHT})`}
                     <div className="mt-1 font-mono text-slate-400">
                       {r.value.toFixed(0)} × {RISK_WEIGHTS[k]} = −{result.contributions[k].toFixed(1)} puan

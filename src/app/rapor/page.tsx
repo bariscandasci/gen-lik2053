@@ -33,13 +33,14 @@ import { PM25_WHO, pm25Annual } from "@/lib/pm25";
 import DataUnavailable from "@/components/DataUnavailable";
 import { useRemoteStatus } from "@/lib/remoteData";
 import { estimateWind } from "@/lib/wind";
+import { landslideCount } from "@/lib/landslide";
 import type { CityAnalysis, PathKey, RiskKey } from "@/lib/types";
 
 const n = (v: number, d = 0) => v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const signed = (v: number, d = 1) => `${v >= 0 ? "+" : "−"}${n(Math.abs(v), d)}`;
 
 /** Skoru besleyen veri kaynakları; tarihsel olay ve çizelge atıfları /kaynaklar sayfasında kalır. */
-const SCORE_SOURCE_IDS = new Set(["open-meteo", "era5", "era5-temp-il", "chirps-spi12-il", "sel-kayit-il", "pm25-il", "who-aqg-2021", "ruzgar-il", "wri-aqueduct", "wmo-normals", "ipcc-ar6"]);
+const SCORE_SOURCE_IDS = new Set(["open-meteo", "era5", "era5-temp-il", "chirps-spi12-il", "sel-kayit-il", "pm25-il", "who-aqg-2021", "ruzgar-il", "cem-heyelan-2016", "afad-demir-2016", "kapsam-heyelan-2019", "nasa-glc", "wri-aqueduct", "wmo-normals", "ipcc-ar6"]);
 
 const KIND_LABEL: Record<string, string> = {
   measured: "Ölçüm",
@@ -182,6 +183,7 @@ function Report({ a, q, ready }: { a: CityAnalysis; q: Query; ready: boolean }) 
     drought: { text: drought.months === null ? "Veri yok; iklim normali" : `${n(drought.months)} ay şiddetli kuraklık (SPI-12) · güncel ort. ${n(drought.base, 1)}`, kind: drought.kind },
     wind: { text: `Ortalama ${n(wind.mean, 1)} m/s · en yüksek aylık maksimum ${n(wind.peak, 1)} m/s`, kind: wind.kind },
     air: { text: `PM2.5 yıllık ${n(air.annual, 1)} µg/m³ (DSÖ rehberi ${PM25_WHO}) · kış tepe ayı ${n(air.peak, 1)}`, kind: air.kind },
+    landslide: { text: `1959–2013 AFAD kaydı ${n(landslideCount(province))} heyelan · risk 100 × √(sayı / 409)`, kind: "measured" },
   };
 
   const radar = RISK_KEYS.map((k) => ({ risk: RISK_META[k].short, today: Math.round(s0.risks[k].value), selected: Math.round(sel.risks[k].value) }));
