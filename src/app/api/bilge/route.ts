@@ -1,0 +1,200 @@
+import { NextResponse } from "next/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Role = "system" | "user" | "assistant";
+interface ChatMessage {
+  role: Role;
+  content: string;
+}
+
+const ROLES: Role[] = ["system", "user", "assistant"];
+const MAX_MESSAGES = 40;
+const MAX_CHARS = 16000;
+// Bilge-9B, RTX 3050'de kısmen CPU'ya taşındığı için uzun yanıtlar dakikalar sürebilir.
+const DEFAULT_TIMEOUT_MS = 25_000;
+const MAX_TIMEOUT_MS = 180_000;
+// Sunum güvenliği: aynı istem (şehir + bütçe + soru) için yanıtlar sunucu belleğinde tutulur.
+const CACHE_MAX = 300;
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const serverCache = new Map<string, { at: number; value: Record<string, unknown> }>();
+
+function cacheGet(key: string) {
+  const hit = serverCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > CACHE_TTL_MS) {
+    serverCache.delete(key);
+    return null;
+  }
+  return hit.value;
+}
+
+function cacheSet(key: string, value: Record<string, unknown>) {
+  if (serverCache.size >= CACHE_MAX) serverCache.delete(serverCache.keys().next().value as string);
+  serverCache.set(key, { at: Date.now(), value });
+}
+// Akışta toplam süre sınırı yok; yalnızca sunucunun yanıt başlıklarını göndermesi beklenir.
+const STREAM_CONNECT_MS = 25_000;
+
+function config() {
+  // Varsayılan: yerel Bilge-9B sunucusu (RTX 3050).
+  const url = process.env.BILGEM_AI_API_URL || "http://127.0.0.1:8000/v1/chat/completions";
+  return { url, key: process.env.BILGEM_AI_API_KEY ?? "local-bilge-9b", model: process.env.BILGEM_AI_MODEL ?? "bilge-9b" };
+}
+
+function healthUrl(apiUrl: string) {
+  const u = new URL(apiUrl);
+  return `${u.origin}/health`;
+}
+
+function parseMessages(input: unknown): ChatMessage[] | null {
+  if (!Array.isArray(input) || input.length === 0 || input.length > MAX_MESSAGES) return null;
+  let total = 0;
+  const out: ChatMessage[] = [];
+  for (const m of input) {
+    if (!m || typeof m !== "object") return null;
+    const { role, content } = m as Record<string, unknown>;
+    if (!ROLES.includes(role as Role) || typeof content !== "string") return null;
+    total += content.length;
+    out.push({ role: role as Role, content });
+  }
+  return total <= MAX_CHARS ? out : null;
+}
+
+const clampNum = (v: unknown, min: number, max: number, fallback: number) =>
+  typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+
+/** Yerel Bilge-9B sunucusunun durumu. */
+export async function GET() {
+  const cfg = config();
+  if (!cfg) return NextResponse.json({ configured: false, status: "not-configured" });
+  try {
+    const res = await fetch(healthUrl(cfg.url), { cache: "no-store", signal: AbortSignal.timeout(3000) });
+    const body = await res.json();
+    return NextResponse.json({ configured: true, model: cfg.model, ...body });
+  } catch {
+    return NextResponse.json({ configured: true, model: cfg.model, status: "offline" }, { status: 503 });
+  }
+}
+
+/** OpenAI uyumlu sohbet isteğini anahtarı tarayıcıya göstermeden yerel Bilge-9B'ye iletir (25 sn zaman aşımı + sunucu önbelleği). */
+export async function POST(req: Request) {
+  const cfg = config();
+  if (!cfg) return NextResponse.json({ error: "BILGEM_AI_API_URL tanımlı değil (.env.local)" }, { status: 503 });
+
+  let payload: Record<string, unknown>;
+  try {
+    payload = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Geçersiz JSON" }, { status: 400 });
+  }
+  const messages = parseMessages(payload.messages);
+  if (!messages) {
+    return NextResponse.json({ error: `messages: 1–${MAX_MESSAGES} mesaj, rol system/user/assistant, toplam en fazla ${MAX_CHARS} karakter` }, { status: 400 });
+  }
+
+  const stop = Array.isArray(payload.stop) ? payload.stop.filter((x): x is string => typeof x === "string").slice(0, 4) : undefined;
+  const upstreamBody = {
+    model: cfg.model,
+    messages,
+    ...(stop?.length ? { stop } : {}),
+    max_tokens: Math.round(clampNum(payload.max_tokens, 1, 1024, 400)),
+    temperature: clampNum(payload.temperature, 0, 1.5, 0.6),
+    ...(typeof payload.repetition_penalty === "number" ? { repetition_penalty: clampNum(payload.repetition_penalty, 1, 2, 1.1) } : {}),
+  };
+  const headers = { "Content-Type": "application/json", ...(cfg.key ? { Authorization: `Bearer ${cfg.key}` } : {}) };
+
+  const timeoutMs = Math.round(clampNum(payload.timeout_ms, 1000, MAX_TIMEOUT_MS, DEFAULT_TIMEOUT_MS));
+  const cacheKey = typeof payload.cache_key === "string" && payload.cache_key ? `${payload.cache_key}|${JSON.stringify(upstreamBody)}` : null;
+
+  if (payload.stream === true) return streamCompletion(req, cfg.url, headers, upstreamBody);
+
+  const cached = cacheKey ? cacheGet(cacheKey) : null;
+  if (cached) return NextResponse.json({ ...cached, cached: true });
+
+  try {
+    const res = await fetch(cfg.url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(upstreamBody),
+      cache: "no-store",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data) {
+      return NextResponse.json({ error: data?.detail ?? `Bilge-9B sunucusu ${res.status} döndürdü` }, { status: 502 });
+    }
+    const result = {
+      model: cfg.model,
+      content: data.choices?.[0]?.message?.content ?? "",
+      finishReason: data.choices?.[0]?.finish_reason ?? null,
+      usage: data.usage ?? null,
+    };
+    if (cacheKey && result.content.trim()) cacheSet(cacheKey, result);
+    return NextResponse.json({ ...result, cached: false });
+  } catch (e) {
+    const timeout = e instanceof Error && e.name === "TimeoutError";
+    return NextResponse.json(
+      { error: timeout ? "Bilge-9B yanıtı zaman aşımına uğradı" : "Bilge-9B sunucusuna ulaşılamadı (python server.py çalışıyor mu?)" },
+      { status: timeout ? 504 : 503 },
+    );
+  }
+}
+
+/**
+ * Bilge-9B'nin SSE akışını tarayıcıya düz metin (text/plain) olarak aktarır.
+ * Tarayıcı isteği iptal ederse yukarı akış da kesilir ve sunucu üretimi durdurur.
+ */
+async function streamCompletion(req: Request, url: string, headers: Record<string, string>, body: Record<string, unknown>) {
+  const upstream = new AbortController();
+  req.signal.addEventListener("abort", () => upstream.abort());
+  const connectTimer = setTimeout(() => upstream.abort(new DOMException("connect timeout", "TimeoutError")), STREAM_CONNECT_MS);
+
+  let res: Response;
+  try {
+    res = await fetch(url, { method: "POST", headers, body: JSON.stringify({ ...body, stream: true }), cache: "no-store", signal: upstream.signal });
+  } catch (e) {
+    const timeout = e instanceof DOMException && e.name === "TimeoutError";
+    return NextResponse.json(
+      { error: timeout ? "Bilge-9B sunucusu yanıt vermedi" : "Bilge-9B sunucusuna ulaşılamadı (python server.py çalışıyor mu?)" },
+      { status: timeout ? 504 : 503 },
+    );
+  } finally {
+    clearTimeout(connectTimer);
+  }
+
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => null);
+    const detail: string = data?.detail ?? `Bilge-9B sunucusu ${res.status} döndürdü`;
+    const outdated = /stream/i.test(detail);
+    return NextResponse.json(
+      { error: outdated ? "Bilge-9B sunucusu eski sürüm; setup-windows.ps1 -SkipInstall ile server.py'yi güncelleyip yeniden başlatın" : detail },
+      { status: 502 },
+    );
+  }
+
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let pending = "";
+  const toText = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      pending += decoder.decode(chunk, { stream: true });
+      const lines = pending.split("\n");
+      pending = lines.pop() ?? "";
+      for (const line of lines) {
+        if (!line.startsWith("data: ") || line === "data: [DONE]") continue;
+        try {
+          const content = JSON.parse(line.slice(6)).choices?.[0]?.delta?.content;
+          if (content) controller.enqueue(encoder.encode(content));
+        } catch {
+          // Yarım ya da bozuk satır: atla.
+        }
+      }
+    },
+  });
+
+  return new Response(res.body.pipeThrough(toText), {
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Bilge-Model": String(body.model) },
+  });
+}

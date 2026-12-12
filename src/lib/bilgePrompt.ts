@@ -1,0 +1,149 @@
+import { RISK_META, scoreBand } from "@/lib/climateEngine";
+import { PRESET_BY_ID } from "@/data/presetCities";
+import type { CityAnalysis, CityHistory, TimelineSummary } from "@/lib/types";
+
+const n = (v: number, d = 0) => v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const signed = (v: number, d = 1) => `${v >= 0 ? "+" : "−"}${n(Math.abs(v), d)}`;
+
+/**
+ * Bilge-9B'ye gidecek yönetici özeti istemi. Tüm rakamlar SurHattı motorundan gelir;
+ * model yalnızca bunları kurumsal Türkçe bir metne dönüştürür.
+ */
+export function buildExecutiveSummaryPrompt(a: CityAnalysis, history: CityHistory, s: TimelineSummary) {
+  const f = a.finance;
+  const now = a.scenarios["2026"];
+  const s0 = now.score;
+  const sc = a.scenarios["2053-crisis"].score;
+  const sr = a.scenarios["2053-resilient"].score;
+  const topRisks = (Object.keys(RISK_META) as (keyof typeof RISK_META)[])
+    .map((k) => ({ label: RISK_META[k].label, value: now.risks[k].value }))
+    .sort((x, y) => y.value - x.value)
+    .slice(0, 2);
+  const allocations = [...f.allocations].sort((x, y) => y.amountM - x.amountM).slice(0, 3);
+
+  const facts = [
+    `Şehir: ${a.name} (${a.country})`,
+    `2026 dayanıklılık skoru: ${s0}/100 (${scoreBand(s0).label})`,
+    `En yüksek riskler: ${topRisks.map((r) => `${r.label} ${n(r.value)}/100`).join(", ")}`,
+    `Önlem alınmazsa 2053 skoru (SSP5-8.5): ${sc}/100`,
+    `Talep edilen COP31 uyum fonu: ${f.budgetM} milyon dolar`,
+    `Fonun ana kalemleri: ${allocations.map((x) => `${x.title} ${n(x.amountM, 1)} milyon dolar`).join("; ")}`,
+    `Öncelikli mikro bölgeler: ${a.hotspots.slice(0, 3).map((h) => h.name).join(", ")}`,
+    `Yatırım ve Net Sıfır ile 2053 skoru: ${sr}/100`,
+    `2026–2053 önlenen afet hasarı: ${n(f.avoidedDamageM)} milyon dolar (her 1 dolar ${n(f.roi, 1)} dolar koruma sağlar)`,
+    `Yıllık tutulan su: ${n(f.waterM3PerYear)} m³; yıllık karbon etkisi: ${n(f.co2TPerYear)} ton CO₂`,
+    `1453'ten bugüne ısınma: ${signed(s.warmingSince1453)}°C; 2053 projeksiyonu SSP5-8.5 ile ${signed(s.crisis2053)}°C, Net Sıfır ile ${signed(s.plan2053)}°C`,
+    `Tarihsel iklim profili: ${history.profile}`,
+  ];
+
+  const system =
+    "Sen TÜBİTAK BİLGEM'in geliştirdiği Bilge adlı Türkçe yapay zekâ asistanısın. Belediyeler için iklim uyum finansmanı başvuruları yazan deneyimli bir uzmansın. " +
+    "Resmî, açık ve ikna edici bir Türkçe kullanırsın. Yalnızca sana verilen rakamları kullanırsın; yeni rakam, kurum adı ya da kaynak uydurmazsın.";
+
+  const user =
+    `Aşağıdaki verilerle ${a.name} için COP31 İklim Uyum Fonu başvurusunun "Yönetici Özeti" bölümünü yaz.\n` +
+    "Kurallar: 2 paragraf, toplam 110–160 kelime; madde işareti ve başlık kullanma; ilk paragrafta riski ve önlem alınmazsa 2053 tablosunu, " +
+    "ikinci paragrafta talep edilen fonu, nereye harcanacağını ve beklenen getiriyi anlat.\n\n" +
+    `Veriler:\n${facts.map((x) => `- ${x}`).join("\n")}`;
+
+  return [
+    { role: "system" as const, content: system },
+    { role: "user" as const, content: user },
+  ];
+}
+
+/** Model çıktısındaki boşluk ve rol etiketi kalıntılarını temizler. */
+export function tidyModelText(text: string) {
+  return text
+    .replace(/^\s*(###\s*)?(Asistan|Bilge|Yönetici Özeti|Cevap)\s*:\s*/i, "")
+    .replace(/\s*(\[SON\]|SORU:)[\s\S]*$/i, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+// ───────────────────────── Canlı strateji (base model için tamamlanacak şablonlar) ─────────────────────────
+
+export type StrategySection = "history" | "plan" | "hotspots";
+export type StrategyParts = Partial<Record<StrategySection, string>>;
+
+const HEADERS: Record<StrategySection, string> = {
+  history: "TARİHSEL İLHAM",
+  plan: "YZ SAVUNMA PLANI",
+  hotspots: "MİKRO-BÖLGE GEREKÇESİ",
+};
+
+export const BILGE_STOP = ["[SON]", "\n###", "\n=== "];
+
+const BILGE_SYSTEM =
+  "Sen TÜBİTAK BİLGEM'in geliştirdiği Bilge adlı Türkçe yapay zekâ asistanısın; belediyeler için iklim uyum stratejisi yazan deneyimli bir uzmansın. " +
+  "Resmî, kısa ve somut yazarsın. Yalnızca verilen rakamları ve yer adlarını kullanırsın; yeni rakam, kurum ya da kaynak uydurmazsın.";
+
+function cityFacts(a: CityAnalysis, history: CityHistory) {
+  const f = a.finance;
+  const now = a.scenarios["2026"];
+  const risks = (Object.keys(RISK_META) as (keyof typeof RISK_META)[])
+    .map((k) => ({ label: RISK_META[k].label, value: now.risks[k].value }))
+    .sort((x, y) => y.value - x.value);
+  const alloc = [...f.allocations].sort((x, y) => y.amountM - x.amountM).slice(0, 3);
+  const defense = PRESET_BY_ID[a.id]?.historicDefense;
+  return [
+    `Şehir: ${a.name} (${a.country})`,
+    `2026 dayanıklılık skoru: ${now.score}/100 (${scoreBand(now.score).label})`,
+    `Riskler: ${risks.map((r) => `${r.label} ${n(r.value)}/100`).join(", ")}`,
+    `Önlem alınmazsa 2053 skoru: ${a.scenarios["2053-crisis"].score}/100; plan ve Net Sıfır ile: ${a.scenarios["2053-resilient"].score}/100`,
+    `Seçilen COP31 uyum bütçesi: ${f.budgetM} milyon dolar (önlenen hasar ${n(f.avoidedDamageM)} milyon dolar, getiri ${n(f.roi, 1)} kat)`,
+    `Bütçe kalemleri: ${alloc.map((x) => `${x.title} ${n(x.amountM, 1)} M$`).join("; ")}`,
+    `Mikro bölgeler (öncelik sırasıyla): ${a.hotspots.map((h) => `${h.rank}. ${h.name} [${RISK_META[h.risk].label}, öncelik ${h.priority}, ${n(h.budgetM, 1)} M$, ${h.exposed}]`).join("; ")}`,
+    `Tarihsel iklim profili: ${history.profile}`,
+    ...(defense ? [`Tarihsel savunma örneği: ${defense.title} — ${defense.story}`] : []),
+  ];
+}
+
+/** Tarihsel İlham + YZ Savunma Planı + mikro-bölge gerekçesi: tek çağrıda, başlıklı metin olarak. */
+export function buildStrategyPrompt(a: CityAnalysis, history: CityHistory) {
+  const user =
+    "Aşağıdaki iklim savunma dosyası yarım kalmıştır. Dosyayı, verilere dayanarak ve yazım kurallarına uyarak kaldığı yerden tamamla.\n\n" +
+    "=== YAZIM KURALLARI ===\n" +
+    "- Üç bölüm yazılır: [TARİHSEL İLHAM] 2–3 cümle (şehrin tarihsel savunma örneğinin bugünkü plana ilham verişi), " +
+    "[YZ SAVUNMA PLANI] 3–4 cümle (seçilen bütçeyle ne yapılacak, 2053 skoru nasıl değişir), " +
+    "[MİKRO-BÖLGE GEREKÇESİ] 2–3 cümle (neden bu mikro bölgeler öncelikli).\n" +
+    "- Madde işareti kullanma; her bölüm düz paragraftır. Son bölümden sonra [SON] yaz.\n\n" +
+    `=== VERİLER ===\n${cityFacts(a, history).map((x) => `- ${x}`).join("\n")}\n\n` +
+    `=== İKLİM SAVUNMA DOSYASI: ${a.name.toLocaleUpperCase("tr-TR")} · ${a.finance.budgetM} M$ ===\n` +
+    `[${HEADERS.history}]\n`;
+  return [
+    { role: "system" as const, content: BILGE_SYSTEM },
+    { role: "user" as const, content: user },
+  ];
+}
+
+/** Base modelin ürettiği `[BAŞLIK] metin` bloklarını ayrıştırır (başlık ilk bölüm için istemde açılmıştır). */
+export function parseStrategy(raw: string): StrategyParts {
+  const text = `[${HEADERS.history}]\n${raw}`;
+  const out: StrategyParts = {};
+  (Object.keys(HEADERS) as StrategySection[]).forEach((key) => {
+    const m = text.match(new RegExp(`\\[${HEADERS[key]}\\]\\s*([\\s\\S]*?)(?=\\n?\\s*\\[(?:${Object.values(HEADERS).join("|")}|SON)\\]|$)`, "i"));
+    const body = m ? tidyModelText(m[1]).replace(/\[SON\][\s\S]*$/i, "").trim() : "";
+    if (body.length >= 20 && !(key in out)) out[key] = body;
+  });
+  return out;
+}
+
+/** Hazır 3 strateji sorusu. */
+export const QUICK_QUESTIONS = [
+  "Bu bütçeyle ilk 12 ayda hangi üç eylemi başlatmalıyız?",
+  "Önlem alınmazsa 2053'te bu şehri en çok hangi risk tehdit eder?",
+  "COP31 jürisini ikna edecek en güçlü üç argüman nedir?",
+];
+
+/** Serbest soru-cevap: şehir verisi + soru, "CEVAP:" ile açılan tamamlama şablonu. */
+export function buildQaPrompt(a: CityAnalysis, history: CityHistory, question: string) {
+  const user =
+    "Aşağıdaki şehir verilerine dayanarak soruyu 3–5 cümleyle, somut ve resmî bir Türkçe ile yanıtla. Veride olmayan rakam uydurma.\n\n" +
+    `=== VERİLER ===\n${cityFacts(a, history).map((x) => `- ${x}`).join("\n")}\n\n` +
+    `=== STRATEJİ DANIŞMANLIĞI ===\nSORU: ${question.trim()}\nCEVAP:`;
+  return [
+    { role: "system" as const, content: BILGE_SYSTEM },
+    { role: "user" as const, content: user },
+  ];
+}

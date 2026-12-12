@@ -8,3 +8,12 @@ next-env.d.ts
 .DS_Store
 npm-debug.log*
 .vercel
+
+# Python / yerel model
+__pycache__/
+*.pyc
+.venv/
+offload/
+
+# Kurulu maplibre-gl sürümünden prebuild/predev ile üretilir
+public/maplibre/

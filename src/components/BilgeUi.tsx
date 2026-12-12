@@ -1,0 +1,241 @@
+"use client";
+
+import { Bot, Cpu, Loader2, Send, Zap } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BILGE_STOP, QUICK_QUESTIONS, buildQaPrompt, buildStrategyPrompt, parseStrategy, tidyModelText } from "@/lib/bilgePrompt";
+import type { StrategyParts } from "@/lib/bilgePrompt";
+import { BILGE_ENGINE_LABEL, askBilge, bilgeKey, readBilgeCache, useBilgeJob } from "@/lib/bilgeClient";
+import { RISK_META } from "@/lib/climateEngine";
+import type { CityAnalysis, CityHistory } from "@/lib/types";
+
+const n = (v: number, d = 0) => v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+export function BilgeBadge({ className = "" }: { className?: string }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border border-sky-400/50 bg-sky-400/10 px-2 py-0.5 text-[10px] font-bold text-sky-200 ${className}`}
+      title="Tüm YZ önerileri yerel GPU'daki Bilge-9B modelinden gelir; sunucu kapalıysa kural tabanlı motor devreye girer"
+    >
+      <Cpu className="h-3 w-3" /> {BILGE_ENGINE_LABEL}
+    </span>
+  );
+}
+
+/** "Bilge-9B yerel GPU üzerinde analiz üretiyor..." animasyonu (geçen süreyle). */
+export function BilgeThinking({ label = "Bilge-9B yerel GPU üzerinde analiz üretiyor..." }: { label?: string }) {
+  const [sec, setSec] = useState(0);
+  useEffect(() => {
+    const t0 = Date.now();
+    const id = setInterval(() => setSec(Math.floor((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <div role="status" className="relative overflow-hidden rounded-lg border border-sky-400/30 bg-sky-950/30 px-3 py-2.5 text-[11px] text-sky-200">
+      <div className="absolute inset-x-0 top-0 h-px animate-pulse bg-gradient-to-r from-transparent via-sky-300 to-transparent" />
+      <div className="flex items-center gap-2">
+        <span className="flex gap-0.5">
+          {[0, 150, 300].map((d) => (
+            <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-300" style={{ animationDelay: `${d}ms` }} />
+          ))}
+        </span>
+        <span className="font-semibold">{label}</span>
+        <span className="ml-auto font-mono text-[10px] text-sky-300/70">{sec} sn</span>
+      </div>
+    </div>
+  );
+}
+
+export interface StrategyView {
+  phase: "idle" | "loading" | "done" | "fallback";
+  parts: StrategyParts;
+  cached: boolean;
+  ms: number;
+  reason: string;
+  retry: () => void;
+}
+
+/** Seçili şehir + bütçe için Bilge-9B stratejisi (Tarihsel İlham, YZ Savunma Planı, mikro-bölge gerekçesi). */
+export function useBilgeStrategy(analysis: CityAnalysis, history: CityHistory, enabled: boolean): StrategyView {
+  const key = bilgeKey("strategy", analysis);
+  const job = useBilgeJob({
+    key,
+    enabled,
+    build: () => buildStrategyPrompt(analysis, history),
+    maxTokens: 420,
+    stop: BILGE_STOP,
+    // Temiz JSON olarak önbelleğe alınır; en az 2 bölüm ayrıştırılamazsa yanıt kullanılmaz (fallback).
+    clean: (raw) => {
+      const p = parseStrategy(raw);
+      return Object.keys(p).length >= 2 ? JSON.stringify(p) : "";
+    },
+  });
+  const parts = useMemo<StrategyParts>(() => {
+    if (job.phase !== "done") return {};
+    try {
+      return JSON.parse(job.text) as StrategyParts;
+    } catch {
+      return {};
+    }
+  }, [job.phase, job.text]);
+  const phase = job.phase === "done" && !Object.keys(parts).length ? "fallback" : job.phase;
+  return { phase, parts, cached: job.cached, ms: job.ms, reason: job.reason, retry: job.retry };
+}
+
+export function BilgeStatusLine({ view }: { view: StrategyView }) {
+  if (view.phase === "loading") return <BilgeThinking />;
+  if (view.phase === "done")
+    return (
+      <div className="flex items-center gap-1.5 text-[10px] text-sky-300/80">
+        <Zap className="h-3 w-3" /> Bilge-9B yanıtı · {view.cached ? "önbellekten (anında)" : `${(view.ms / 1000).toFixed(1)} sn`}
+      </div>
+    );
+  if (view.phase === "fallback")
+    return (
+      <div className="flex items-center gap-1.5 text-[10px] text-amber-300/80">
+        Kural tabanlı yedek motor · {view.reason || "Bilge-9B kullanılamadı"}
+        <button onClick={view.retry} className="underline hover:text-amber-200">
+          Yeniden dene
+        </button>
+      </div>
+    );
+  return null;
+}
+
+// ───────────────────────── Canlı Strateji Danışmanı ─────────────────────────
+
+/** Bilge-9B yoksa devreye giren kural tabanlı yanıt: yalnızca motorun kendi rakamlarını kullanır. */
+function ruleAnswer(a: CityAnalysis, q: string): string {
+  const f = a.finance;
+  const now = a.scenarios["2026"];
+  const crisis = a.scenarios["2053-crisis"].score;
+  const res = a.scenarios["2053-resilient"].score;
+  const top = (Object.keys(RISK_META) as (keyof typeof RISK_META)[])
+    .map((k) => ({ k, v: now.risks[k].value }))
+    .sort((x, y) => y.v - x.v)[0];
+  const actions = [...a.plan.actions].filter((x) => x.amountM > 0).sort((x, y) => y.amountM - x.amountM).slice(0, 3);
+  const text = q.toLowerCase();
+  if (/12 ay|başlat|eylem/.test(text))
+    return `${a.name} için ${f.budgetM} M$ bütçeyle ilk 12 ayda öncelik sırası: ${actions.map((x) => `${x.title} (${n(x.amountM, 1)} M$, +${x.scoreGain} puan)`).join("; ")}. Faz-1 mikro bölgeler: ${a.hotspots.slice(0, 3).map((h) => h.name).join(", ")}.`;
+  if (/2053|tehdit|risk/.test(text))
+    return `${a.name} için en yüksek risk ${RISK_META[top.k].label} (${n(top.v)}/100). Önlem alınmazsa 2053 skoru ${crisis}/100'e düşer; plan ve Net Sıfır ile ${res}/100 olur.`;
+  if (/jüri|argüman|ikna|cop31/.test(text))
+    return `1) Her 1 $ yatırım ${n(f.roi, 1)} $ koruma sağlar; 2) 2026–2053 arasında ${n(f.avoidedDamageM)} M$ afet hasarı önlenir; 3) Skor ${crisis}'den ${res}'e çıkar ve yıllık ${n(f.waterM3PerYear)} m³ su tutulur.`;
+  return `${a.name}: 2026 skoru ${now.score}/100, ${f.budgetM} M$ bütçeyle 2053'te ${res}/100 hedeflenir. ${a.plan.summary}`;
+}
+
+interface QA {
+  id: number;
+  city: string;
+  q: string;
+  a: string;
+  source: "bilge" | "fallback";
+  cached: boolean;
+  ms: number;
+}
+
+export function BilgeAdvisor({ analysis, history, offline }: { analysis: CityAnalysis; history: CityHistory; offline: boolean }) {
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [items, setItems] = useState<QA[]>([]);
+  const seq = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const ask = async (question: string) => {
+    const q = question.trim().slice(0, 400);
+    if (!q || busy) return;
+    setInput("");
+    setBusy(true);
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    const id = ++seq.current;
+    const city = analysis.name;
+    let item: QA;
+    try {
+      // Demo Modu: yalnızca önbellekteki yanıt kullanılır, ağ çağrısı yapılmaz.
+      if (offline && !readBilgeCache(bilgeKey("qa", analysis, q))) throw new Error("demo");
+      const r = await askBilge(bilgeKey("qa", analysis, q), buildQaPrompt(analysis, history, q), {
+        maxTokens: 300,
+        temperature: 0.5,
+        stop: ["SORU:", "\n###", "\n=== "],
+        signal: ctrl.signal,
+        clean: tidyModelText,
+      });
+      item = { id, city, q, a: r.text, source: "bilge", cached: r.cached, ms: r.ms };
+    } catch {
+      if (ctrl.signal.aborted) return;
+      item = { id, city, q, a: ruleAnswer(analysis, q), source: "fallback", cached: false, ms: 0 };
+    } finally {
+      setBusy(false);
+    }
+    setItems((prev) => [item, ...prev].slice(0, 6));
+  };
+
+  return (
+    <section className="panel p-4" aria-label="TÜBİTAK BİLGEM AI Canlı Strateji Danışmanı">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="panel-title">
+          <Bot className="h-4 w-4" /> TÜBİTAK BİLGEM AI — Canlı Strateji Danışmanı
+        </h2>
+        <BilgeBadge />
+      </div>
+      <p className="mt-1 text-[11px] text-slate-400">
+        {analysis.name} · {analysis.finance.budgetM} M$ bağlamında soru sor; yanıtı yerel Bilge-9B üretir.
+      </p>
+
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        {QUICK_QUESTIONS.map((q) => (
+          <button
+            key={q}
+            disabled={busy}
+            onClick={() => void ask(q)}
+            className="rounded-lg border border-sky-400/30 bg-sky-400/5 px-2 py-1 text-left text-[11px] text-sky-100 transition hover:bg-sky-400/15 disabled:opacity-50"
+          >
+            {q}
+          </button>
+        ))}
+      </div>
+
+      <form
+        className="mt-2.5 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void ask(input);
+        }}
+      >
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          maxLength={400}
+          placeholder="Özel strateji sorunu yaz…"
+          aria-label="Strateji sorusu"
+          className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400/60 focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={busy || !input.trim()}
+          className="flex items-center gap-1 rounded-lg border border-sky-400/50 bg-sky-400/10 px-3 py-1.5 text-xs font-semibold text-sky-200 transition hover:bg-sky-400/20 disabled:opacity-40"
+        >
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />} Sor
+        </button>
+      </form>
+
+      <div className="mt-3 space-y-2.5">
+        {busy && <BilgeThinking />}
+        {items.map((it) => (
+          <article key={it.id} className="rounded-lg border border-slate-700/60 bg-slate-900/50 p-3">
+            <div className="text-[11px] font-semibold text-amber-200">
+              {it.city} · {it.q}
+            </div>
+            <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-200">{it.a}</p>
+            <div className={`mt-1.5 text-[10px] ${it.source === "bilge" ? "text-sky-300/80" : "text-amber-300/80"}`}>
+              {it.source === "bilge"
+                ? `Bilge-9B · ${it.cached ? "önbellekten (anında)" : `${(it.ms / 1000).toFixed(1)} sn`}`
+                : "Kural tabanlı yedek motor (Bilge-9B 25 sn içinde yanıt vermedi veya kapalı)"}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}

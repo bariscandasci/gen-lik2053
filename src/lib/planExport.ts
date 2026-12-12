@@ -1,5 +1,5 @@
-import { RISK_KEYS, RISK_WEIGHTS, SCENARIO_META, scoreBand } from "@/lib/climateEngine";
-import type { CityAnalysis, DataSource, RiskKey, ScenarioKey, SdgTag } from "@/lib/types";
+import { RISK_KEYS, RISK_WEIGHTS, scenarioMeta, scoreBand } from "@/lib/climateEngine";
+import type { CityAnalysis, DataSource, RiskKey, ScenarioKey, SdgTag, TimeState } from "@/lib/types";
 
 export const PLAN_SCHEMA = "surhatti.defense-plan/v1";
 
@@ -39,7 +39,7 @@ export interface PlanExport {
   alignment: Record<SdgTag, { title: string; items: { actionId: string; detail: string }[] }>;
 }
 
-export function buildPlanExport(a: CityAnalysis, scenario: ScenarioKey): PlanExport {
+export function buildPlanExport(a: CityAnalysis, scenario: ScenarioKey, time: TimeState): PlanExport {
   const result = a.scenarios[scenario];
   const alignment = Object.fromEntries(
     (Object.keys(ALIGNMENT_TITLES) as SdgTag[]).map((tag) => [
@@ -57,7 +57,7 @@ export function buildPlanExport(a: CityAnalysis, scenario: ScenarioKey): PlanExp
     engine: "rule-based-hybrid",
     location: { id: a.id, name: a.name, country: a.country, lat: a.lat, lon: a.lon, isPreset: a.isPreset },
     dataSource: { type: a.source, note: a.sourceNote },
-    scenario: { key: scenario, year: SCENARIO_META[scenario].year, label: SCENARIO_META[scenario].sub },
+    scenario: { key: scenario, year: scenarioMeta(scenario, time).year, label: scenarioMeta(scenario, time).sub },
     resilience: {
       score: result.score,
       band: scoreBand(result.score).label,
@@ -76,13 +76,13 @@ export function buildPlanExport(a: CityAnalysis, scenario: ScenarioKey): PlanExp
 }
 
 /** Tarayıcıda JSON dosyası olarak indirir. */
-export function downloadPlanJson(a: CityAnalysis, scenario: ScenarioKey) {
-  const data = buildPlanExport(a, scenario);
+export function downloadPlanJson(a: CityAnalysis, scenario: ScenarioKey, time: TimeState) {
+  const data = buildPlanExport(a, scenario, time);
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `surhatti-${a.id}-${scenario}.json`;
+  link.download = `surhatti-${a.id}-${scenario === "year" ? time.year : scenario}.json`;
   document.body.appendChild(link);
   link.click();
   link.remove();

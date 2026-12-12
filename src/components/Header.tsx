@@ -1,88 +1,113 @@
 "use client";
 
-import { Cpu, Droplets, Leaf, ShieldHalf, Zap } from "lucide-react";
+import { Leaf, ShieldHalf } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import AnimatedNumber from "@/components/AnimatedNumber";
-import { SCENARIO_META, greenAISavings } from "@/lib/climateEngine";
-import type { ScenarioKey } from "@/lib/types";
+import ThemeToggle from "@/components/ThemeToggle";
+import { TODAY_YEAR, YEAR_MAX, YEAR_MIN, greenAISavings } from "@/lib/climateEngine";
 
 interface Props {
-  scenario: ScenarioKey;
-  onScenarioChange: (s: ScenarioKey) => void;
+  /** Zaman Makinesi'nde seçili yıl; dönem seçici ona göre vurgulanır. */
+  year: number;
+  onYearPick: (year: number) => void;
   analysisCount: number;
 }
 
-const SCENARIO_STYLES: Record<ScenarioKey, string> = {
-  "2026": "border-sky-400/60 bg-sky-400/15 text-sky-100 shadow-[0_0_18px_rgba(56,189,248,0.35)]",
-  "2053-crisis": "border-red-500/70 bg-red-500/15 text-red-100 shadow-[0_0_18px_rgba(239,68,68,0.45)]",
-  "2053-resilient": "border-emerald-400/70 bg-emerald-400/15 text-emerald-50 shadow-neon",
-};
+const PERIODS = [YEAR_MIN, TODAY_YEAR, YEAR_MAX];
 
-export default function Header({ scenario, onScenarioChange, analysisCount }: Props) {
+function GreenAIBadge({ analysisCount }: { analysisCount: number }) {
   const stats = greenAISavings(analysisCount);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   return (
-    <header className="panel flex flex-col gap-4 px-4 py-3 xl:flex-row xl:items-center xl:justify-between">
-      <div className="flex items-center gap-3">
-        <div className="relative grid h-12 w-12 place-items-center rounded-xl border border-amber-300/40 bg-gradient-to-br from-emerald-500/30 to-amber-400/20 shadow-gold">
-          <ShieldHalf className="h-7 w-7 text-amber-300" />
-          <span className="absolute -bottom-1 -right-1 rounded bg-emerald-400 px-1 text-[9px] font-black text-slate-950">YZ</span>
-        </div>
-        <div>
-          <h1 className="text-xl font-black tracking-tight text-white sm:text-2xl">
-            SurHattı <span className="bg-gradient-to-r from-amber-300 to-emerald-300 bg-clip-text text-transparent">2053</span>
-          </h1>
-          <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-200/70">
-            1453&apos;ten 2053&apos;e Küresel İklim Kalkanı
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        className="flex h-9 items-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+      >
+        <Leaf className="h-4 w-4" />
+        <span>Yeşil YZ</span>
+        <span className="hidden text-emerald-300/60 sm:inline">·</span>
+        <span className="hidden sm:inline">COP31</span>
+      </button>
+      {open && (
+        <div role="dialog" aria-label="Yeşil YZ ayrıntıları" className="absolute right-0 top-full z-50 mt-2 w-72 rounded-xl border border-slate-700 bg-slate-950 p-3 shadow-xl">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Yeşil YZ · COP31 Antalya Taahhüdü</div>
+          <div className="mt-2 grid grid-cols-2 gap-2 font-mono text-sm text-white">
+            <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-2.5 py-2">
+              <AnimatedNumber value={stats.waterSavedMl} decimals={1} /> <span className="text-xs text-slate-400">ml su</span>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-2.5 py-2">
+              <AnimatedNumber value={stats.energySavedWh} decimals={2} /> <span className="text-xs text-slate-400">Wh</span>
+            </div>
+          </div>
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+            <AnimatedNumber value={analysisCount} /> analiz · LLM&apos;e göre %99 daha az enerji. Her analizde büyük bir LLM yerine fizik-temelli göstergeler ve hafif kural tabanlı
+            uzman sistem kullanılır. Varsayımlar: LLM 2,9 Wh/analiz, hibrit motor 0,04 Wh/analiz, 4,5 L/kWh su yoğunluğu.
           </p>
         </div>
+      )}
+    </div>
+  );
+}
+
+export default function Header({ year, onYearPick, analysisCount }: Props) {
+  return (
+    <header className="panel grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-3 px-4 py-3 lg:grid-cols-[1fr_auto_1fr]">
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300">
+          <ShieldHalf className="h-6 w-6" />
+        </div>
+        <div className="min-w-0">
+          <h1 className="text-lg font-black leading-tight tracking-tight text-white sm:text-xl">
+            SurHattı <span className="text-emerald-300">2053</span>
+          </h1>
+          <p className="truncate text-[11px] font-medium text-slate-400">1453&apos;ten 2053&apos;e Küresel İklim Kalkanı</p>
+        </div>
       </div>
 
-      <div role="radiogroup" aria-label="Zaman ve senaryo simülatörü" className="flex flex-wrap gap-2 rounded-xl border border-slate-700/60 bg-slate-900/60 p-1.5">
-        {(Object.keys(SCENARIO_META) as ScenarioKey[]).map((key) => {
-          const meta = SCENARIO_META[key];
-          const active = key === scenario;
-          return (
-            <button
-              key={key}
-              role="radio"
-              aria-checked={active}
-              onClick={() => onScenarioChange(key)}
-              className={`flex flex-col items-start rounded-lg border px-3 py-1.5 text-left transition-all duration-300 ${
-                active ? SCENARIO_STYLES[key] : "border-transparent text-slate-400 hover:bg-slate-800/70 hover:text-slate-200"
-              }`}
-            >
-              <span className="font-mono text-sm font-bold leading-tight">{meta.label}</span>
-              <span className="text-[10px] font-medium leading-tight">{meta.sub}</span>
-            </button>
-          );
-        })}
+      <div className="col-span-2 row-start-2 justify-self-center lg:col-span-1 lg:col-start-2 lg:row-start-1">
+        <div role="radiogroup" aria-label="Dönem seçici" className="flex rounded-xl border border-slate-800 bg-slate-900/60 p-1">
+          {PERIODS.map((y) => {
+            const active = y === year;
+            return (
+              <button
+                key={y}
+                role="radio"
+                aria-checked={active}
+                onClick={() => onYearPick(y)}
+                className={`min-w-[72px] rounded-lg px-4 py-1.5 font-mono text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 ${
+                  active ? "seg-active" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                {y}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      <div
-        className="flex items-center gap-3 rounded-xl border border-emerald-400/30 bg-emerald-950/40 px-3 py-2"
-        title="Her analizde büyük bir LLM yerine fizik-temelli göstergeler + hafif kural tabanlı uzman sistem kullanılır. Varsayımlar: LLM 2,9 Wh/analiz, hibrit motor 0,04 Wh/analiz, 4,5 L/kWh su yoğunluğu."
-      >
-        <div className="grid h-9 w-9 place-items-center rounded-lg bg-emerald-400/15">
-          <Leaf className="h-5 w-5 text-emerald-300" />
-        </div>
-        <div className="leading-tight">
-          <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-300/80">
-            <Cpu className="h-3 w-3" /> Yeşil YZ · COP31 Antalya Taahhüdü
-          </div>
-          <div className="mt-0.5 flex items-center gap-3 font-mono text-sm text-white">
-            <span className="flex items-center gap-1">
-              <Droplets className="h-3.5 w-3.5 text-sky-300" />
-              <AnimatedNumber value={stats.waterSavedMl} decimals={1} /> ml
-            </span>
-            <span className="flex items-center gap-1">
-              <Zap className="h-3.5 w-3.5 text-amber-300" />
-              <AnimatedNumber value={stats.energySavedWh} decimals={2} /> Wh
-            </span>
-          </div>
-          <div className="text-[10px] text-slate-400">
-            <AnimatedNumber value={analysisCount} /> analiz · LLM&apos;e göre %99 daha az enerji
-          </div>
-        </div>
+      <div className="flex items-center justify-end gap-2 lg:col-start-3">
+        <GreenAIBadge analysisCount={analysisCount} />
+        <ThemeToggle />
       </div>
     </header>
   );

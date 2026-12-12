@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { THEME_INIT_SCRIPT, ThemeProvider } from "@/lib/theme";
 
 export const metadata: Metadata = {
   title: "SurHattı 2053 · Küresel İklim Dayanıklılık Platformu",
@@ -8,13 +9,19 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#020617",
+  themeColor: "#F8FAFC",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="tr" className="dark">
-      <body className="font-display antialiased">{children}</body>
+    <html lang="tr" suppressHydrationWarning>
+      <head>
+        {/* Senkron: ilk boyamadan önce kayıtlı temayı uygular (FOUC yok). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="font-display antialiased">
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
     </html>
   );
 }

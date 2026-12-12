@@ -2,29 +2,45 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Crosshair, FileText, Globe2, Loader2, MapPin, MousePointerClick, RefreshCw, Target, Wifi, WifiOff } from "lucide-react";
+import { Crosshair, FileText, Globe2, Landmark, Loader2, Maximize2, MapPin, MousePointerClick, RefreshCw, Satellite, ShieldCheck, Target, Wifi, WifiOff } from "lucide-react";
 import Header from "@/components/Header";
 import ResilienceScorePanel from "@/components/ResilienceScorePanel";
 import DefensePlanCard from "@/components/DefensePlanCard";
 import ComparisonArena from "@/components/ComparisonArena";
+import TimeMachine from "@/components/TimeMachine";
 import BudgetOptimizer from "@/components/BudgetOptimizer";
 import HotspotTargets from "@/components/HotspotTargets";
 import ClimateTimeline from "@/components/ClimateTimeline";
 import ProposalModal from "@/components/ProposalModal";
+import MapSearch from "@/components/MapSearch";
+import MapFocusHud, { type DrawerKey } from "@/components/MapFocusHud";
+import { BilgeAdvisor, BilgeBadge } from "@/components/BilgeUi";
+import { useTheme } from "@/lib/theme";
 import type { MapFocus } from "@/components/DefenseMap";
+import type { CameraPhase } from "@/lib/cameraSequence";
 import { DEFAULT_CITY_ID, DEFAULT_COMPARE, PRESET_BY_ID, PRESET_CITIES } from "@/data/presetCities";
 import { loadCachedAnalyses, saveCachedAnalyses } from "@/lib/cache";
-import { analyzeLocation, analyzePresetOffline, greenAISavings, scoreBand, withBudget, DEFAULT_BUDGET_M } from "@/lib/climateEngine";
+import {
+  DEFAULT_BUDGET_M,
+  TODAY_YEAR,
+  YEAR_MAX,
+  analyzeLocation,
+  analyzePresetOffline,
+  greenAISavings,
+  scoreBand,
+  scoreForYear,
+  withBudget,
+} from "@/lib/climateEngine";
 import { buildTimeline, fetchObservedSeries, genericHistory, modelObservedSeries } from "@/lib/timeline";
 import { countryToIso3, fetchWhoPm25 } from "@/lib/airQuality";
-import type { AirQualitySeries, CityAnalysis, ObservedSeries, ScenarioKey } from "@/lib/types";
+import type { AirQualitySeries, CityAnalysis, ObservedSeries, PathKey, ScenarioKey, TimeState } from "@/lib/types";
 
 const DefenseMap = dynamic(() => import("@/components/DefenseMap"), {
   ssr: false,
   loading: () => (
     <div className="grid h-full w-full place-items-center bg-slate-950 text-emerald-300/70">
       <div className="flex items-center gap-2 text-sm">
-        <Loader2 className="h-4 w-4 animate-spin" /> Küresel savunma haritası yükleniyor…
+        <Loader2 className="h-4 w-4 animate-spin" /> Türkiye iklim savunma haritası yükleniyor…
       </div>
     </div>
   ),
@@ -54,7 +70,8 @@ const MISSION_CARDS = [
 ];
 
 export default function CommandCenter() {
-  const [scenario, setScenario] = useState<ScenarioKey>("2026");
+  const [year, setYear] = useState(TODAY_YEAR);
+  const [path, setPath] = useState<PathKey>("crisis");
   const [rawAnalyses, setAnalyses] = useState<Record<string, CityAnalysis>>(() =>
     Object.fromEntries(PRESET_CITIES.map((c) => [c.id, analyzePresetOffline(c)])),
   );
@@ -70,7 +87,14 @@ export default function CommandCenter() {
   const [air, setAir] = useState<Record<string, AirQualitySeries>>({});
   const [showProposal, setShowProposal] = useState(false);
   const [mapNotice, setMapNotice] = useState<string | null>(null);
+  /** Kamera sekansı sürerken analiz paneli geçici gizlenir; kamera şehre kilitlenince geri gelir. */
+  const [transitioning, setTransitioning] = useState(false);
+  const handlePhase = useCallback((p: CameraPhase) => setTransitioning(p !== "idle"), []);
   const [demoMode, setDemoMode] = useState(false);
+  const [satellite, setSatellite] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [tab, setTab] = useState<"plan" | "budget">("plan");
+  const { isDark } = useTheme();
   const demoRef = useRef(false);
   const bootstrapped = useRef(false);
   const focusKey = useRef(0);
@@ -92,6 +116,15 @@ export default function CommandCenter() {
     return () => clearTimeout(t);
   }, [budgetM]);
 
+  useEffect(() => {
+    if (!focusMode) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [focusMode]);
+
   const closeProposal = useCallback(() => setShowProposal(false), []);
 
   const handleBudget = (v: number) => {
@@ -99,9 +132,10 @@ export default function CommandCenter() {
     setBudgetM(v);
   };
 
-  const flyTo = useCallback((lat: number, lon: number, zoom: number) => {
+  /** dive: true → Sky-Zoom sekansı (şehir geçişleri); false → düz uçuş (Türkiye görünümü, mikro bölge). */
+  const flyTo = useCallback((lat: number, lon: number, zoom: number, opts?: { dive?: boolean; label?: string }) => {
     focusKey.current += 1;
-    setFocus({ lat, lon, zoom, key: focusKey.current });
+    setFocus({ lat, lon, zoom, key: focusKey.current, dive: opts?.dive, label: opts?.label });
   }, []);
 
   const showNotice = useCallback((text: string) => {
@@ -156,34 +190,62 @@ export default function CommandCenter() {
     if (!next) PRESET_CITIES.forEach((c) => void refreshPreset(c.id));
   };
 
+  const time: TimeState = useMemo(() => ({ year, path }), [year, path]);
+  // Hazır senaryo kısayolları yalnızca belirli (yıl, yol) çiftleridir; diğer yıllar serbest "year" senaryosudur.
+  const scenario: ScenarioKey =
+    year === TODAY_YEAR ? "2026" : year === YEAR_MAX ? (path === "crisis" ? "2053-crisis" : "2053-resilient") : "year";
+
   const handleScenario = (s: ScenarioKey) => {
-    if (s === scenario) return;
-    setScenario(s);
+    if (s === scenario || s === "year") return;
+    if (s === "2026") setYear(TODAY_YEAR);
+    else {
+      setYear(YEAR_MAX);
+      setPath(s === "2053-crisis" ? "crisis" : "resilient");
+    }
     setAnalysisCount((n) => n + 1);
   };
+  const countYearAnalysis = useCallback(() => setAnalysisCount((n) => n + 1), []);
 
   const handleSelect = (id: string) => {
     setSelectedId(id);
     const a = analyses[id];
-    if (a) flyTo(a.lat, a.lon, 7);
+    if (a) flyTo(a.lat, a.lon, 7, { dive: true, label: a.name });
     if (a && a.isPreset && (a.source === "fallback" || a.source === "cached") && !loading[id]) void refreshPreset(id);
   };
 
-  const handleMapClick = useCallback(
-    async (lat: number, lon: number) => {
+  /**
+   * Koordinat analizi. `retryOnWater` ile (ülke merkezleri için) nokta açık
+   * denize düşerse yakın çevrede kara temsil noktası aranır.
+   */
+  const analyzePoint = useCallback(
+    async (lat: number, lon: number, options?: { label?: string; retryOnWater?: boolean; dive?: boolean }) => {
+      const label = options?.label;
+      const attempts: readonly (readonly [number, number])[] = options?.retryOnWater
+        ? [[0, 0], [1.5, 0], [0, 1.5], [-1.5, 0], [0, -1.5]]
+        : [[0, 0]];
       const seq = beginRequest(CUSTOM_ID);
-      setPendingPoint({ lat, lon });
       setLoading((l) => ({ ...l, [CUSTOM_ID]: true }));
       try {
-        const result = await analyzeLocation({ lat, lon, offline: demoRef.current });
-        if (!isLatest(CUSTOM_ID, seq)) return;
-        if (result.openWater) {
-          showNotice("Bu nokta açık deniz görünüyor. Kara üzerinde bir nokta seçin.");
+        for (const [dLat, dLon] of attempts) {
+          const aLat = Math.max(-84, Math.min(84, lat + dLat));
+          const aLon = ((((lon + dLon + 180) % 360) + 360) % 360) - 180;
+          setPendingPoint({ lat: aLat, lon: aLon });
+          const result = await analyzeLocation({ lat: aLat, lon: aLon, offline: demoRef.current, label });
+          if (!isLatest(CUSTOM_ID, seq)) return;
+          if (result.openWater) continue;
+          setAnalyses((prev) => ({ ...prev, [CUSTOM_ID]: result }));
+          setSelectedId(CUSTOM_ID);
+          setAnalysisCount((n) => n + 1);
+          // Haritadan seçilen noktaya Sky-Zoom ile in; kamera zaten yakındaysa harita tek yumuşak geçiş yapar.
+          // İl/ilçe aramasında kapalı: bölgesel uçuş (handlePlacePick) yeterli.
+          if (options?.dive !== false) flyTo(aLat, aLon, 14, { dive: true, label: label ?? `${aLat.toFixed(2)}°, ${aLon.toFixed(2)}°` });
           return;
         }
-        setAnalyses((prev) => ({ ...prev, [CUSTOM_ID]: result }));
-        setSelectedId(CUSTOM_ID);
-        setAnalysisCount((n) => n + 1);
+        showNotice(
+          label
+            ? `${label} için açık denize düşmeyen bir temsil noktası bulunamadı. Haritadan kara üzerinde bir nokta seçin.`
+            : "Bu nokta açık deniz görünüyor. Kara üzerinde bir nokta seçin.",
+        );
       } finally {
         if (isLatest(CUSTOM_ID, seq)) {
           setPendingPoint(null);
@@ -191,16 +253,33 @@ export default function CommandCenter() {
         }
       }
     },
-    [showNotice],
+    [showNotice, flyTo],
+  );
+
+  const handleMapClick = useCallback((lat: number, lon: number) => void analyzePoint(lat, lon), [analyzePoint]);
+
+  /** Arama çubuğundan il/ilçe seçimi: haritada oraya uç, merkez noktasını analiz et. */
+  const handlePlacePick = useCallback(
+    (place: { name: string; lat: number; lon: number; kind?: string }) => {
+      flyTo(place.lat, place.lon, place.kind === "district" ? 10 : 9);
+      void analyzePoint(place.lat, place.lon, { label: place.name, dive: false });
+    },
+    [analyzePoint, flyTo],
+  );
+
+  /** Her şehir için seçilen yılın sonucu `scenarios.year` içine konur; bileşenler bunu `scenario === "year"` ile okur. */
+  const views = useMemo(
+    () => Object.fromEntries(Object.entries(analyses).map(([id, a]) => [id, { ...a, scenarios: { ...a.scenarios, year: scoreForYear(a, year, path) } }])) as Record<string, CityAnalysis>,
+    [analyses, year, path],
   );
 
   const cityList = useMemo(() => {
-    const list = PRESET_CITIES.map((c) => analyses[c.id]);
-    if (analyses[CUSTOM_ID]) list.push(analyses[CUSTOM_ID]);
+    const list = PRESET_CITIES.map((c) => views[c.id]);
+    if (views[CUSTOM_ID]) list.push(views[CUSTOM_ID]);
     return list;
-  }, [analyses]);
+  }, [views]);
 
-  const selected = analyses[selectedId] ?? analyses[DEFAULT_CITY_ID];
+  const selected = views[selectedId] ?? views[DEFAULT_CITY_ID];
   const liveCount = PRESET_CITIES.filter((c) => analyses[c.id].source === "live" || analyses[c.id].source === "partial").length;
   const anyLoading = Object.values(loading).some(Boolean);
 
@@ -240,152 +319,277 @@ export default function CommandCenter() {
     [selected, history, observedSeries, airSeries],
   );
 
+  const renderDrawer = (key: DrawerKey) => {
+    switch (key) {
+      case "xai":
+        return (
+          <div className="flex flex-col gap-4">
+            <ResilienceScorePanel analysis={selected} scenario={scenario} time={time} loading={Boolean(loading[selected.id])} />
+            <BilgeAdvisor analysis={selected} history={history} offline={demoMode} />
+          </div>
+        );
+      case "plan":
+        return <DefensePlanCard analysis={selected} history={history} offline={demoMode} scenario={scenario} time={time} onActivatePlan={() => handleScenario("2053-resilient")} />;
+      case "budget":
+        return <BudgetOptimizer analysis={selected} budgetM={budgetM} onBudgetChange={handleBudget} />;
+      case "hotspot":
+        return <HotspotTargets analysis={selected} history={history} offline={demoMode} onFocus={(lat, lon) => flyTo(lat, lon, 12)} />;
+      case "timeline":
+        return <ClimateTimeline analysis={selected} history={history} timeline={timeline} loadingObserved={!observedSeries && !demoMode} selectedYear={year} />;
+      case "compare":
+        return <ComparisonArena options={cityList} pair={pair} onPairChange={setPair} scenario={scenario} time={time} />;
+    }
+  };
+
   return (
     <main className="mx-auto flex max-w-[1680px] flex-col gap-4 p-3 sm:p-4">
-      <Header scenario={scenario} onScenarioChange={handleScenario} analysisCount={analysisCount} />
+      <Header
+        year={year}
+        onYearPick={(y) => {
+          setYear(y);
+          countYearAnalysis();
+        }}
+        analysisCount={analysisCount}
+      />
 
-      <div className="grid gap-4 lg:grid-cols-12">
-        <div className="flex flex-col gap-4 lg:col-span-7 lg:sticky lg:top-4 lg:self-start">
-          <section className="panel overflow-hidden">
-            <div className="flex flex-col gap-3 border-b border-emerald-500/10 p-3 md:flex-row md:items-center md:justify-between">
-              <h2 className="panel-title">
-                <Target className="h-4 w-4" /> İnteraktif Küresel Savunma Haritası
-              </h2>
-              <div className="flex items-center gap-2 text-[10px] text-slate-400">
-                <span className="flex items-center gap-1">
-                  {anyLoading ? <Loader2 className="h-3 w-3 animate-spin text-amber-300" /> : <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-neon" />}
-                  {liveCount}/{PRESET_CITIES.length} şehir canlı
-                </span>
+      <TimeMachine analysis={selected} time={time} onYearChange={setYear} onYearCommit={countYearAnalysis} onPathChange={setPath} />
+
+      <div className="grid gap-4 lg:grid-cols-5">
+        <section className="panel overflow-hidden lg:col-span-3">
+          <div className="flex flex-col gap-3 p-4 pb-3 md:flex-row md:items-center md:justify-between">
+            <h2 className="panel-title">
+              <Target className="h-4 w-4" /> Türkiye İklim Savunma Haritası
+            </h2>
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+              <BilgeBadge className="mr-1" />
+              <span className="mr-1 flex items-center gap-1.5">
+                {anyLoading ? <Loader2 className="h-3 w-3 animate-spin text-amber-300" /> : <span className="h-2 w-2 rounded-full bg-emerald-500" />}
+                {liveCount}/{PRESET_CITIES.length} canlı
+              </span>
+              <button
+                onClick={() => setFocusMode(true)}
+                className="flex items-center gap-1 rounded-md border border-emerald-500/50 bg-emerald-500/10 px-2 py-1 font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                title="Haritaya odaklan: tam ekran harita, üstünde şeffaf kontrol paneli"
+              >
+                <Maximize2 className="h-3 w-3" /> Odak
+              </button>
+              <button
+                onClick={() => setSatellite((v) => !v)}
+                aria-pressed={satellite}
+                className={`flex items-center gap-1 rounded-md border px-2 py-1 transition ${
+                  satellite ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-300" : "border-slate-800 hover:border-slate-600 hover:text-white"
+                }`}
+                title="Uydu görünümü: kapalıyken harita temaya göre açık/koyu temiz altlık kullanır"
+              >
+                <Satellite className="h-3 w-3" /> Uydu
+              </button>
+              <button
+                onClick={toggleDemoMode}
+                aria-pressed={demoMode}
+                className={`flex items-center gap-1 rounded-md border px-2 py-1 transition ${
+                  demoMode ? "border-amber-500/60 bg-amber-500/10 text-amber-300" : "border-slate-800 hover:border-slate-600 hover:text-white"
+                }`}
+                title="Demo Modu: ağ çağrısı yapmaz; önbellek ve yedek veriyle çalışır (sunumda internet sorununa karşı)"
+              >
+                {demoMode ? <WifiOff className="h-3 w-3" /> : <Wifi className="h-3 w-3" />} Demo {demoMode ? "açık" : "kapalı"}
+              </button>
+              <button
+                onClick={() => PRESET_CITIES.forEach((c) => void refreshPreset(c.id))}
+                disabled={demoMode}
+                aria-label="Open-Meteo verisini yenile"
+                className="flex items-center gap-1 rounded-md border border-slate-800 px-2 py-1 transition hover:border-slate-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                title="Open-Meteo verisini yenile"
+              >
+                <RefreshCw className="h-3 w-3" /> Yenile
+              </button>
+              <button
+                onClick={() => flyTo(38.9637, 35.2433, 6.6)}
+                className="flex items-center gap-1 rounded-md border border-slate-800 px-2 py-1 transition hover:border-slate-600 hover:text-white"
+              >
+                <Globe2 className="h-3 w-3" /> Türkiye
+              </button>
+            </div>
+          </div>
+
+          <div className="flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Şehir seçimi">
+            {cityList.map((c) => {
+              const s = c.scenarios[scenario].score;
+              const band = scoreBand(s);
+              const active = c.id === selectedId;
+              return (
                 <button
-                  onClick={toggleDemoMode}
-                  aria-pressed={demoMode}
-                  className={`flex items-center gap-1 rounded-md border px-2 py-1 ${
-                    demoMode ? "border-amber-400/70 bg-amber-400/10 text-amber-200" : "border-slate-700 hover:border-emerald-400/50 hover:text-emerald-200"
+                  key={c.id}
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleSelect(c.id)}
+                  className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border py-1 pl-3 pr-1.5 text-xs font-semibold transition ${
+                    active ? "border-emerald-500/70 bg-emerald-500/10 text-white" : "border-slate-800 bg-transparent text-slate-300 hover:border-slate-600"
                   }`}
-                  title="Demo Modu: ağ çağrısı yapmaz; önbellek ve yedek veriyle çalışır (sunumda internet sorununa karşı)"
                 >
-                  {demoMode ? <WifiOff className="h-3 w-3" /> : <Wifi className="h-3 w-3" />} Demo Modu {demoMode ? "açık" : "kapalı"}
+                  <span>{c.flag}</span>
+                  <span>{c.id === CUSTOM_ID ? c.shortName : c.name}</span>
+                  <span className="rounded-full px-2 py-0.5 font-mono text-[10px] font-black text-[#020617]" style={{ background: band.color }}>
+                    {loading[c.id] ? "…" : s}
+                  </span>
                 </button>
-                <button
-                  onClick={() => PRESET_CITIES.forEach((c) => void refreshPreset(c.id))}
-                  disabled={demoMode}
-                  className="flex items-center gap-1 rounded-md border border-slate-700 px-2 py-1 hover:border-emerald-400/50 hover:text-emerald-200 disabled:cursor-not-allowed disabled:opacity-40"
-                  title="Open-Meteo verisini yenile"
-                >
-                  <RefreshCw className="h-3 w-3" /> Yenile
-                </button>
-                <button
-                  onClick={() => flyTo(22, 30, 2)}
-                  className="flex items-center gap-1 rounded-md border border-slate-700 px-2 py-1 hover:border-emerald-400/50 hover:text-emerald-200"
-                >
-                  <Globe2 className="h-3 w-3" /> Küresel görünüm
-                </button>
-              </div>
-            </div>
+              );
+            })}
+          </div>
 
-            <div className="flex flex-wrap gap-2 p-3 pb-0">
-              {cityList.map((c) => {
-                const s = c.scenarios[scenario].score;
-                const band = scoreBand(s);
-                const active = c.id === selectedId;
-                return (
-                  <button
-                    key={c.id}
-                    onClick={() => handleSelect(c.id)}
-                    className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all ${
-                      active ? "border-amber-300/70 bg-amber-300/10 text-white shadow-gold" : "border-slate-700 bg-slate-900/60 text-slate-300 hover:border-slate-500"
-                    }`}
-                  >
-                    <span>{c.flag}</span>
-                    <span>{c.id === CUSTOM_ID ? "Özel Nokta" : c.name}</span>
-                    <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-black text-slate-950" style={{ background: band.color }}>
-                      {loading[c.id] ? "…" : s}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="relative m-3 h-[52vh] min-h-[380px] overflow-hidden rounded-xl border border-emerald-500/15">
-              <DefenseMap
+          <div
+            className={
+              focusMode
+                ? "fixed inset-0 z-[1000] overflow-hidden bg-slate-950"
+                : "relative m-4 h-[58vh] min-h-[420px] overflow-hidden rounded-xl border border-slate-800"
+            }
+          >
+            <DefenseMap
+              cities={cityList}
+              selectedId={selected.id}
+              scenario={scenario}
+              focus={focus}
+              pendingPoint={pendingPoint}
+              hotspots={selected.hotspots}
+              onSelect={handleSelect}
+              onMapClick={handleMapClick}
+              onPhase={handlePhase}
+              isDark={isDark}
+              satellite={satellite}
+            />
+            <MapSearch
+              cities={cityList}
+              busy={Boolean(loading[CUSTOM_ID])}
+              onPickCity={handleSelect}
+              onPickPlace={handlePlacePick}
+              className={focusMode ? "right-[7.5rem] top-3" : "right-3 top-3"}
+            />
+            {focusMode && (
+              <MapFocusHud
                 cities={cityList}
                 selectedId={selected.id}
                 scenario={scenario}
-                focus={focus}
-                pendingPoint={pendingPoint}
-                hotspots={selected.hotspots}
+                loading={loading}
+                customId={CUSTOM_ID}
+                year={year}
+                path={path}
+                onYearChange={setYear}
+                onYearCommit={countYearAnalysis}
+                onPathChange={setPath}
                 onSelect={handleSelect}
-                onMapClick={handleMapClick}
+                onProposal={() => setShowProposal(true)}
+                onExit={() => setFocusMode(false)}
+                renderDrawer={renderDrawer}
               />
-              <div className="pointer-events-none absolute left-3 top-3 z-[500] flex items-center gap-1.5 rounded-lg border border-amber-300/30 bg-slate-950/85 px-2.5 py-1.5 text-[11px] text-amber-100">
-                {loading[CUSTOM_ID] ? (
-                  <>
-                    <Crosshair className="h-3.5 w-3.5 animate-spin text-amber-300" /> Koordinat analiz ediliyor…
-                  </>
-                ) : (
-                  <>
-                    <MousePointerClick className="h-3.5 w-3.5 text-amber-300" /> Haritada herhangi bir noktaya tıkla → anlık analiz
-                  </>
-                )}
-              </div>
-              <div className="pointer-events-none absolute bottom-3 left-3 z-[500] rounded-lg border border-slate-700/70 bg-slate-950/85 px-2.5 py-2 text-[10px] text-slate-300">
-                <div className="mb-1 font-semibold uppercase tracking-wider text-slate-400">Sur Kalkanı</div>
-                {[
-                  { c: "#ef4444", l: "< 45 Kritik gedik" },
-                  { c: "#f59e0b", l: "45–70 Baskı altında" },
-                  { c: "#10b981", l: "> 70 Sur sağlam" },
-                ].map((x) => (
-                  <div key={x.l} className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: x.c, boxShadow: `0 0 6px ${x.c}` }} />
-                    {x.l}
-                  </div>
-                ))}
-              </div>
-              {mapNotice && (
-                <div
-                  role="status"
-                  className="pointer-events-none absolute bottom-3 right-3 z-[500] max-w-[260px] rounded-lg border border-red-400/40 bg-slate-950/90 px-3 py-2 text-[11px] text-red-200"
-                >
-                  {mapNotice}
-                </div>
-              )}
-              {selected.id === CUSTOM_ID && (
-                <div className="pointer-events-none absolute right-3 top-3 z-[500] flex items-center gap-1 rounded-lg border border-slate-700/70 bg-slate-950/85 px-2.5 py-1.5 font-mono text-[10px] text-slate-300">
-                  <MapPin className="h-3 w-3 text-amber-300" />
-                  {selected.lat.toFixed(3)}, {selected.lon.toFixed(3)}
-                </div>
+            )}
+            <div className={`pointer-events-none absolute left-3 top-3 z-[500] items-center gap-1.5 rounded-lg border border-slate-700/70 bg-slate-950/90 px-2.5 py-1.5 text-[11px] text-slate-200 shadow-sm ${focusMode ? "hidden" : "flex"}`}>
+              {loading[CUSTOM_ID] ? (
+                <>
+                  <Crosshair className="h-3.5 w-3.5 animate-spin text-amber-300" /> Koordinat analiz ediliyor…
+                </>
+              ) : (
+                <>
+                  <MousePointerClick className="h-3.5 w-3.5 text-emerald-300" /> Haritada bir noktaya tıkla → anlık analiz
+                </>
               )}
             </div>
-          </section>
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            {MISSION_CARDS.map((m) => (
-              <div key={m.tag} className={`panel border px-3 py-2.5 ${m.cls}`}>
-                <div className="font-mono text-xs font-black">{m.tag}</div>
-                <div className="text-sm font-bold text-white">{m.title}</div>
-                <p className="mt-0.5 text-[11px] leading-snug text-slate-400">{m.text}</p>
+            <div className={`pointer-events-none absolute bottom-3 left-3 z-[500] rounded-lg border border-slate-700/70 bg-slate-950/90 px-2.5 py-2 text-[10px] text-slate-300 shadow-sm ${focusMode ? "hidden" : ""}`}>
+              <div className="mb-1 font-semibold uppercase tracking-wider text-slate-400">Sur Kalkanı</div>
+              {[
+                { c: "#ef4444", l: "< 45 Kritik gedik" },
+                { c: "#f59e0b", l: "45–70 Baskı altında" },
+                { c: "#10b981", l: "> 70 Sur sağlam" },
+              ].map((x) => (
+                <div key={x.l} className="flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: x.c }} />
+                  {x.l}
+                </div>
+              ))}
+            </div>
+            {mapNotice && (
+              <div
+                role="status"
+                className="pointer-events-none absolute bottom-3 right-3 z-[500] max-w-[260px] rounded-lg border border-red-400/40 bg-slate-950/95 px-3 py-2 text-[11px] text-red-300"
+              >
+                {mapNotice}
               </div>
-            ))}
+            )}
+            {selected.id === CUSTOM_ID && (
+              <div className="pointer-events-none absolute right-3 top-[54px] z-[500] flex items-center gap-1 rounded-lg border border-slate-700/70 bg-slate-950/90 px-2.5 py-1.5 font-mono text-[10px] text-slate-300">
+                <MapPin className="h-3 w-3 text-amber-300" />
+                {selected.lat.toFixed(3)}, {selected.lon.toFixed(3)}
+              </div>
+            )}
           </div>
-        </div>
+        </section>
 
-        <div className="flex flex-col gap-4 lg:col-span-5">
-          <ResilienceScorePanel analysis={selected} scenario={scenario} loading={Boolean(loading[selected.id])} />
-          <BudgetOptimizer analysis={selected} budgetM={budgetM} onBudgetChange={handleBudget} />
-          <HotspotTargets analysis={selected} onFocus={(lat, lon) => flyTo(lat, lon, 12)} />
-          <DefensePlanCard analysis={selected} scenario={scenario} onActivatePlan={() => handleScenario("2053-resilient")} />
-          <button
-            onClick={() => setShowProposal(true)}
-            className="group flex items-center justify-center gap-2 rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-400/20 via-emerald-400/15 to-amber-400/20 px-4 py-3.5 text-sm font-black uppercase tracking-wider text-amber-100 shadow-gold transition hover:from-amber-400/30 hover:to-amber-400/30"
-          >
-            <FileText className="h-5 w-5 transition group-hover:scale-110" /> COP31 Uyum Fonu Teklif Özeti Oluştur
-          </button>
+        <div
+          className={`transition-all duration-500 lg:col-span-2 ${transitioning ? "pointer-events-none translate-x-4 opacity-0" : "translate-x-0 opacity-100"}`}
+          aria-hidden={transitioning}
+        >
+          <div className="flex flex-col gap-4">
+            <ResilienceScorePanel analysis={selected} scenario={scenario} time={time} loading={Boolean(loading[selected.id])} />
+            <BilgeAdvisor analysis={selected} history={history} offline={demoMode} />
+          </div>
         </div>
       </div>
 
-      <ClimateTimeline analysis={selected} history={history} timeline={timeline} loadingObserved={!observedSeries && !demoMode} />
+      {/* Alt bölüm: sekmeli çalışma alanı */}
+      <section className={`panel transition-opacity duration-500 ${transitioning ? "opacity-40" : "opacity-100"}`} aria-hidden={transitioning}>
+        <div className="flex flex-col gap-3 border-b border-slate-800 p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div role="tablist" aria-label="Plan ve bütçe" className="flex rounded-xl border border-slate-800 bg-slate-900/60 p-1">
+            {(
+              [
+                { key: "plan", label: "İklim Savunma Planı", Icon: ShieldCheck },
+                { key: "budget", label: "COP31 Uyum Bütçesi", Icon: Landmark },
+              ] as const
+            ).map(({ key, label, Icon }) => (
+              <button
+                key={key}
+                role="tab"
+                id={`tab-${key}`}
+                aria-selected={tab === key}
+                aria-controls={`panel-${key}`}
+                onClick={() => setTab(key)}
+                className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 ${
+                  tab === key ? "seg-active" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <Icon className="h-4 w-4" /> {label}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => setShowProposal(true)}
+            className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-500/10 px-4 py-2 text-sm font-bold text-emerald-300 transition hover:bg-emerald-500/20"
+          >
+            <FileText className="h-4 w-4" /> COP31 Teklif Özeti Oluştur
+          </button>
+        </div>
+        <div className="tab-body p-4 sm:p-5" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+          {tab === "plan" ? (
+            <DefensePlanCard analysis={selected} history={history} offline={demoMode} scenario={scenario} time={time} onActivatePlan={() => handleScenario("2053-resilient")} />
+          ) : (
+            <div className="grid gap-6 lg:grid-cols-2">
+              <BudgetOptimizer analysis={selected} budgetM={budgetM} onBudgetChange={handleBudget} />
+              <HotspotTargets analysis={selected} history={history} offline={demoMode} onFocus={(lat, lon) => flyTo(lat, lon, 12)} />
+            </div>
+          )}
+        </div>
+      </section>
 
-      <ComparisonArena options={cityList} pair={pair} onPairChange={setPair} scenario={scenario} />
+      <ClimateTimeline analysis={selected} history={history} timeline={timeline} loadingObserved={!observedSeries && !demoMode} selectedYear={year} />
+
+      <ComparisonArena options={cityList} pair={pair} onPairChange={setPair} scenario={scenario} time={time} />
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        {MISSION_CARDS.map((m) => (
+          <div key={m.tag} className={`panel border px-4 py-3 ${m.cls}`}>
+            <div className="font-mono text-xs font-black">{m.tag}</div>
+            <div className="text-sm font-bold text-white">{m.title}</div>
+            <p className="mt-0.5 text-[11px] leading-snug text-slate-400">{m.text}</p>
+          </div>
+        ))}
+      </div>
 
       <footer className="pb-2 text-center text-[11px] text-slate-500">
         SurHattı 2053 · Hava ve rakım verisi:{" "}
@@ -396,7 +600,7 @@ export default function CommandCenter() {
         <a className="text-sky-400 hover:underline" href="https://www.who.int/data/gho/data/indicators/indicator-details/GHO/concentrations-of-fine-particulate-matter-(pm2-5)" target="_blank" rel="noreferrer">
           WHO GHO SDGPM25
         </a>{" "}
-        · Harita: CARTO Dark Matter (anahtar ile) / Esri Dark Gray · BM SKH 11 & 13 · COP31 Antalya
+        · Harita: Esri World Imagery · Arazi: AWS / Mapzen · BM SKH 11 & 13 · COP31 Antalya
       </footer>
 
       {showProposal && (

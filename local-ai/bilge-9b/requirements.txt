@@ -1,0 +1,11 @@
+# torch, CUDA destekli tekerlekten ayrıca kurulur ve sürümü sabitlenir (setup-windows.ps1).
+# Windows'ta PyPI'daki torch yalnızca CPU'dur; elle kurulumda:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu126
+#   pip install -r requirements.txt -c <(torch==<kurulan sürüm>) --extra-index-url https://download.pytorch.org/whl/cu126
+fastapi>=0.110
+uvicorn>=0.29
+transformers>=4.56
+accelerate>=0.33
+bitsandbytes>=0.43.2
+sentencepiece>=0.2
+protobuf>=4.25

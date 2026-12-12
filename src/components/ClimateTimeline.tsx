@@ -2,6 +2,8 @@
 
 import { Hourglass, Loader2, Satellite } from "lucide-react";
 import { useMemo, useState } from "react";
+import InfoTip from "@/components/InfoTip";
+import { useChartColors } from "@/lib/theme";
 import {
   CartesianGrid,
   ComposedChart,
@@ -26,6 +28,8 @@ interface Props {
   history: CityHistory;
   timeline: TimelineResult;
   loadingObserved: boolean;
+  /** Zaman Makinesi'nde seçili yıl; grafikte dikey çizgiyle işaretlenir. */
+  selectedYear?: number;
 }
 
 const METRICS: Record<Metric, { label: string; axis: string; unit: string; keys: [keyof TimelinePoint, keyof TimelinePoint, keyof TimelinePoint, keyof TimelinePoint]; domain?: [number | "auto", number | "auto"] }> = {
@@ -57,11 +61,11 @@ const METRICS: Record<Metric, { label: string; axis: string; unit: string; keys:
   },
 };
 
-const SERIES = [
-  { name: "Tarihsel model", color: "#c8a46a", dash: undefined, width: 2 },
-  { name: "Gözlem", color: "#e2e8f0", dash: undefined, width: 2.2 },
-  { name: "SSP5-8.5 · Önlemsiz", color: "#ef4444", dash: "6 4", width: 2.5 },
-  { name: "SurHattı + COP31 Uyum", color: "#39ff88", dash: undefined, width: 3 },
+const seriesFor = (c: ReturnType<typeof useChartColors>) => [
+  { name: "Tarihsel model", color: c.history, dash: undefined, width: 2 },
+  { name: "Gözlem", color: c.observed, dash: undefined, width: 2.2 },
+  { name: "SSP5-8.5 · Önlemsiz", color: "#dc2626", dash: "6 4", width: 2.5 },
+  { name: "SurHattı + COP31 Uyum", color: c.plan, dash: undefined, width: 3 },
 ];
 
 const EVENT_COLORS: Record<HistoryEventKind, string> = {
@@ -104,8 +108,10 @@ function TimelineTooltip({ active, payload, metric }: TooltipProps<number, strin
   );
 }
 
-export default function ClimateTimeline({ analysis, history, timeline, loadingObserved }: Props) {
+export default function ClimateTimeline({ analysis, history, timeline, loadingObserved, selectedYear }: Props) {
   const [metric, setMetric] = useState<Metric>("temp");
+  const cc = useChartColors();
+  const SERIES = useMemo(() => seriesFor(cc), [cc]);
   const cfg = METRICS[metric];
   const { points, events, summary } = timeline;
   const pm = summary.pm25;
@@ -128,6 +134,12 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
         <div>
           <h2 className="panel-title">
             <Hourglass className="h-4 w-4" /> 600 Yıllık İklim, Hava Kirliliği & Dayanıklılık Eğrisi (1453–2053)
+            <InfoTip label="Yöntem notu" align="left" width="w-96">
+              1453–1940: PAGES 2k / Mann vd. Kuzey Yarımküre yeniden yapılandırması × bölgesel katsayı ({history.regionalFactor}). 1940–2025: ERA5
+              yıllık ortalama ve Rx1day, 9 yıllık hareketli ortalama. 2026–2053: SSP5-8.5 ve Net Sıfır parametreleri, yeşil skor eğrisi seçilen COP31
+              bütçesine göre. Tarihsel dayanıklılık endeksi, olay kayıtlarına dayanan anlatı tabanlı bir modeldir ve 2026&apos;da canlı skora sabitlenir.
+              Hava kirliliği sekmesi: 2010–güncel WHO GHO SDGPM25 kentsel PM2.5 ölçümü, 1453–2009 literatüre dayalı yeniden yapılandırma.
+            </InfoTip>
           </h2>
           <p className="mt-1 text-xs text-slate-400">
             {analysis.flag} <span className="font-semibold text-slate-200">{analysis.name}</span> · Zaman İkizi
@@ -187,13 +199,16 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
                 key={era.label}
                 x1={yearToPos(era.from)}
                 x2={yearToPos(era.to)}
-                fill={["#c8a46a", "#94a3b8", "#39ff88"][i]}
-                fillOpacity={0.05}
-                label={{ value: era.label, position: "insideTop", fill: "#94a3b8", fontSize: 11 }}
+                fill={cc.eraFill[i]}
+                fillOpacity={0.07}
+                label={{ value: era.label, position: "insideTop", fill: cc.tick, fontSize: 11 }}
               />
             ))}
-            <ReferenceLine x={yearToPos(1940)} stroke="#334155" />
-            <ReferenceLine x={yearToPos(2026)} stroke="#f5c451" strokeDasharray="3 3" label={{ value: "Bugün", position: "top", fill: "#f5c451", fontSize: 10 }} />
+            <ReferenceLine x={yearToPos(1940)} stroke={cc.axis} />
+            <ReferenceLine x={yearToPos(2026)} stroke={cc.todayLine} strokeDasharray="3 3" label={{ value: "Bugün", position: "top", fill: cc.todayLine, fontSize: 10 }} />
+            {selectedYear !== undefined && selectedYear !== 2026 && (
+              <ReferenceLine x={yearToPos(selectedYear)} stroke={cc.yearLine} strokeWidth={2} label={{ value: String(selectedYear), position: "top", fill: cc.yearLine, fontSize: 10 }} />
+            )}
             {metric === "pm25" && (
               <>
                 <ReferenceLine
@@ -218,22 +233,22 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
                 />
               </>
             )}
-            <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" />
+            <CartesianGrid stroke={cc.grid} strokeDasharray="3 3" />
             <XAxis
               dataKey="pos"
               type="number"
               domain={[0, 100]}
               ticks={TIMELINE_TICKS}
               tickFormatter={(p: number) => String(posToYear(p))}
-              tick={{ fill: "#94a3b8", fontSize: 11 }}
-              stroke="#334155"
+              tick={{ fill: cc.tick, fontSize: 11 }}
+              stroke={cc.axis}
             />
             <YAxis
               domain={cfg.domain ?? ["auto", "auto"]}
-              tick={{ fill: "#94a3b8", fontSize: 11 }}
-              stroke="#334155"
+              tick={{ fill: cc.tick, fontSize: 11 }}
+              stroke={cc.axis}
               width={48}
-              label={{ value: cfg.axis, angle: -90, position: "insideLeft", offset: 18, fill: "#64748b", fontSize: 10, style: { textAnchor: "middle" } }}
+              label={{ value: cfg.axis, angle: -90, position: "insideLeft", offset: 18, fill: cc.axisLabel, fontSize: 10, style: { textAnchor: "middle" } }}
             />
             <Tooltip content={<TimelineTooltip metric={metric} />} />
             {cfg.keys.map((k, i) => (
@@ -258,7 +273,7 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
                   y={eventValues[i]}
                   r={7}
                   fill={EVENT_COLORS[e.kind]}
-                  stroke="#020617"
+                  stroke={cc.dotStroke}
                   strokeWidth={1.5}
                   label={{ value: String(i + 1), fill: "#020617", fontSize: 8, fontWeight: 800 }}
                 />
@@ -348,25 +363,19 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
             className="flex items-center gap-1.5 rounded-md border border-slate-700/70 bg-slate-900/60 px-2 py-1 text-[11px] text-slate-300"
             title={EVENT_KIND_LABEL[e.kind]}
           >
-            <span className="grid h-4 w-4 place-items-center rounded-full text-[9px] font-black text-slate-950" style={{ background: EVENT_COLORS[e.kind] }}>
+            <span className="grid h-4 w-4 place-items-center rounded-full text-[9px] font-black text-[#020617]" style={{ background: EVENT_COLORS[e.kind] }}>
               {i + 1}
             </span>
             <span className="font-mono text-slate-400">{e.year}</span> {e.title}
           </li>
         ))}
       </ol>
-      {metric === "pm25" ? (
+      {metric === "pm25" && (
         <p className="mt-2 text-[10px] leading-snug text-slate-500">
           PM2.5 kentsel yıllık ortalama: 2010–güncel değerler WHO Global Health Observatory SDGPM25 (residence area = urban) gerçek
           verisidir. 1453–2009 eğrisi ölçüm değil; kentsel kömür/biyokütle dumanı ve temiz hava mevzuatı literatürüne dayalı yeniden
           yapılandırmadır (sanayi öncesi ≈10 µg/m³, 20. yüzyıl kömür zirvesi). 2026–2053: SSP5-8.5 önlemsiz +%28, SurHattı + COP31 −%68
           ve WHO 5 µg/m³ kılavuz tabanına yakınsama. WHO 2021 ara hedefleri: IT-1 35 · IT-2 25 · IT-3 15 · IT-4 10 µg/m³.
-        </p>
-      ) : (
-        <p className="mt-2 text-[10px] leading-snug text-slate-500">
-          1453–1940: PAGES 2k / Mann vd. Kuzey Yarımküre yeniden yapılandırması × bölgesel katsayı ({history.regionalFactor}). 1940–2025: ERA5 yıllık ortalama ve Rx1day,
-          9 yıllık hareketli ortalama. 2026–2053: SSP5-8.5 ve Net Sıfır parametreleri, yeşil skor eğrisi seçilen COP31 bütçesine göre. Tarihsel dayanıklılık
-          endeksi, olay kayıtlarına dayanan anlatı tabanlı bir modeldir ve 2026&apos;da canlı skora sabitlenir.
         </p>
       )}
     </section>

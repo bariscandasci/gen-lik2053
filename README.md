@@ -33,7 +33,8 @@ Tek ekranlık bir **Komuta Merkezi**, iklim riskini ölçmekten bunu bir **COP31
 | Modül | İçerik |
 | --- | --- |
 | **Üst Kontrol Barı** | Logo, **2026 → 2053 Zaman & Senaryo Anahtarı** (Mevcut · Kriz · Dirençli) ve **Yeşil YZ su/enerji tasarruf sayacı** |
-| **Küresel Savunma Haritası** | Karanlık tema Leaflet haritası, 6 hazır şehir, **haritada herhangi bir noktaya tıklayarak anlık analiz**, skora göre renk değiştiren ve nabız atan **Sur Kalkanı** çemberleri; yakınlaştırınca mikro bölge pinleri |
+| **Küresel Savunma Haritası** | MapLibre uydu + 3D arazi haritası, şehir geçişlerinde GTA V tarzı **Sky-Zoom** kamera sekansı, 6 hazır şehir, **haritada herhangi bir noktaya tıklayarak anlık analiz**, skora göre renk değiştiren ve nabız atan **Sur Kalkanı** çemberleri; yakınlaştırınca mikro bölge pinleri |
+| **Harita Arama Çubuğu** | 250 ülke + hazır şehirler üzerinde **çevrimdışı arama** (Türkçe/İngilizce ad, aksan duyarsız); ülke seçince harita o ülkeye uçar ve merkez noktasını anlık analiz eder · `/` kısayolu |
 | **XAI Skor Motoru + Savunma Planı** | 0–100 Dayanıklılık Skoru, 4 alt riskin ağırlıklı katkısı, iklim normali/canlı sinyal ayrıştırması, tarihsel ilhamlı 3 maddelik eylem planı, SKH/COP31 etiketleri, maddelerin puan katkısı ve fon tutarı |
 | **COP31 İklim Uyum Bütçesi** | **$10M – $150M** kaydırıcı, YZ bütçe optimizatörü, canlı **önlenen hasar / ROI (1$ = X$)**, yıllık su (m³) ve CO₂ (t) etkisi, kazanılan dayanıklılık puanı |
 | **Nokta Atışı Mikro Bölge Hedefleme** | Her şehrin en kritik 3 mikro bölgesi, bölgeye özgü mühendislik müdahalesi, Faz-1 bütçe payı ve "Haritada göster" |
@@ -61,8 +62,8 @@ npm run dev          # http://localhost:3000
 Projeyi sıfırdan kurmak isterseniz kullanılan paketler:
 
 ```bash
-npm install next@14 react@18 react-dom@18 leaflet react-leaflet@4 recharts lucide-react
-npm install -D typescript @types/node @types/react @types/react-dom @types/leaflet \
+npm install next@14 react@18 react-dom@18 maplibre-gl recharts lucide-react
+npm install -D typescript @types/node @types/react @types/react-dom \
   tailwindcss@3 postcss autoprefixer eslint@8 eslint-config-next@14
 ```
 
@@ -75,32 +76,76 @@ npm run lint       # ESLint
 npm run typecheck  # TypeScript kontrolü
 ```
 
-### Harita karoları
+### Harita: uydu, 3D arazi ve Sky-Zoom geçişi
 
-CARTO Dark Matter karoları artık bir API anahtarı istiyor. Anahtarınız varsa `.env.local` dosyasına ekleyin:
+Harita **MapLibre GL JS** ile çizilir ve hiçbir API anahtarı gerektirmez:
 
-```bash
-cp .env.example .env.local
-# NEXT_PUBLIC_CARTO_API_KEY=anahtarınız
+- **Uydu:** Esri World Imagery (+ ince Esri etiket katmanı). Atıf harita köşesinde görünür.
+- **3D arazi:** AWS Terrarium DEM (`raster-dem`) ile arazi yükseltisi ve hillshade.
+- **Savunma hattı:** Seçili şehrin etrafında skor rengiyle dolgulu bölge, kesikli dış sur halkası ve ince iç halka.
+
+Şehir seçildiğinde (listeden ya da haritadan) kamera GTA V tarzı **3 aşamalı Sky-Zoom** sekansı çalıştırır: *yükseliş* (pitch 0, stratosfere) → *kıtalararası geçiş* (yay çizerek) → *kademeli dalış* (zoom 8, 11, 14; pitch 0°, 20°, 45°; her kademede kısa kilitlenme ve HUD çerçevesi). Sekans boyunca sağdaki analiz paneli gizlenir, kamera şehre kilitlenince geri gelir. Tüm süre, kademe ve irtifa değerleri tek bir yerden ayarlanır: `SKY_ZOOM` nesnesi, `src/lib/cameraSequence.ts`. Kullanıcı işletim sisteminde "hareketi azalt" seçtiyse sekans atlanır, kamera doğrudan hedefe konur. Haritadaki **SES** düğmesi telemetri seslerini açar (WebAudio ile sentezlenir, varsayılan kapalı).
+
+> **Not:** MapLibre 6'nın worker dosyası Next/webpack ile paketlenince kendi adresini bulamaz. Bu yüzden `prebuild` ve `predev` betiği (`scripts/copy-maplibre-worker.mjs`) worker'ı `public/maplibre/` altına kopyalar (git'e girmez) ve `DefenseMap.tsx` `setWorkerUrl` ile onu gösterir. Tarayıcıda WebGL kapalıysa harita yerine açıklayıcı bir uyarı görünür.
+
+### Yerel Bilge-9B (TÜBİTAK BİLGEM) — isteğe bağlı
+
+`local-ai/bilge-9b/` klasöründe, yerel Bilge-9B modelini OpenAI uyumlu bir uç noktayla (`http://localhost:8000/v1/chat/completions`) sunan bir FastAPI sunucusu (`server.py`) bulunur. 6 GB VRAM'li kartlar (ör. RTX 3050) için model **4-bit NF4** ile yüklenir. GPU'ya en fazla `4500MiB` verilir, sığmayan katmanlar CPU belleğine (`16GiB`) ve `./offload` klasörüne taşınır.
+
+Windows'ta tek komutla kurulum (repo klasöründe, PowerShell):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\local-ai\bilge-9b\setup-windows.ps1
+# Model başka bir yerdeyse: ... -ModelDir "D:\modeller\Bilge-9B-base"
 ```
 
-Anahtar yoksa uygulama otomatik olarak anahtarsız **Esri Dark Gray Canvas** karanlık katmanını kullanır; kurulum için ek adım gerekmez. Open-Meteo için anahtar gerekmez.
+Betik sırasıyla şunları yapar:
+
+1. `server.py` dosyasını model klasörüne kopyalar (varsayılan `%USERPROFILE%\Desktop\Bilge-9B-base`).
+2. Model klasöründe `.venv` oluşturur. `nvidia-smi`'deki sürücü CUDA sürümüne göre uygun PyTorch indeksini seçer (cu130, cu126, cu124 veya cu121) ve CUDA destekli `torch` kurar. Sürümü sabitler, böylece `accelerate` onu PyPI'daki CPU sürümüyle değiştiremez. Ardından `fastapi`, `uvicorn`, `transformers`, `accelerate` ve `bitsandbytes` paketlerini kurar ve GPU'nun görüldüğünü doğrular.
+3. Projenin `.env.local` dosyasına `BILGEM_AI_API_URL`, `BILGEM_AI_API_KEY` ve `BILGEM_AI_MODEL` değişkenlerini yazar. Dosyadaki diğer değişkenler korunur.
+4. Sunucuyu ayrı bir pencerede başlatır, `/health` uç noktası `ready` olana kadar bekler ve örnek bir sohbet isteğiyle doğrular.
+
+Sonraki açılışlarda sunucuyu elle başlatmak için:
+
+```powershell
+C:\Users\<kullanıcı>\Desktop\Bilge-9B-base\.venv\Scripts\python.exe C:\Users\<kullanıcı>\Desktop\Bilge-9B-base\server.py
+```
+
+Next.js tarafında `/api/bilge` rotası anahtarı tarayıcıya göstermeden yerel sunucuya bağlanır:
+
+- `GET /api/bilge`: sunucu durumu (`ready`, `offline`, `not-configured`).
+- `POST /api/bilge`: `{"messages":[{"role":"user","content":"..."}],"max_tokens":400}` gövdesiyle sohbet isteği. Yanıt `{content, finishReason, usage}` biçimindedir. Gövdeye `"stream": true` eklenirse yanıt, model ürettikçe gelen düz metin akışıdır (`text/plain`). Tarayıcı isteği iptal ederse sunucu üretimi durdurur.
+
+**Uygulamada kullanımı:** COP31 Uyum Fonu Teklif Özeti penceresinde, Bilge çalışıyorsa **"Bilge ile Yönetici Özeti Yaz"** düğmesi görünür. Motorun hesapladığı rakamlar (skorlar, en yüksek riskler, bütçe kalemleri, ROI, mikro bölgeler, 600 yıllık trend) hazır bir istemle Bilge'ye verilir (`src/lib/bilgePrompt.ts`). Bilge bunlardan iki paragraflık resmî bir Türkçe yönetici özeti yazar. Metin geldikçe ekranda belirir, istenirse durdurulabilir; tamamlanan metin panoya kopyalanan ve yazdırılan teklife eklenir. Bilge kapalıysa düğme "Bilge çevrimdışı" olarak pasifleşir. `BILGEM_AI_API_URL` tanımlı değilse (ör. Vercel) bölüm hiç görünmez.
+
+`server.py` güncellendiğinde yeni sürümü model klasörüne kopyalamak için kurulumu atlayarak betiği yeniden çalıştırın: `powershell -ExecutionPolicy Bypass -File .\local-ai\bilge-9b\setup-windows.ps1 -SkipInstall`.
+
+`.env.local` değiştiğinde `npm run dev` yeniden başlatılmalıdır.
+
+Notlar:
+
+- 9B parametreli bir model 4-bit'te yaklaşık 5–6 GB tutar. 4500 MiB sınırında bazı katmanlar CPU'da çalışacağı için yanıt hızı saniyede birkaç token düzeyinde olabilir. İlk yükleme birkaç dakika sürer.
+- `Bilge-9B-base` bir **base** (talimatla ince ayar yapılmamış) model olabilir. Modelin sohbet şablonu varsa o kullanılır; yoksa sunucu `### Kullanıcı / ### Asistan` biçiminde bir istem kurar. Base modeller sohbette talimat modelleri kadar tutarlı yanıt vermeyebilir.
+- Ayarlar ortam değişkenleriyle değiştirilebilir: `BILGE_GPU_MAX_MEMORY`, `BILGE_CPU_MAX_MEMORY`, `BILGE_PORT`, `BILGE_API_KEY`, `BILGE_MODEL_PATH`.
 
 ---
 
 ## Mimari ve klasör yapısı
 
-**Stack:** Next.js 14 (App Router) · TypeScript · Tailwind CSS · react-leaflet · Recharts · lucide-react
+**Stack:** Next.js 14 (App Router) · TypeScript · Tailwind CSS · MapLibre GL JS · Recharts · lucide-react
 
 ```
 src/
 ├── app/
+│   ├── api/bilge/route.ts      # Yerel Bilge-9B sunucusuna sunucu tarafı köprü (durum + sohbet)
 │   ├── layout.tsx              # Kök yerleşim, metadata
-│   ├── globals.css             # Cyber-Eco tema, Leaflet koyu stil, Sur Kalkanı animasyonları
+│   ├── globals.css             # Cyber-Eco tema, MapLibre koyu stil, Sur Kalkanı ve HUD animasyonları
 │   └── page.tsx                # Komuta Merkezi: tüm modülleri birleştirir, durum yönetimi
 ├── components/
 │   ├── Header.tsx              # Logo, senaryo anahtarı, Yeşil YZ sayacı
-│   ├── DefenseMap.tsx          # SSR güvenli Leaflet harita + animasyonlu Sur Kalkanı katmanı
+│   ├── DefenseMap.tsx          # MapLibre uydu + 3D arazi haritası, Sur Kalkanı, savunma halkası, Sky-Zoom
+│   ├── map/TransitionHud.tsx   # Geçiş katmanı: vinyet, kilitlenme çerçevesi, telemetri, SES düğmesi
 │   ├── ResilienceScorePanel.tsx# XAI skor göstergesi, formül ve alt risk ayrıştırması
 │   ├── DefensePlanCard.tsx     # YZ Savunma Planı, SKH/COP31 eşleşmeleri, eylem başına fon
 │   ├── BudgetOptimizer.tsx     # COP31 bütçe kaydırıcısı, YZ dağıtımı, ROI / su / CO₂ kartları
@@ -113,6 +158,8 @@ src/
 │   └── presetCities.ts         # 6 şehir: koordinat, tarihî metafor, referans + yedek veri,
 │                               # maliyet endeksi, tarihsel olaylar, mikro bölgeler
 └── lib/
+    ├── cameraSequence.ts       # Sky-Zoom sekansı ve tek konfigürasyon objesi (SKY_ZOOM)
+    ├── sfx.ts                  # WebAudio ile sentezlenen telemetri sesleri (varsayılan kapalı)
     ├── climateEngine.ts        # Open-Meteo istemcisi, skor algoritması, bütçe optimizatörü, plan üreteci
     ├── hotspots.ts             # Mikro bölge önceliklendirme ve genel şablonlar
     ├── timeline.ts             # ERA5 arşiv istemcisi, 600 yıllık seri ve tarihsel endeks
@@ -120,7 +167,7 @@ src/
     └── types.ts                # Ortak tipler
 ```
 
-Harita `next/dynamic` ile `ssr: false` olarak yüklenir; Leaflet `window` nesnesine ihtiyaç duyduğu için sunucu tarafında hiç çalıştırılmaz.
+Harita `next/dynamic` ile `ssr: false` olarak yüklenir; MapLibre `window` ve WebGL'e ihtiyaç duyduğu için sunucu tarafında hiç çalıştırılmaz.
 
 ---
 
@@ -252,7 +299,25 @@ Dirençli 2053 = Kriz 2053 + Net Sıfır katkısı + Eylem₁ + Eylem₂ + Eylem
 
 Eylem katkıları seçilen COP31 bütçesine bağlıdır. Örnek, İstanbul ve varsayılan 60 M$ bütçe: `Kriz 43 + Net Sıfır 8 + Eylemler 16 = 67`
 
-Projeksiyon eğrisi 2026 ile 2053 arasında 3 yıllık adımlarla çizilir. Kriz yolu hızlanan bir eğri (`t^1,3`), plan yolu ise erken yatırımla hızla iyileşen bir eğri (`1 − (1 − t)²`) izler.
+Projeksiyon eğrisi 2026 ile 2053 arasında 3 yıllık adımlarla çizilir. Her yıl için iklim değişkenleri (sıcaklık, yağış, deniz seviyesi vb.) bugünden senaryo uç değerine `t^1,3` ile hızlanarak ilerler. Plan yolunda eylemlerin etkisi ayrıca erken yatırımla hızla artar (`1 − (1 − t)²`) ve 2053'te tam olur.
+
+### Zaman Makinesi (1453 → 2053)
+
+Üstteki kaydırıcıyla 1453 ile 2053 arasında herhangi bir yıl seçilir; skorlar, harita kalkanları, radar ve plan kartı o yıla göre güncellenir. 2026'dan sonra **Önlem Alınmazsa** ve **SurHattı YZ Planı** yolları arasında geçiş yapılır. "Geçmişle karşılaştır" paneli seçilen yılı, bugünü ve seçtiğiniz bir karşılaştırma yılını skor ve dört alt risk bazında yan yana koyar.
+
+**Önemli:** 1453–2026 arası değerler **ölçüm değildir**. Skor motoru bugünün hava sinyalini aynen kullanır, üzerine tarihsel bir kayma uygular:
+
+| Değişken | Geçmiş modeli (`climateEngine.ts`) |
+| --- | --- |
+| Sıcaklık | Küçük Buzul Çağı'ndan bugüne küresel anomali çapaları (1850–1900'e göre), kara için ×1,2 |
+| Aşırı yağış | Sıcaklıkla birlikte ~%8/°C |
+| Deniz seviyesi | 1453'te yaklaşık −40 cm, bugüne doğru doğrusal çapalar |
+| Nüfus ve geçirimsiz yüzey | Dünya nüfusu çapalarından türetilen maruziyet, su stresi ve kentleşme katsayıları |
+| Yer çökmesi | Yalnızca son ~56 yılda (≈1970 sonrası) birikmiş sayılır |
+
+Çapalar literatürdeki eğilimlerin yuvarlanmış hâlidir; 1850 öncesi belirsizlik yüksektir ve arayüzde bu şekilde etiketlenir. 2026 ve 2053 uçları hazır senaryo skorlarıyla (seçili COP31 bütçesi dahil) birebir aynıdır.
+
+Aşağıdaki **600 Yıllık İklim & Dayanıklılık Eğrisi** paneli farklı bir yöntemdir: ERA5 gözlemi ve şehre özel tarihsel olay kayıtlarına dayanır. Zaman Makinesi ise tüm panoyu (harita, skor, radar, plan) seçilen yıla göre değiştiren iklim fiziği kaymasıdır. Geçmiş yıllarda iki panelin skorları birebir aynı çıkmaz; seçilen yıl 600 yıllık eğride dikey çizgiyle işaretlenir.
 
 ---
 
@@ -413,4 +478,4 @@ Plan kartındaki her eylem, ilgili SKH hedefi ve COP31 bağlantısıyla etiketle
 
 ---
 
-**Veri ve atıflar:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0) · © OpenStreetMap katkıcıları · CARTO / Esri harita karoları · ERA5 (Copernicus / ECMWF) · [WHO GHO SDGPM25](https://www.who.int/data/gho/data/indicators/indicator-details/GHO/concentrations-of-fine-particulate-matter-(pm2-5)) + WHO 2021 Hava Kalitesi Kılavuzu · WMO iklim normalleri · WRI Aqueduct · IPCC AR6 · PAGES 2k · GCA *Adapt Now*.
+**Veri ve atıflar:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0) · Esri World Imagery uydu görüntüsü · AWS / Mapzen arazi verisi · ERA5 (Copernicus / ECMWF) · [WHO GHO SDGPM25](https://www.who.int/data/gho/data/indicators/indicator-details/GHO/concentrations-of-fine-particulate-matter-(pm2-5)) + WHO 2021 Hava Kalitesi Kılavuzu · WMO iklim normalleri · WRI Aqueduct · IPCC AR6 · PAGES 2k · GCA *Adapt Now*.
