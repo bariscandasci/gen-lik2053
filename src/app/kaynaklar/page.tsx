@@ -2,10 +2,12 @@ import Link from "next/link";
 import { CATEGORY_LABEL, SOURCES } from "@/data/sources";
 import type { Source, SourceCategory } from "@/data/sources";
 import { COST_ITEMS } from "@/lib/costModel";
+import { DB_TABLES } from "@/data/dbSources";
 
 export const metadata = { title: "Kaynaklar · SurHattı 2053" };
 
 const ORDER: SourceCategory[] = ["veri", "harita", "cerceve", "maliyet"];
+const SOURCE_BY_ID = new Map((SOURCES as readonly Source[]).map((s) => [s.id, s]));
 const BASIS = { kaynak: "kaynaktan", turetme: "kaynaktan türetme", varsayim: "ekip varsayımı" } as const;
 
 export default function SourcesPage() {
@@ -49,6 +51,57 @@ export default function SourcesPage() {
           </section>
         );
       })}
+
+      <section className="panel p-4">
+        <h2 className="panel-title">Veritabanı (Supabase): tablolar, sütunlar ve kaynakları</h2>
+        <p className="mt-1 text-xs text-slate-400">
+          Uygulama veriyi Supabase&apos;den okur; erişilemezse gömülü yedeğe düşer. Tablolar <code className="font-mono">supabase/01_schema.sql</code> içindedir; bu liste{" "}
+          <code className="font-mono">src/data/dbSources.ts</code> dosyasından üretilir ve şemayla uyumu testle denetlenir.
+        </p>
+        <div className="mt-3 space-y-5">
+          {DB_TABLES.map((t) => (
+            <div key={t.name} className="text-xs text-slate-300">
+              <div className="font-mono text-sm font-semibold text-white">public.{t.name}</div>
+              <div className="text-slate-400">{t.rows}</div>
+              <div className="mt-1">{t.purpose}</div>
+              {t.views && <div className="text-slate-400">Görünüm: {t.views.join(", ")}</div>}
+              <div className="text-slate-400">Erişim: {t.access}</div>
+              <ul className="mt-2 space-y-2 border-l border-slate-700 pl-3">
+                {t.columns.map((c) => (
+                  <li key={c.name}>
+                    <div>
+                      <span className="font-mono font-semibold text-emerald-300">{c.name}</span> <span className="font-mono text-slate-500">{c.type}</span> · {c.meaning}
+                    </div>
+                    <div className="text-slate-400">Gerçek veri aralığı: {c.observed}</div>
+                    {c.assumption && <div className="italic text-slate-400">Varsayım: {c.assumption}</div>}
+                    {c.sourceIds.length > 0 && (
+                      <div className="text-[11px] text-slate-500">
+                        Kaynak:{" "}
+                        {c.sourceIds.map((id, i) => {
+                          const src = SOURCE_BY_ID.get(id);
+                          return (
+                            <span key={id}>
+                              {i > 0 && " · "}
+                              {src ? (
+                                <a href={src.url} target="_blank" rel="noreferrer" className="text-emerald-300 hover:underline">
+                                  {src.title}
+                                </a>
+                              ) : (
+                                id
+                              )}
+                              {src?.check && <span className="text-amber-300"> (özgün kurum doğrulanmalı)</span>}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <section className="panel p-4">
         <h2 className="panel-title">Maliyet modeli varsayımları</h2>

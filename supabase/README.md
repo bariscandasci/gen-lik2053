@@ -20,6 +20,7 @@ Tüm tablolarda RLS açık; yalnızca `select` politikası var (anon + authentic
 3. `03_pm25_aylik_1.sql`, ardından `03_pm25_aylik_2.sql`
 4. `04_il_sinirlari_1.sql`
 5. `05_views.sql` (uygulamanın okuduğu iki özet görünüm: `il_iklim_seri`, `pm25_il_seri`)
+6. `06_kaynakca_yorumlari.sql` (tablo ve sütunlara kaynak ve varsayım yorumu; veriyi değiştirmez, `src/data/dbSources.ts`ten üretilir)
 
 Dosyalar tekrar çalıştırılabilir (`on conflict ... do update`). Bir dosya editörde hata verirse içindeki `insert` ifadelerini gruplar halinde çalıştırın.
 
