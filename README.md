@@ -33,7 +33,7 @@ Tek ekranlık bir **Komuta Merkezi**, iklim riskini ölçmekten bunu bir **COP31
 | Modül | İçerik |
 | --- | --- |
 | **Üst Kontrol Barı** | Logo, **2026 → 2053 Zaman & Senaryo Anahtarı** (Mevcut · Kriz · Dirençli) ve **Yeşil YZ su/enerji tasarruf sayacı** |
-| **Küresel Savunma Haritası** | Karanlık tema Leaflet haritası, 6 hazır şehir, **haritada herhangi bir noktaya tıklayarak anlık analiz**, skora göre renk değiştiren ve nabız atan **Sur Kalkanı** çemberleri; yakınlaştırınca mikro bölge pinleri |
+| **Küresel Savunma Haritası** | MapLibre uydu + 3D arazi haritası, şehir geçişlerinde GTA V tarzı **Sky-Zoom** kamera sekansı, 6 hazır şehir, **haritada herhangi bir noktaya tıklayarak anlık analiz**, skora göre renk değiştiren ve nabız atan **Sur Kalkanı** çemberleri; yakınlaştırınca mikro bölge pinleri |
 | **Harita Arama Çubuğu** | 250 ülke + hazır şehirler üzerinde **çevrimdışı arama** (Türkçe/İngilizce ad, aksan duyarsız); ülke seçince harita o ülkeye uçar ve merkez noktasını anlık analiz eder · `/` kısayolu |
 | **XAI Skor Motoru + Savunma Planı** | 0–100 Dayanıklılık Skoru, 4 alt riskin ağırlıklı katkısı, iklim normali/canlı sinyal ayrıştırması, tarihsel ilhamlı 3 maddelik eylem planı, SKH/COP31 etiketleri, maddelerin puan katkısı ve fon tutarı |
 | **COP31 İklim Uyum Bütçesi** | **$10M – $150M** kaydırıcı, YZ bütçe optimizatörü, canlı **önlenen hasar / ROI (1$ = X$)**, yıllık su (m³) ve CO₂ (t) etkisi, kazanılan dayanıklılık puanı |
@@ -62,8 +62,8 @@ npm run dev          # http://localhost:3000
 Projeyi sıfırdan kurmak isterseniz kullanılan paketler:
 
 ```bash
-npm install next@14 react@18 react-dom@18 leaflet react-leaflet@4 recharts lucide-react
-npm install -D typescript @types/node @types/react @types/react-dom @types/leaflet \
+npm install next@14 react@18 react-dom@18 maplibre-gl recharts lucide-react
+npm install -D typescript @types/node @types/react @types/react-dom \
   tailwindcss@3 postcss autoprefixer eslint@8 eslint-config-next@14
 ```
 
@@ -76,16 +76,17 @@ npm run lint       # ESLint
 npm run typecheck  # TypeScript kontrolü
 ```
 
-### Harita karoları
+### Harita: uydu, 3D arazi ve Sky-Zoom geçişi
 
-CARTO Dark Matter karoları artık bir API anahtarı istiyor. Anahtarınız varsa `.env.local` dosyasına ekleyin:
+Harita **MapLibre GL JS** ile çizilir ve hiçbir API anahtarı gerektirmez:
 
-```bash
-cp .env.example .env.local
-# NEXT_PUBLIC_CARTO_API_KEY=anahtarınız
-```
+- **Uydu:** Esri World Imagery (+ ince Esri etiket katmanı). Atıf harita köşesinde görünür.
+- **3D arazi:** AWS Terrarium DEM (`raster-dem`) ile arazi yükseltisi ve hillshade.
+- **Savunma hattı:** Seçili şehrin etrafında skor rengiyle dolgulu bölge, kesikli dış sur halkası ve ince iç halka.
 
-Anahtar yoksa uygulama otomatik olarak anahtarsız **Esri Dark Gray Canvas** karanlık katmanını kullanır; kurulum için ek adım gerekmez. Open-Meteo için anahtar gerekmez.
+Şehir seçildiğinde (listeden ya da haritadan) kamera GTA V tarzı **3 aşamalı Sky-Zoom** sekansı çalıştırır: *yükseliş* (pitch 0, stratosfere) → *kıtalararası geçiş* (yay çizerek) → *kademeli dalış* (zoom 8, 11, 14; pitch 0°, 20°, 45°; her kademede kısa kilitlenme ve HUD çerçevesi). Sekans boyunca sağdaki analiz paneli gizlenir, kamera şehre kilitlenince geri gelir. Tüm süre, kademe ve irtifa değerleri tek bir yerden ayarlanır: `SKY_ZOOM` nesnesi, `src/lib/cameraSequence.ts`. Kullanıcı işletim sisteminde "hareketi azalt" seçtiyse sekans atlanır, kamera doğrudan hedefe konur. Haritadaki **SES** düğmesi telemetri seslerini açar (WebAudio ile sentezlenir, varsayılan kapalı).
+
+> **Not:** MapLibre 6'nın worker dosyası Next/webpack ile paketlenince kendi adresini bulamaz. Bu yüzden `prebuild` ve `predev` betiği (`scripts/copy-maplibre-worker.mjs`) worker'ı `public/maplibre/` altına kopyalar (git'e girmez) ve `DefenseMap.tsx` `setWorkerUrl` ile onu gösterir. Tarayıcıda WebGL kapalıysa harita yerine açıklayıcı bir uyarı görünür.
 
 ### Yerel Bilge-9B (TÜBİTAK BİLGEM) — isteğe bağlı
 
@@ -132,18 +133,19 @@ Notlar:
 
 ## Mimari ve klasör yapısı
 
-**Stack:** Next.js 14 (App Router) · TypeScript · Tailwind CSS · react-leaflet · Recharts · lucide-react
+**Stack:** Next.js 14 (App Router) · TypeScript · Tailwind CSS · MapLibre GL JS · Recharts · lucide-react
 
 ```
 src/
 ├── app/
 │   ├── api/bilge/route.ts      # Yerel Bilge-9B sunucusuna sunucu tarafı köprü (durum + sohbet)
 │   ├── layout.tsx              # Kök yerleşim, metadata
-│   ├── globals.css             # Cyber-Eco tema, Leaflet koyu stil, Sur Kalkanı animasyonları
+│   ├── globals.css             # Cyber-Eco tema, MapLibre koyu stil, Sur Kalkanı ve HUD animasyonları
 │   └── page.tsx                # Komuta Merkezi: tüm modülleri birleştirir, durum yönetimi
 ├── components/
 │   ├── Header.tsx              # Logo, senaryo anahtarı, Yeşil YZ sayacı
-│   ├── DefenseMap.tsx          # SSR güvenli Leaflet harita + animasyonlu Sur Kalkanı katmanı
+│   ├── DefenseMap.tsx          # MapLibre uydu + 3D arazi haritası, Sur Kalkanı, savunma halkası, Sky-Zoom
+│   ├── map/TransitionHud.tsx   # Geçiş katmanı: vinyet, kilitlenme çerçevesi, telemetri, SES düğmesi
 │   ├── ResilienceScorePanel.tsx# XAI skor göstergesi, formül ve alt risk ayrıştırması
 │   ├── DefensePlanCard.tsx     # YZ Savunma Planı, SKH/COP31 eşleşmeleri, eylem başına fon
 │   ├── BudgetOptimizer.tsx     # COP31 bütçe kaydırıcısı, YZ dağıtımı, ROI / su / CO₂ kartları
@@ -156,13 +158,15 @@ src/
 │   └── presetCities.ts         # 6 şehir: koordinat, tarihî metafor, referans + yedek veri,
 │                               # maliyet endeksi, tarihsel olaylar, mikro bölgeler
 └── lib/
+    ├── cameraSequence.ts       # Sky-Zoom sekansı ve tek konfigürasyon objesi (SKY_ZOOM)
+    ├── sfx.ts                  # WebAudio ile sentezlenen telemetri sesleri (varsayılan kapalı)
     ├── climateEngine.ts        # Open-Meteo istemcisi, skor algoritması, bütçe optimizatörü, plan üreteci
     ├── hotspots.ts             # Mikro bölge önceliklendirme ve genel şablonlar
     ├── timeline.ts             # ERA5 arşiv istemcisi, 600 yıllık seri ve tarihsel endeks
     └── types.ts                # Ortak tipler
 ```
 
-Harita `next/dynamic` ile `ssr: false` olarak yüklenir; Leaflet `window` nesnesine ihtiyaç duyduğu için sunucu tarafında hiç çalıştırılmaz.
+Harita `next/dynamic` ile `ssr: false` olarak yüklenir; MapLibre `window` ve WebGL'e ihtiyaç duyduğu için sunucu tarafında hiç çalıştırılmaz.
 
 ---
 
@@ -464,4 +468,4 @@ Plan kartındaki her eylem, ilgili SKH hedefi ve COP31 bağlantısıyla etiketle
 
 ---
 
-**Veri ve atıflar:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0) · © OpenStreetMap katkıcıları · CARTO / Esri harita karoları · ERA5 (Copernicus / ECMWF) · WMO iklim normalleri · WRI Aqueduct · IPCC AR6 · PAGES 2k · GCA *Adapt Now*.
+**Veri ve atıflar:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0) · Esri World Imagery uydu görüntüsü · AWS / Mapzen arazi verisi · ERA5 (Copernicus / ECMWF) · WMO iklim normalleri · WRI Aqueduct · IPCC AR6 · PAGES 2k · GCA *Adapt Now*.
