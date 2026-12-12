@@ -207,6 +207,7 @@ src/
 │   ├── turkeyBorder.ts         # Türkiye kara sınırı (Natural Earth 1:50m)
 │   ├── turkeyProvinces.ts      # 81 il poligonu (koroplet)
 │   ├── pm25.ts                 # İl bazlı aylık PM2.5 (µg/m³), 2013–2026, 81 il × 12 ay
+│   ├── temperature.ts          # İl bazlı yıllık ortalama sıcaklık (°C, ERA5), 1980–2026, 81 il
 │   ├── trPlaces.ts             # İl merkezleri + öne çıkan ilçeler (arama)
 │   └── presetCities.ts         # 8 şehir: koordinat, tarihî metafor, referans + yedek veri,
 │                               # maliyet endeksi, tarihsel olaylar, mikro bölgeler
@@ -215,6 +216,7 @@ src/
     ├── sfx.ts                  # WebAudio ile sentezlenen telemetri sesleri (varsayılan kapalı)
     ├── climateEngine.ts        # Open-Meteo istemcisi, skor algoritması, bütçe optimizatörü, plan üreteci
     ├── provinceScores.ts       # 81 il için toplu Open-Meteo verisi, il analizleri, koroplet skorları
+    ├── temperature.ts          # Gözlenen ΔT: ilin yıllık sıcaklığı, 2021–2025 referansı, geri tahmin ofseti
     ├── pm25.ts                 # PM2.5 yardımcıları: ölçüm, geri tahmin, projeksiyon, il bulma (`provinceAt`)
     ├── search.ts               # Aksan duyarsız il/ilçe/şehir araması
     ├── theme.tsx               # ThemeProvider, FOUC scripti, grafik/vurgu renk yardımcıları
@@ -289,6 +291,17 @@ H      = (0,75·normal + 0,25·canlı) · maruziyet
 ```
 
 `Tyaz`: en sıcak ayın ortalama maksimumu, `KIA`: kentsel ısı adası (0–1), `sıcak_gün_oranı`: Tmax ≥ 30°C olan günlerin oranı.
+
+**ΔT (ısınma sapması) kaynağı** (`src/lib/temperature.ts`, `src/data/temperature.ts`; ham CSV: `data/sicaklik_era5_81_il_1980_2026_genis.csv`)
+
+| Yıl aralığı | Tür | Yöntem |
+|---|---|---|
+| 1980–2025 | **Gerçek (ERA5)** | `ΔT = T(yıl) − T(2021–2025 ort.)`, ilin kendi yıllık ortalama sıcaklığı. İl bilinmiyorsa Türkiye (81 il) ortalaması |
+| < 1980 | Geri tahmin | Küresel anomali çapa eğrisi, ilin 1980–1989 gözlenen ortalamasına süreklilik ofsetiyle bağlanır |
+| 2026 | Güncel düzey | `ΔT = 0` (dosyadaki 2026 satırı tamamlanmamış yıldır, tüm illerde ~4 °C düşük; yıllık değer olarak kullanılmaz) |
+| 2027–2053 | Senaryo tahmini | Kriz (+2,4 °C) / Net Sıfır (+1,1 °C) senaryolarına doğrusal-üstel geçiş |
+
+Yağış çarpanı `1 + 0,08·ΔT` olduğundan sel ve kuraklık riskleri de gözlenen sıcaklık sapmasını izler.
 
 **Sel & Taşkın (S)**
 

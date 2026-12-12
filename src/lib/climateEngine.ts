@@ -1,5 +1,6 @@
 import { PRESET_BY_ID, PRESET_CITIES } from "@/data/presetCities";
 import { genericHotspots, rankHotspots } from "@/lib/hotspots";
+import { TEMP_FIRST_YEAR, TEMP_LAST_YEAR, earlyDecadeDt, isTempYear, observedDt, tempBase } from "@/lib/temperature";
 import { airProvinceFor, estimatePm25, pm25PeakToRisk, pm25ToRisk, type Pm25Estimate } from "@/lib/pm25";
 import type {
   CityAnalysis,
@@ -134,8 +135,38 @@ const SUBSIDENCE_ONSET_YEARS = 56;
  * Geçmiş yıllar: bugünün hava sinyali + tarihsel kayma (daha soğuk, daha düşük deniz seviyesi,
  * daha az nüfus ve geçirimsiz yüzey, daha az yer çökmesi). 2026 için tam olarak `now` modifikatörüne eşittir.
  */
-function historicalModifiers(year: number): ScenarioModifiers {
-  const dT = (interp(TEMP_ANOMALY, year) - interp(TEMP_ANOMALY, TODAY_YEAR)) * LAND_WARMING_FACTOR;
+const anchorDt = (year: number) => (interp(TEMP_ANOMALY, year) - interp(TEMP_ANOMALY, TODAY_YEAR)) * LAND_WARMING_FACTOR;
+const OFFSETS = new Map<string, number>();
+
+/** 1980 öncesi için çapa eğrisini, 1980–1989 gözlenen ortalamaya bağlayan il ofseti (°C). */
+function backcastOffset(province: string | null): number {
+  const key = province ?? "__TR__";
+  const hit = OFFSETS.get(key);
+  if (hit !== undefined) return hit;
+  let a = 0;
+  for (let y = TEMP_FIRST_YEAR; y < TEMP_FIRST_YEAR + 10; y++) a += anchorDt(y);
+  const off = earlyDecadeDt(province) - a / 10;
+  OFFSETS.set(key, off);
+  return off;
+}
+
+export type HeatKind = "measured" | "backcast" | "now" | "projected";
+
+/**
+ * Isınma sapması ΔT (°C, "bugün" = 2021–2025 ortalamasına göre).
+ * - 1980–2025: ilin gerçek ERA5 yıllık ortalama sıcaklığı.
+ * - 1980 öncesi: küresel çapa eğrisi, 1980–1989 gözlenen ortalamaya bağlanmış geri tahmin.
+ * - 2026: "bugün" (0). 2026 sonrası senaryo parametreleri `MODIFIERS`.
+ */
+function dtForYear(year: number, province: string | null): number {
+  const obs = observedDt(province, year);
+  if (obs !== undefined) return obs;
+  if (year < TEMP_FIRST_YEAR) return anchorDt(year) + backcastOffset(province);
+  return anchorDt(year);
+}
+
+function historicalModifiers(year: number, province: string | null = null): ScenarioModifiers {
+  const dT = dtForYear(year, province);
   const popRatio = interp(WORLD_POP, year) / interp(WORLD_POP, TODAY_YEAR);
   const lessPeople = 1 - Math.sqrt(popRatio);
   return {
@@ -169,8 +200,8 @@ function lerpModifiers(a: ScenarioModifiers, b: ScenarioModifiers, w: number): S
 /** 2026 → 2053 ilerleme oranı (0–1). */
 const futureProgress = (year: number) => clamp01((year - TODAY_YEAR) / (YEAR_MAX - TODAY_YEAR));
 
-function modifiersForYear(year: number, path: PathKey): ScenarioModifiers {
-  if (year <= TODAY_YEAR) return historicalModifiers(year);
+function modifiersForYear(year: number, path: PathKey, province: string | null = null): ScenarioModifiers {
+  if (year <= TODAY_YEAR) return historicalModifiers(year, province);
   const target = path === "crisis" ? MODIFIERS.crisis : MODIFIERS.netZero;
   // Isınma başta yavaş, sonra hızlanır (t^1.3); 2053'te hazır senaryo değerlerine tam eşit.
   // Hava kirliliğinde yıl doğrusal ilerler (ısınma eğrisinden bağımsız); politika etkisi 2053'e doğru artar.
@@ -899,7 +930,7 @@ export async function analyzeLocation(target: AnalyzeTarget): Promise<CityAnalys
  * 2026, 2053-kriz ve 2053-dirençli uçları hazır senaryo sonuçlarıyla birebir aynıdır.
  */
 export function scoreForYear(a: CityAnalysis, year: number, path: PathKey): ScoreResult {
-  let risks = computeRisks(a.reference, a.indicators, modifiersForYear(year, path));
+  let risks = computeRisks(a.reference, a.indicators, modifiersForYear(year, path, a.reference.air?.province ?? null));
   if (path === "resilient" && year > TODAY_YEAR) {
     const t = futureProgress(year);
     const ramp = 1 - Math.pow(1 - t, 2);
@@ -941,8 +972,16 @@ export function dataQuality(year: number): { label: string; tone: "past" | "now"
 /** Hazır senaryolar için sabit meta; serbest yıl için seçilen zamandan üretilir. */
 /** Seçili yıl ve yol için PM2.5 değeri (ölçüm / geri tahmin / projeksiyon) ve türü; panel ve grafikler kullanır. */
 export function airEstimateFor(province: string | null, year: number, path: PathKey): Pm25Estimate {
-  const m = modifiersForYear(year, path);
+  const m = modifiersForYear(year, path, province);
   return estimatePm25(province, m.airYear, { dT: m.dT, policy: m.airPolicy });
+}
+
+/** Seçili yıl için ilin yıllık ortalama sıcaklığı (°C), "bugüne" göre sapması ve verinin türü (ölçüm / geri tahmin / bugün / senaryo tahmini). */
+export function heatEstimate(ref: CityReference, year: number, path: PathKey): { annualMean: number; dT: number; kind: HeatKind } {
+  const province = ref.air?.province ?? null;
+  const m = modifiersForYear(year, path, province);
+  const kind: HeatKind = isTempYear(year) ? "measured" : year < TEMP_FIRST_YEAR ? "backcast" : year <= TODAY_YEAR ? "now" : "projected";
+  return { annualMean: tempBase(province) + m.dT, dT: m.dT, kind };
 }
 
 export const airEstimate = (ref: CityReference, year: number, path: PathKey): Pm25Estimate => airEstimateFor(ref.air?.province ?? null, year, path);
