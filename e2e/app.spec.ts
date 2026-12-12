@@ -137,6 +137,15 @@ test.describe("kaynaklar", () => {
     await expect(page.getByRole("heading", { name: "Kaynaklar ve Varsayımlar" })).toBeVisible();
     await expect(page.getByText("ERA5 il bazlı 10 m rüzgar hızı").first()).toBeVisible();
   });
+  test("veritabanı bölümü üç tabloyu, sütunlarını ve kaynak bağlantılarını gösterir", async ({ page }) => {
+    await page.goto("/kaynaklar");
+    await expect(page.getByRole("heading", { name: /Veritabanı \(Supabase\)/ })).toBeVisible();
+    for (const t of ["public.il_iklim_yillik", "public.pm25_aylik", "public.il_sinirlari"]) await expect(page.getByText(t, { exact: true })).toBeVisible();
+    await expect(page.getByText("siddetli_kuraklik_ay", { exact: true })).toBeVisible();
+    await expect(page.getByText("kayitli_sel_sayisi", { exact: true })).toBeVisible();
+    await expect(page.getByText(/özgün kurum doğrulanmalı/).first()).toBeVisible();
+    await expect(page.getByText(/Varsayım: Kayıt kapsamı/).first()).toBeVisible();
+  });
 });
 
 test.describe("veri yükleme", () => {

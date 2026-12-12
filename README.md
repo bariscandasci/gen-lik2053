@@ -201,7 +201,7 @@ Notlar:
 ## Test ve CI
 
 ```bash
-npm test          # vitest run (135 birim test, ~1 sn)
+npm test          # vitest run (140 birim test, ~1 sn)
 npm run test:watch
 ```
 
@@ -216,6 +216,7 @@ npm run test:watch
 | `provinceScores.test.ts` | İl katmanları, 81 il tahmini ve koroplet verisi tutarlılığı (yalnızca arşiv, yeniden deneme, eksik sonuç önbelleğe yazılmaz) |
 | `inTurkey.test.ts` | Türkiye sınırı denetimi: iç ve dış noktalar (komşu ülkeler, deniz), tüm hazır şehirler ve yer adları içeride, yüksek çözünürlüklü sınır yüklüyken de aynı sonuç |
 | `planProfile.test.ts` | 81 il profil bütünlüğü (28 kıyı ili, sektör payları), seçim kuralları (baca/ısınma, damla sulama/sarnıç, türbin/perde, sünger/dere yatağı, liman) ve İstanbul'a özgü atıfların başka ilde çıkmaması |
+| `dbSources.test.ts` | Veritabanı kaynakçası: şema–kayıt uyumu, her veri sütununun kaynağı, kaynak kimlikleri, 06 SQL dosyasının güncelliği |
 | `reportUrl.test.ts` | `/rapor` adresinin parametreleri (hazır şehir, özel nokta, `print`, `demo`) |
 
 ### Veri yükleme ve paket boyutu
@@ -335,6 +336,10 @@ Haritada tıklanan ve hazır veri seti olmayan noktalar için iklim normalleri �
 - Kıyı maruziyeti: rakım kademelerinden (0 m → 1,0; 10 m → 0,8; 30 m → 0,55; 100 m → 0,3; 300 m → 0,1)
 
 ---
+
+### Veritabanı kaynakçası (Supabase)
+
+Supabase'deki her tablo ve sütunun kaynağı, gerçek veri aralığı ve varsayımı `/kaynaklar` sayfasındaki **Veritabanı** bölümünde listelenir. Kayıt `src/data/dbSources.ts` dosyasındadır; kaynak kimlikleri `src/data/sources.ts`'e bağlıdır. `tests/dbSources.test.ts` şemadaki (`supabase/01_schema.sql`) her tablo ve sütunun kayıtta bulunduğunu, her veri sütununun bir kaynağa bağlandığını ve `supabase/06_kaynakca_yorumlari.sql` dosyasının güncel olduğunu denetler. Bu SQL, aynı bilgiyi veritabanına tablo ve sütun yorumu olarak yazar; çalıştırmak isteğe bağlıdır ve veriyi değiştirmez.
 
 ## Dayanıklılık skoru formülü (XAI)
 
