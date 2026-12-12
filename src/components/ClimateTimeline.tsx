@@ -2,6 +2,8 @@
 
 import { Hourglass, Loader2, Satellite } from "lucide-react";
 import { useMemo, useState } from "react";
+import { eventDetail } from "@/data/eventDetails";
+import { SOURCE_BY_ID } from "@/data/sources";
 import InfoTip from "@/components/InfoTip";
 import { useChartColors } from "@/lib/theme";
 import {
@@ -101,6 +103,7 @@ function TimelineTooltip({ active, payload, metric }: TooltipProps<number, strin
 
 export default function ClimateTimeline({ analysis, history, timeline, loadingObserved, selectedYear }: Props) {
   const [metric, setMetric] = useState<Metric>("temp");
+  const [openEvent, setOpenEvent] = useState<number | null>(null);
   const cc = useChartColors();
   const SERIES = useMemo(() => seriesFor(cc), [cc]);
   const cfg = METRICS[metric];
@@ -271,19 +274,83 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
 
       <p className="mt-3 text-xs leading-relaxed text-slate-300">{history.profile}</p>
       <ol className="mt-2 flex flex-wrap gap-1.5">
-        {events.map((e, i) => (
-          <li
-            key={`${e.year}-${e.title}`}
-            className="flex items-center gap-1.5 rounded-md border border-slate-700/70 bg-slate-900/60 px-2 py-1 text-[11px] text-slate-300"
-            title={EVENT_KIND_LABEL[e.kind]}
-          >
-            <span className="grid h-4 w-4 place-items-center rounded-full text-[9px] font-black text-[#020617]" style={{ background: EVENT_COLORS[e.kind] }}>
-              {i + 1}
-            </span>
-            <span className="font-mono text-slate-400">{e.year}</span> {e.title}
-          </li>
-        ))}
+        {events.map((e, i) => {
+          const active = openEvent === i;
+          return (
+            <li key={`${e.year}-${e.title}`}>
+              <button
+                type="button"
+                aria-expanded={active}
+                onClick={() => setOpenEvent(active ? null : i)}
+                title={`${EVENT_KIND_LABEL[e.kind]} — ayrıntı için tıklayın`}
+                className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-left text-[11px] transition-colors ${
+                  active ? "border-emerald-400/60 bg-emerald-500/10 text-white" : "border-slate-700/70 bg-slate-900/60 text-slate-300 hover:border-slate-500"
+                }`}
+              >
+                <span className="grid h-4 w-4 place-items-center rounded-full text-[9px] font-black text-[#020617]" style={{ background: EVENT_COLORS[e.kind] }}>
+                  {i + 1}
+                </span>
+                <span className="font-mono text-slate-400">{e.year}</span> {e.title}
+              </button>
+            </li>
+          );
+        })}
       </ol>
+      {openEvent !== null && events[openEvent] && (() => {
+        const e = events[openEvent];
+        const d = eventDetail(analysis.id, e.year);
+        return (
+          <div className="mt-2 rounded-lg border border-slate-700/70 bg-slate-900/70 p-3 text-xs leading-relaxed text-slate-300">
+            <div className="flex items-start justify-between gap-2">
+              <div className="font-semibold text-white">
+                <span className="font-mono text-slate-400">{e.year}</span> · {e.title}
+                <span className="ml-2 text-[10px] font-normal text-slate-500">{EVENT_KIND_LABEL[e.kind]}</span>
+              </div>
+              <button type="button" onClick={() => setOpenEvent(null)} className="text-[11px] text-slate-400 hover:text-white">
+                Kapat
+              </button>
+            </div>
+            {d ? (
+              <div className="mt-2 grid gap-2 md:grid-cols-3">
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-300/90">Neden oldu</div>
+                  <p>{d.cause}</p>
+                </div>
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-300/90">Ne için yapıldı / ne oldu</div>
+                  <p>{d.purpose}</p>
+                </div>
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-300/90">Gereksinimler ve ihtiyaçlar</div>
+                  <ul className="list-disc pl-4">
+                    {d.needs.map((n) => (
+                      <li key={n}>{n}</li>
+                    ))}
+                  </ul>
+                </div>
+                {d.caveat && <p className="md:col-span-3 text-[11px] text-amber-200/80">Not: {d.caveat}</p>}
+                <p className="md:col-span-3 text-[11px] text-slate-400">
+                  Kaynaklar:{" "}
+                  {d.sources.map((id, k) => {
+                    const src = SOURCE_BY_ID[id];
+                    return (
+                      <span key={id}>
+                        {k > 0 && " · "}
+                        <a href={src.url} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline-offset-2 hover:underline">
+                          {src.publisher}
+                        </a>
+                      </span>
+                    );
+                  })}{" "}
+                  · <a href="/kaynaklar" className="text-sky-300 underline-offset-2 hover:underline">tüm kaynaklar</a>. Kaynaklar arama özetlerinden derlendi; birincil metinle doğrulanmalıdır.
+                </p>
+              </div>
+            ) : (
+              <p className="mt-2 text-slate-400">Bu olay için kaynaklı ayrıntı henüz eklenmedi.</p>
+            )}
+          </div>
+        );
+      })()}
     </section>
   );
 }
