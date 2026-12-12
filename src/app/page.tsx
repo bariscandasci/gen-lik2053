@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Crosshair, FileText, Globe2, Landmark, Loader2, MapPin, MousePointerClick, RefreshCw, Satellite, ShieldCheck, Target, Wifi, WifiOff } from "lucide-react";
+import { Crosshair, FileText, Globe2, Landmark, Loader2, Maximize2, MapPin, MousePointerClick, RefreshCw, Satellite, ShieldCheck, Target, Wifi, WifiOff } from "lucide-react";
 import Header from "@/components/Header";
 import ResilienceScorePanel from "@/components/ResilienceScorePanel";
 import DefensePlanCard from "@/components/DefensePlanCard";
@@ -13,6 +13,7 @@ import HotspotTargets from "@/components/HotspotTargets";
 import ClimateTimeline from "@/components/ClimateTimeline";
 import ProposalModal from "@/components/ProposalModal";
 import MapSearch from "@/components/MapSearch";
+import MapFocusHud, { type DrawerKey } from "@/components/MapFocusHud";
 import { BilgeAdvisor, BilgeBadge } from "@/components/BilgeUi";
 import { useTheme } from "@/lib/theme";
 import type { MapFocus } from "@/components/DefenseMap";
@@ -89,6 +90,7 @@ export default function CommandCenter() {
   const handlePhase = useCallback((p: CameraPhase) => setTransitioning(p !== "idle"), []);
   const [demoMode, setDemoMode] = useState(false);
   const [satellite, setSatellite] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const [tab, setTab] = useState<"plan" | "budget">("plan");
   const { isDark } = useTheme();
   const demoRef = useRef(false);
@@ -111,6 +113,15 @@ export default function CommandCenter() {
     const t = setTimeout(() => setAnalysisCount((n) => n + 1), 500);
     return () => clearTimeout(t);
   }, [budgetM]);
+
+  useEffect(() => {
+    if (!focusMode) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [focusMode]);
 
   const closeProposal = useCallback(() => setShowProposal(false), []);
 
@@ -296,6 +307,28 @@ export default function CommandCenter() {
     [selected, history, observedSeries],
   );
 
+  const renderDrawer = (key: DrawerKey) => {
+    switch (key) {
+      case "xai":
+        return (
+          <div className="flex flex-col gap-4">
+            <ResilienceScorePanel analysis={selected} scenario={scenario} time={time} loading={Boolean(loading[selected.id])} />
+            <BilgeAdvisor analysis={selected} history={history} offline={demoMode} />
+          </div>
+        );
+      case "plan":
+        return <DefensePlanCard analysis={selected} history={history} offline={demoMode} scenario={scenario} time={time} onActivatePlan={() => handleScenario("2053-resilient")} />;
+      case "budget":
+        return <BudgetOptimizer analysis={selected} budgetM={budgetM} onBudgetChange={handleBudget} />;
+      case "hotspot":
+        return <HotspotTargets analysis={selected} history={history} offline={demoMode} onFocus={(lat, lon) => flyTo(lat, lon, 12)} />;
+      case "timeline":
+        return <ClimateTimeline analysis={selected} history={history} timeline={timeline} loadingObserved={!observedSeries && !demoMode} selectedYear={year} />;
+      case "compare":
+        return <ComparisonArena options={cityList} pair={pair} onPairChange={setPair} scenario={scenario} time={time} />;
+    }
+  };
+
   return (
     <main className="mx-auto flex max-w-[1680px] flex-col gap-4 p-3 sm:p-4">
       <Header
@@ -321,6 +354,13 @@ export default function CommandCenter() {
                 {anyLoading ? <Loader2 className="h-3 w-3 animate-spin text-amber-300" /> : <span className="h-2 w-2 rounded-full bg-emerald-500" />}
                 {liveCount}/{PRESET_CITIES.length} canlı
               </span>
+              <button
+                onClick={() => setFocusMode(true)}
+                className="flex items-center gap-1 rounded-md border border-emerald-500/50 bg-emerald-500/10 px-2 py-1 font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                title="Haritaya odaklan: tam ekran harita, üstünde şeffaf kontrol paneli"
+              >
+                <Maximize2 className="h-3 w-3" /> Odak
+              </button>
               <button
                 onClick={() => setSatellite((v) => !v)}
                 aria-pressed={satellite}
@@ -384,7 +424,13 @@ export default function CommandCenter() {
             })}
           </div>
 
-          <div className="relative m-4 h-[58vh] min-h-[420px] overflow-hidden rounded-xl border border-slate-800">
+          <div
+            className={
+              focusMode
+                ? "fixed inset-0 z-[1000] overflow-hidden bg-slate-950"
+                : "relative m-4 h-[58vh] min-h-[420px] overflow-hidden rounded-xl border border-slate-800"
+            }
+          >
             <DefenseMap
               cities={cityList}
               selectedId={selected.id}
@@ -398,8 +444,32 @@ export default function CommandCenter() {
               isDark={isDark}
               satellite={satellite}
             />
-            <MapSearch cities={cityList} busy={Boolean(loading[CUSTOM_ID])} onPickCity={handleSelect} onPickCountry={handleCountryPick} />
-            <div className="pointer-events-none absolute left-3 top-3 z-[500] flex items-center gap-1.5 rounded-lg border border-slate-700/70 bg-slate-950/90 px-2.5 py-1.5 text-[11px] text-slate-200 shadow-sm">
+            <MapSearch
+              cities={cityList}
+              busy={Boolean(loading[CUSTOM_ID])}
+              onPickCity={handleSelect}
+              onPickCountry={handleCountryPick}
+              className={focusMode ? "right-[7.5rem] top-3" : "right-3 top-3"}
+            />
+            {focusMode && (
+              <MapFocusHud
+                cities={cityList}
+                selectedId={selected.id}
+                scenario={scenario}
+                loading={loading}
+                customId={CUSTOM_ID}
+                year={year}
+                path={path}
+                onYearChange={setYear}
+                onYearCommit={countYearAnalysis}
+                onPathChange={setPath}
+                onSelect={handleSelect}
+                onProposal={() => setShowProposal(true)}
+                onExit={() => setFocusMode(false)}
+                renderDrawer={renderDrawer}
+              />
+            )}
+            <div className={`pointer-events-none absolute left-3 top-3 z-[500] items-center gap-1.5 rounded-lg border border-slate-700/70 bg-slate-950/90 px-2.5 py-1.5 text-[11px] text-slate-200 shadow-sm ${focusMode ? "hidden" : "flex"}`}>
               {loading[CUSTOM_ID] ? (
                 <>
                   <Crosshair className="h-3.5 w-3.5 animate-spin text-amber-300" /> Koordinat analiz ediliyor…
@@ -410,7 +480,7 @@ export default function CommandCenter() {
                 </>
               )}
             </div>
-            <div className="pointer-events-none absolute bottom-3 left-3 z-[500] rounded-lg border border-slate-700/70 bg-slate-950/90 px-2.5 py-2 text-[10px] text-slate-300 shadow-sm">
+            <div className={`pointer-events-none absolute bottom-3 left-3 z-[500] rounded-lg border border-slate-700/70 bg-slate-950/90 px-2.5 py-2 text-[10px] text-slate-300 shadow-sm ${focusMode ? "hidden" : ""}`}>
               <div className="mb-1 font-semibold uppercase tracking-wider text-slate-400">Sur Kalkanı</div>
               {[
                 { c: "#ef4444", l: "< 45 Kritik gedik" },

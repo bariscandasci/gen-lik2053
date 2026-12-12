@@ -12,6 +12,8 @@ interface Props {
   busy?: boolean;
   onPickCity: (id: string) => void;
   onPickCountry: (place: PlaceResult) => void;
+  /** Konum sınıfları (varsayılan: sağ üst). */
+  className?: string;
 }
 
 /** Boş girişte gösterilen örnek aramalar. */
@@ -21,7 +23,7 @@ const QUICK_QUERIES = ["İstanbul", "Türkiye", "Almanya", "ABD", "Japonya", "Br
  * Harita üzerindeki arama çubuğu: ülke adı ya da hazır şehir yazarak haritada
  * o noktaya uçar. Ülke seçilirse ülke merkezinde anlık analiz başlatılır.
  */
-export default function MapSearch({ cities, busy = false, onPickCity, onPickCountry }: Props) {
+export default function MapSearch({ cities, busy = false, onPickCity, onPickCountry, className = "right-3 top-3" }: Props) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -99,7 +101,7 @@ export default function MapSearch({ cities, busy = false, onPickCity, onPickCoun
   };
 
   return (
-    <div ref={boxRef} className="absolute right-3 top-3 z-[900] w-[252px] sm:w-[320px]">
+    <div ref={boxRef} className={`absolute z-[900] w-[252px] sm:w-[320px] ${className}`}>
       <div
         className={`flex items-center gap-2 rounded-xl border bg-slate-950/90 px-2.5 py-1.5 backdrop-blur transition-colors ${
           open ? "border-emerald-400/60 shadow-[0_0_18px_rgba(16,185,129,0.25)]" : "border-slate-700/80 hover:border-emerald-400/40"
