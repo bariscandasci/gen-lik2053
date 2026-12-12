@@ -12,6 +12,7 @@ import BudgetOptimizer from "@/components/BudgetOptimizer";
 import HotspotTargets from "@/components/HotspotTargets";
 import ClimateTimeline from "@/components/ClimateTimeline";
 import ProposalModal from "@/components/ProposalModal";
+import MapSearch from "@/components/MapSearch";
 import type { MapFocus } from "@/components/DefenseMap";
 import { DEFAULT_CITY_ID, DEFAULT_COMPARE, PRESET_BY_ID, PRESET_CITIES } from "@/data/presetCities";
 import { loadCachedAnalyses, saveCachedAnalyses } from "@/lib/cache";
@@ -189,21 +190,36 @@ export default function CommandCenter() {
     if (a && a.isPreset && (a.source === "fallback" || a.source === "cached") && !loading[id]) void refreshPreset(id);
   };
 
-  const handleMapClick = useCallback(
-    async (lat: number, lon: number) => {
+  /**
+   * Koordinat analizi. `retryOnWater` ile (ülke merkezleri için) nokta açık
+   * denize düşerse yakın çevrede kara temsil noktası aranır.
+   */
+  const analyzePoint = useCallback(
+    async (lat: number, lon: number, options?: { label?: string; retryOnWater?: boolean }) => {
+      const label = options?.label;
+      const attempts: readonly (readonly [number, number])[] = options?.retryOnWater
+        ? [[0, 0], [1.5, 0], [0, 1.5], [-1.5, 0], [0, -1.5]]
+        : [[0, 0]];
       const seq = beginRequest(CUSTOM_ID);
-      setPendingPoint({ lat, lon });
       setLoading((l) => ({ ...l, [CUSTOM_ID]: true }));
       try {
-        const result = await analyzeLocation({ lat, lon, offline: demoRef.current });
-        if (!isLatest(CUSTOM_ID, seq)) return;
-        if (result.openWater) {
-          showNotice("Bu nokta açık deniz görünüyor. Kara üzerinde bir nokta seçin.");
+        for (const [dLat, dLon] of attempts) {
+          const aLat = Math.max(-84, Math.min(84, lat + dLat));
+          const aLon = ((((lon + dLon + 180) % 360) + 360) % 360) - 180;
+          setPendingPoint({ lat: aLat, lon: aLon });
+          const result = await analyzeLocation({ lat: aLat, lon: aLon, offline: demoRef.current, label });
+          if (!isLatest(CUSTOM_ID, seq)) return;
+          if (result.openWater) continue;
+          setAnalyses((prev) => ({ ...prev, [CUSTOM_ID]: result }));
+          setSelectedId(CUSTOM_ID);
+          setAnalysisCount((n) => n + 1);
           return;
         }
-        setAnalyses((prev) => ({ ...prev, [CUSTOM_ID]: result }));
-        setSelectedId(CUSTOM_ID);
-        setAnalysisCount((n) => n + 1);
+        showNotice(
+          label
+            ? `${label} için açık denize düşmeyen bir temsil noktası bulunamadı. Haritadan kara üzerinde bir nokta seçin.`
+            : "Bu nokta açık deniz görünüyor. Kara üzerinde bir nokta seçin.",
+        );
       } finally {
         if (isLatest(CUSTOM_ID, seq)) {
           setPendingPoint(null);
@@ -212,6 +228,17 @@ export default function CommandCenter() {
       }
     },
     [showNotice],
+  );
+
+  const handleMapClick = useCallback((lat: number, lon: number) => void analyzePoint(lat, lon), [analyzePoint]);
+
+  /** Arama çubuğundan ülke seçimi: haritada ülkeye uç, merkez noktasını analiz et. */
+  const handleCountryPick = useCallback(
+    (place: { name: string; lat: number; lon: number }) => {
+      flyTo(place.lat, place.lon, 4);
+      void analyzePoint(place.lat, place.lon, { label: place.name, retryOnWater: true });
+    },
+    [analyzePoint, flyTo],
   );
 
   /** Her şehir için seçilen yılın sonucu `scenarios.year` içine konur; bileşenler bunu `scenario === "year"` ile okur. */
@@ -324,7 +351,7 @@ export default function CommandCenter() {
                     }`}
                   >
                     <span>{c.flag}</span>
-                    <span>{c.id === CUSTOM_ID ? "Özel Nokta" : c.name}</span>
+                    <span>{c.id === CUSTOM_ID ? c.shortName : c.name}</span>
                     <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-black text-slate-950" style={{ background: band.color }}>
                       {loading[c.id] ? "…" : s}
                     </span>
@@ -343,6 +370,12 @@ export default function CommandCenter() {
                 hotspots={selected.hotspots}
                 onSelect={handleSelect}
                 onMapClick={handleMapClick}
+              />
+              <MapSearch
+                cities={cityList}
+                busy={Boolean(loading[CUSTOM_ID])}
+                onPickCity={handleSelect}
+                onPickCountry={handleCountryPick}
               />
               <div className="pointer-events-none absolute left-3 top-3 z-[500] flex items-center gap-1.5 rounded-lg border border-amber-300/30 bg-slate-950/85 px-2.5 py-1.5 text-[11px] text-amber-100">
                 {loading[CUSTOM_ID] ? (
@@ -377,7 +410,7 @@ export default function CommandCenter() {
                 </div>
               )}
               {selected.id === CUSTOM_ID && (
-                <div className="pointer-events-none absolute right-3 top-3 z-[500] flex items-center gap-1 rounded-lg border border-slate-700/70 bg-slate-950/85 px-2.5 py-1.5 font-mono text-[10px] text-slate-300">
+                <div className="pointer-events-none absolute right-3 top-[54px] z-[500] flex items-center gap-1 rounded-lg border border-slate-700/70 bg-slate-950/85 px-2.5 py-1.5 font-mono text-[10px] text-slate-300">
                   <MapPin className="h-3 w-3 text-amber-300" />
                   {selected.lat.toFixed(3)}, {selected.lon.toFixed(3)}
                 </div>

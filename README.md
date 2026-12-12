@@ -34,6 +34,7 @@ Tek ekranlık bir **Komuta Merkezi**, iklim riskini ölçmekten bunu bir **COP31
 | --- | --- |
 | **Üst Kontrol Barı** | Logo, **2026 → 2053 Zaman & Senaryo Anahtarı** (Mevcut · Kriz · Dirençli) ve **Yeşil YZ su/enerji tasarruf sayacı** |
 | **Küresel Savunma Haritası** | Karanlık tema Leaflet haritası, 6 hazır şehir, **haritada herhangi bir noktaya tıklayarak anlık analiz**, skora göre renk değiştiren ve nabız atan **Sur Kalkanı** çemberleri; yakınlaştırınca mikro bölge pinleri |
+| **Harita Arama Çubuğu** | 250 ülke + hazır şehirler üzerinde **çevrimdışı arama** (Türkçe/İngilizce ad, aksan duyarsız); ülke seçince harita o ülkeye uçar ve merkez noktasını anlık analiz eder · `/` kısayolu |
 | **XAI Skor Motoru + Savunma Planı** | 0–100 Dayanıklılık Skoru, 4 alt riskin ağırlıklı katkısı, iklim normali/canlı sinyal ayrıştırması, tarihsel ilhamlı 3 maddelik eylem planı, SKH/COP31 etiketleri, maddelerin puan katkısı ve fon tutarı |
 | **COP31 İklim Uyum Bütçesi** | **$10M – $150M** kaydırıcı, YZ bütçe optimizatörü, canlı **önlenen hasar / ROI (1$ = X$)**, yıllık su (m³) ve CO₂ (t) etkisi, kazanılan dayanıklılık puanı |
 | **Nokta Atışı Mikro Bölge Hedefleme** | Her şehrin en kritik 3 mikro bölgesi, bölgeye özgü mühendislik müdahalesi, Faz-1 bütçe payı ve "Haritada göster" |

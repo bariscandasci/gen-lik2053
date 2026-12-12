@@ -701,6 +701,11 @@ export interface AnalyzeTarget {
   preset?: PresetCity;
   /** Demo Modu: ağa hiç çıkma, yedek referans veriyle analiz et. */
   offline?: boolean;
+  /**
+   * Hazır şehir olmayan noktalar için görünen ad (örn. arama çubuğundan seçilen
+   * ülke). Verilmezse "Özel Nokta (lat, lon)" kullanılır.
+   */
+  label?: string;
 }
 
 export const BUDGET_MIN_M = 10;
@@ -718,10 +723,13 @@ export function buildAnalysis(
   budgetM = DEFAULT_BUDGET_M,
 ): CityAnalysis {
   const p = target.preset;
-  const name = p?.name ?? `Özel Nokta (${target.lat.toFixed(2)}, ${target.lon.toFixed(2)})`;
+  const customLabel = target.label?.trim() || undefined;
+  // Uzun ülke adları harita kalkanı etiketinde taşmasın.
+  const shortLabel = customLabel && customLabel.length > 18 ? `${customLabel.slice(0, 17)}…` : customLabel;
+  const name = p?.name ?? customLabel ?? `Özel Nokta (${target.lat.toFixed(2)}, ${target.lon.toFixed(2)})`;
   const costIndex = p?.economy.costIndex ?? CUSTOM_COST_INDEX;
   const { scenarios, plan, finance, hotspots } = buildScenarios({
-    name: p?.shortName ?? "Bu bölge",
+    name: p?.shortName ?? shortLabel ?? "Bu bölge",
     ref: reference,
     ind: indicators,
     budgetM,
@@ -733,12 +741,13 @@ export function buildAnalysis(
   return {
     id: p?.id ?? "custom",
     name,
-    shortName: p?.shortName ?? "Özel Nokta",
+    shortName: p?.shortName ?? shortLabel ?? "Özel Nokta",
     country: p?.country ?? `${target.lat.toFixed(2)}°, ${target.lon.toFixed(2)}°`,
     flag: p?.flag ?? "📍",
     lat: target.lat,
     lon: target.lon,
     isPreset: Boolean(p),
+    label: customLabel,
     source,
     sourceNote,
     indicators,
@@ -757,7 +766,7 @@ export function withBudget(a: CityAnalysis, budgetM: number): CityAnalysis {
   // Eski sürümün önbelleğe yazdığı analizlerde finance/hotspots alanı yoktur; yeniden hesaplanır.
   if (a.finance?.budgetM === budgetM && a.hotspots) return a;
   const preset = a.isPreset ? PRESET_BY_ID[a.id] : undefined;
-  const next = buildAnalysis({ lat: a.lat, lon: a.lon, preset }, a.indicators, a.source, a.sourceNote, a.reference, budgetM);
+  const next = buildAnalysis({ lat: a.lat, lon: a.lon, preset, label: a.label }, a.indicators, a.source, a.sourceNote, a.reference, budgetM);
   return { ...next, analyzedAt: a.analyzedAt, openWater: a.openWater };
 }
 
