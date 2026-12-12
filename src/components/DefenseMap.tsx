@@ -1,10 +1,11 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import { GeoJSONSource, Map as GLMap, Marker, Popup, setWorkerUrl, type StyleSpecification } from "maplibre-gl";
+import { GeoJSONSource, Map as GLMap, Marker, Popup, setWorkerUrl, type MapLayerMouseEvent, type StyleSpecification } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import TransitionHud from "@/components/map/TransitionHud";
 import { TURKEY_BORDER } from "@/data/turkeyBorder";
+import { TURKEY_PROVINCES } from "@/data/turkeyProvinces";
 import { runSkyZoom, type CameraPhase } from "@/lib/cameraSequence";
 import { RISK_META, scoreBand } from "@/lib/climateEngine";
 import { sfxTick, sfxWhoosh } from "@/lib/sfx";
@@ -36,6 +37,10 @@ interface Props {
   /** Uygulama teması ve uydu seçimi: uydu kapalıyken açık/koyu temiz altlık kullanılır. */
   isDark: boolean;
   satellite: boolean;
+  /** İl → skor (koroplet). null/undefined: katman boş. */
+  provinceScores?: Record<string, number> | null;
+  /** Koroplet katmanı görünür mü. */
+  showProvinces?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -161,6 +166,18 @@ function zoneData(lat: number, lon: number, color: string): GeoJSON.FeatureColle
   };
 }
 
+/** Skorlara göre renklendirilmiş il poligonları (koroplet). Skoru olmayan il şeffaf kalır. */
+function provinceData(scores: Record<string, number> | null | undefined): GeoJSON.FeatureCollection {
+  return {
+    type: "FeatureCollection",
+    features: TURKEY_PROVINCES.features.map((f) => {
+      const score = scores?.[f.properties.name];
+      const band = score === undefined ? null : scoreBand(score);
+      return { ...f, properties: { name: f.properties.name, score: score ?? -1, label: band?.label ?? "", color: band?.color ?? "#94a3b8" } };
+    }),
+  };
+}
+
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
 function hasNeighbourBelow(city: CityAnalysis, all: CityAnalysis[]) {
@@ -207,7 +224,7 @@ function hotspotElement(h: HotspotTarget) {
 /*  Bileşen                                                            */
 /* ------------------------------------------------------------------ */
 
-export default function DefenseMap({ cities, selectedId, scenario, focus, pendingPoint, hotspots, onSelect, onMapClick, onPhase, isDark, satellite }: Props) {
+export default function DefenseMap({ cities, selectedId, scenario, focus, pendingPoint, hotspots, onSelect, onMapClick, onPhase, isDark, satellite, provinceScores, showProvinces = true }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<GLMap | null>(null);
   const [ready, setReady] = useState(false);
@@ -232,6 +249,10 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
   const selected = cities.find((c) => c.id === selectedId);
   const basemap = basemapOf(isDark, satellite);
   const basemapRef = useRef(basemap);
+  const scoresRef = useRef(provinceScores);
+  const showRef = useRef(showProvinces);
+  scoresRef.current = provinceScores;
+  showRef.current = showProvinces;
   basemapRef.current = basemap;
 
   // 1) Haritayı bir kez kur
@@ -267,6 +288,21 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
       map.addSource("tr-mask", { type: "geojson", data: MASK_DATA });
       map.addSource("tr-border", { type: "geojson", data: { type: "Feature", properties: {}, geometry: TURKEY_BORDER } });
       map.addLayer({ id: "tr-mask", type: "fill", source: "tr-mask", paint: { "fill-color": m.color, "fill-opacity": m.opacity } });
+      map.addSource("provinces", { type: "geojson", data: provinceData(scoresRef.current) });
+      map.addLayer({
+        id: "prov-fill",
+        type: "fill",
+        source: "provinces",
+        layout: { visibility: showRef.current ? "visible" : "none" },
+        paint: { "fill-color": ["get", "color"], "fill-opacity": ["case", [">=", ["get", "score"], 0], 0.42, 0] },
+      });
+      map.addLayer({
+        id: "prov-line",
+        type: "line",
+        source: "provinces",
+        layout: { visibility: showRef.current ? "visible" : "none" },
+        paint: { "line-color": BORDER_COLOR[basemapRef.current], "line-width": 0.6, "line-opacity": 0.55 },
+      });
       map.addLayer({ id: "tr-border", type: "line", source: "tr-border", paint: { "line-color": BORDER_COLOR[basemapRef.current], "line-width": 1.6, "line-opacity": 0.9 } });
       map.addSource("zone", { type: "geojson", data: EMPTY });
       map.addLayer({ id: "zone-fill", type: "fill", source: "zone", filter: ["==", ["get", "ring"], "fill"], paint: { "fill-color": ["get", "color"], "fill-opacity": 0.1 } });
@@ -329,6 +365,46 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
     map.setPaintProperty("tr-mask", "fill-opacity", MASK_PAINT[basemap].opacity);
     map.setPaintProperty("tr-border", "line-color", BORDER_COLOR[basemap]);
   }, [ready, basemap]);
+
+  // 1c) Koroplet: skorlar ya da görünürlük değişince veri/katman güncellenir.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    map.getSource<GeoJSONSource>("provinces")?.setData(provinceData(provinceScores));
+  }, [ready, provinceScores]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    for (const id of ["prov-fill", "prov-line"]) map.setLayoutProperty(id, "visibility", showProvinces ? "visible" : "none");
+  }, [ready, showProvinces]);
+
+  // 1d) İl üzerine gelince ad + skor balonu
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 10, className: "sur-popup", maxWidth: "220px" });
+    const onMove = (e: MapLayerMouseEvent) => {
+      const f = e.features?.[0];
+      const score = Number(f?.properties?.score ?? -1);
+      if (!f || score < 0 || !showRef.current) return popup.remove();
+      const color = String(f.properties?.color ?? "#94a3b8");
+      popup
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<div class="text-xs"><div class="font-bold">${escapeHtml(String(f.properties?.name))}</div><div style="color:color-mix(in srgb, ${color} var(--pop-mix), #000)">Dayanıklılık ${score}/100 · ${escapeHtml(String(f.properties?.label))}</div></div>`,
+        )
+        .addTo(map);
+    };
+    const onLeave = () => popup.remove();
+    map.on("mousemove", "prov-fill", onMove);
+    map.on("mouseleave", "prov-fill", onLeave);
+    return () => {
+      map.off("mousemove", "prov-fill", onMove);
+      map.off("mouseleave", "prov-fill", onLeave);
+      popup.remove();
+    };
+  }, [ready]);
 
   // 2) Savunma halkası: seçili şehre ve senaryo rengine göre
   useEffect(() => {

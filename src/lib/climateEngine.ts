@@ -221,7 +221,7 @@ export function nearestPreset(lat: number, lon: number): { city: PresetCity; dis
 /*  Open-Meteo istemcisi                                               */
 /* ------------------------------------------------------------------ */
 
-async function fetchJson<T>(url: string, timeoutMs = FETCH_TIMEOUT_MS): Promise<T> {
+export async function fetchJson<T>(url: string, timeoutMs = FETCH_TIMEOUT_MS): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -233,7 +233,7 @@ async function fetchJson<T>(url: string, timeoutMs = FETCH_TIMEOUT_MS): Promise<
   }
 }
 
-interface ForecastResponse {
+export interface ForecastResponse {
   elevation?: number;
   current?: {
     temperature_2m?: number;
@@ -263,6 +263,11 @@ export async function fetchForecast(lat: number, lon: number): Promise<{ indicat
     timezone: "auto",
   });
   const data = await fetchJson<ForecastResponse>(`https://api.open-meteo.com/v1/forecast?${params}`);
+  return parseForecast(data);
+}
+
+/** Open-Meteo forecast yanıtından (tek konum) göstergeleri çıkarır; toplu sorgularda her konum için ayrı çağrılır. */
+export function parseForecast(data: ForecastResponse): { indicators: Omit<ClimateIndicators, "elevation">; modelElevation?: number } {
   const tmax = nums(data.daily?.temperature_2m_max);
   const precip = nums(data.daily?.precipitation_sum);
   const wind = nums(data.daily?.wind_speed_10m_max);
@@ -316,6 +321,11 @@ export async function fetchClimatology(lat: number, lon: number): Promise<Climat
     timezone: "auto",
   });
   const data = await fetchJson<ForecastResponse>(`https://archive-api.open-meteo.com/v1/archive?${params}`, ARCHIVE_TIMEOUT_MS);
+  return parseClimatology(data);
+}
+
+/** Open-Meteo arşiv yanıtından (tek konum) iklim normalini çıkarır. */
+export function parseClimatology(data: ForecastResponse): Climatology {
   const tmax = nums(data.daily?.temperature_2m_max);
   const precip = nums(data.daily?.precipitation_sum);
   const et0 = nums(data.daily?.et0_fao_evapotranspiration);
