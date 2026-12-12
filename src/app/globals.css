@@ -413,3 +413,10 @@ html.dark .scan-line {
   background: transparent;
   padding: 0;
 }
+
+/* Tema değişirken tüm geçişler ve animasyon gecikmeleri kapanır (theme.tsx ekler/kaldırır). */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}

@@ -23,7 +23,11 @@ const Ctx = createContext<ThemeCtx>({ theme: "light", isDark: false, toggle: () 
 
 function apply(theme: Theme) {
   const root = document.documentElement;
+  // Geçiş anında tüm CSS geçişleri (renk/kenarlık animasyonları) kapatılır: öğeler aynı anda, gecikmesiz değişir.
+  root.classList.add("theme-switching");
   root.classList.toggle("dark", theme === "dark");
+  void root.offsetHeight;
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theme-switching")));
   root.style.colorScheme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
   meta?.setAttribute("content", theme === "dark" ? "#0B1120" : "#F8FAFC");

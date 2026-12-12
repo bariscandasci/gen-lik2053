@@ -94,6 +94,8 @@ function buildStyle(initial: Basemap): StyleSpecification {
   const vis = (b: Basemap) => ({ visibility: (initial === b ? "visible" : "none") as "visible" | "none" });
   return {
     version: 8,
+    // Boya/opaklık değişimleri anında uygulanır (varsayılan 300 ms geçiş, tema değişiminde gecikme gibi görünür).
+    transition: { duration: 0, delay: 0 },
     sources: {
       sat: {
         type: "raster",
@@ -112,9 +114,9 @@ function buildStyle(initial: Basemap): StyleSpecification {
     layers: [
       // Karolar yüklenemezse bile kalkanlar düz zeminde görünür kalır.
       { id: "bg", type: "background", paint: { "background-color": BG[initial] } },
-      { id: "sat", type: "raster", source: "sat", layout: vis("sat"), paint: { "raster-saturation": -0.12, "raster-contrast": 0.1, "raster-brightness-max": 0.9 } },
-      { id: "light", type: "raster", source: "light", layout: vis("light") },
-      { id: "dark", type: "raster", source: "dark", layout: vis("dark") },
+      { id: "sat", type: "raster", source: "sat", layout: vis("sat"), paint: { "raster-saturation": -0.12, "raster-contrast": 0.1, "raster-brightness-max": 0.9, "raster-fade-duration": 0 } },
+      { id: "light", type: "raster", source: "light", paint: { "raster-opacity": initial === "light" ? 1 : 0, "raster-fade-duration": 0 } },
+      { id: "dark", type: "raster", source: "dark", paint: { "raster-opacity": initial === "dark" ? 1 : 0, "raster-fade-duration": 0 } },
       {
         id: "hill",
         type: "hillshade",
@@ -356,10 +358,9 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    for (const id of ["sat", "labels", "light", "dark"] as const) {
-      const on = id === "labels" ? basemap === "sat" : id === basemap;
-      map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
-    }
+    // Açık/koyu altlık her zaman yüklü kalır (karolar önceden iner) ve yalnızca opaklıkla değişir: geçiş gecikmesiz.
+    for (const id of ["light", "dark"] as const) map.setPaintProperty(id, "raster-opacity", id === basemap ? 1 : 0);
+    for (const id of ["sat", "labels"] as const) map.setLayoutProperty(id, "visibility", basemap === "sat" ? "visible" : "none");
     map.setPaintProperty("bg", "background-color", BG[basemap]);
     map.setPaintProperty("hill", "hillshade-exaggeration", basemap === "sat" ? 0.3 : 0.18);
     const shadow = basemap === "light" ? "#64748b" : "#000000";
