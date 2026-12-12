@@ -92,11 +92,12 @@ export async function GET() {
 const modelUrl = (model: string) => `${GEMINI_BASE}/models/${encodeURIComponent(model)}:generateContent`;
 
 /** Anahtarın erişebildiği modeller arasından, generateContent destekleyen en yeni kararlı Flash modelini seçer. */
-async function discoverGeminiModel(key: string): Promise<string | null> {
+let geminiCandidates: string[] = [];
+async function discoverGeminiModels(key: string): Promise<string[]> {
   try {
     const res = await fetch(`${GEMINI_BASE}/models?pageSize=200`, { headers: { "x-goog-api-key": key }, cache: "no-store", signal: AbortSignal.timeout(8000) });
     const data = await res.json().catch(() => null);
-    if (!res.ok || !Array.isArray(data?.models)) return null;
+    if (!res.ok || !Array.isArray(data?.models)) return [];
     const candidates = (data.models as { name?: string; supportedGenerationMethods?: string[] }[])
       .filter((m) => m.name && m.supportedGenerationMethods?.includes("generateContent"))
       .map((m) => (m.name as string).replace(/^models\//, ""))
@@ -104,9 +105,9 @@ async function discoverGeminiModel(key: string): Promise<string | null> {
     const version = (n: string) => Number(n.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? 0);
     const rank = (n: string) => version(n) * 10 - (/lite/i.test(n) ? 1 : 0);
     candidates.sort((a, b) => rank(b) - rank(a));
-    return candidates[0] ?? null;
+    return candidates;
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -146,12 +147,27 @@ async function geminiCompletion(messages: ChatMessage[], payload: Record<string,
     if (res.status === 400) res = await call(geminiModel, false);
     if (res.status === 404 && !geminiModelResolved) {
       geminiModelResolved = true; // yalnızca bir kez keşfet
-      const found = await discoverGeminiModel(key);
+      geminiCandidates = await discoverGeminiModels(key);
+      const found = geminiCandidates[0];
       if (found && found !== geminiModel) {
         console.warn(`[bilge] Gemini modeli bulunamadı (${geminiModel}); ${found} kullanılacak`);
         geminiModel = found;
         res = await call(geminiModel, true);
         if (res.status === 400) res = await call(geminiModel, false);
+      }
+    }
+    // Model geçici olarak yoğun/kotada (503/429/500) ise listedeki diğer Flash modellerini sırayla dene.
+    if ([429, 500, 503].includes(res.status)) {
+      if (!geminiCandidates.length) geminiCandidates = await discoverGeminiModels(key);
+      for (const alt of geminiCandidates.filter((m) => m !== geminiModel).slice(0, 3)) {
+        let r2 = await call(alt, true);
+        if (r2.status === 400) r2 = await call(alt, false);
+        if (r2.ok) {
+          console.warn(`[bilge] Gemini ${res.status} (${geminiModel}); geçici olarak ${alt} kullanıldı`);
+          res = r2;
+          geminiModel = alt;
+          break;
+        }
       }
     }
     const data = await res.json().catch(() => null);
