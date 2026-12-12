@@ -1,4 +1,4 @@
-export type RiskKey = "heat" | "flood" | "drought" | "coastal";
+export type RiskKey = "heat" | "flood" | "drought" | "coastal" | "air";
 
 /** "year": Zaman Makinesi ile seçilen serbest yıl (1453–2053). Diğerleri hazır senaryo kısayollarıdır. */
 export type ScenarioKey = "2026" | "2053-crisis" | "2053-resilient" | "year";
@@ -38,6 +38,8 @@ export interface CityReference {
   subsidenceMmYr: number;
   urbanHeatIsland: number;
   imperviousness: number;
+  /** Hava kirliliği profili: PM2.5 veri setindeki il adı (null: Türkiye ortalaması). Eski önbelleklerde yoktur. */
+  air?: { province: string | null };
 }
 
 export interface PresetCity {

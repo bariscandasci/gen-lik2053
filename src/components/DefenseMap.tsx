@@ -8,7 +8,7 @@ import { TURKEY_BORDER } from "@/data/turkeyBorder";
 import { TURKEY_PROVINCES } from "@/data/turkeyProvinces";
 import { runSkyZoom, type CameraPhase } from "@/lib/cameraSequence";
 import { RISK_META, scoreBand } from "@/lib/climateEngine";
-import { layerBand, layerMetric, type ProvinceLayer } from "@/lib/provinceScores";
+import { layerBand, layerMetric, layerValueText, type ProvinceLayer } from "@/lib/provinceScores";
 import { sfxTick, sfxWhoosh } from "@/lib/sfx";
 import type { CityAnalysis, HotspotTarget, ScenarioKey } from "@/lib/types";
 
@@ -427,7 +427,7 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
       popup
         .setLngLat(e.lngLat)
         .setHTML(
-          `<div class="text-xs"><div class="font-bold">${escapeHtml(String(f.properties?.name))}</div><div style="color:color-mix(in srgb, ${color} var(--pop-mix), #000)">${escapeHtml(layerMetric(layerRef.current))} ${score}/100 · ${escapeHtml(String(f.properties?.label))}</div></div>`,
+          `<div class="text-xs"><div class="font-bold">${escapeHtml(String(f.properties?.name))}</div><div style="color:color-mix(in srgb, ${color} var(--pop-mix), #000)">${escapeHtml(layerMetric(layerRef.current))} ${escapeHtml(layerValueText(layerRef.current, score))} · ${escapeHtml(String(f.properties?.label))}</div></div>`,
         )
         .addTo(map);
     };

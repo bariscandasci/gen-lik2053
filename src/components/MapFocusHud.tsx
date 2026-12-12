@@ -1,15 +1,15 @@
 "use client";
 
-import { Activity, Check, FileText, Gauge, GitCompareArrows, Hourglass, Landmark, Layers, ListOrdered, Minimize2, Crosshair, Pause, Play, Share2, ShieldCheck, X } from "lucide-react";
+import { Activity, Check, FileText, Gauge, GitCompareArrows, Hourglass, Landmark, Layers, ListOrdered, Minimize2, Crosshair, Pause, Play, Share2, ShieldCheck, Wind, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import LayerPicker from "@/components/LayerPicker";
 import ThemeToggle from "@/components/ThemeToggle";
-import type { ProvinceLayer } from "@/lib/provinceScores";
+import { layerLegend, type ProvinceLayer } from "@/lib/provinceScores";
 import { useYearPlayer } from "@/lib/useYearPlayer";
 import { TODAY_YEAR, YEAR_MAX, YEAR_MIN, eraOf, scoreBand } from "@/lib/climateEngine";
 import type { CityAnalysis, PathKey, ScenarioKey } from "@/lib/types";
 
-export type DrawerKey = "provinces" | "xai" | "plan" | "budget" | "hotspot" | "timeline" | "compare";
+export type DrawerKey = "provinces" | "pm25" | "xai" | "plan" | "budget" | "hotspot" | "timeline" | "compare";
 
 interface Props {
   cities: CityAnalysis[];
@@ -31,6 +31,8 @@ interface Props {
   provinceLayer: ProvinceLayer;
   onLayerChange: (l: ProvinceLayer) => void;
   onToggleProvinces: () => void;
+  /** PM2.5 katmanı seçiliyken yıl/ay seçici. */
+  pm25Controls?: ReactNode;
   renderDrawer: (key: DrawerKey) => ReactNode;
 }
 
@@ -38,6 +40,7 @@ const QUICK_YEARS = [1453, 1900, 2000, TODAY_YEAR, 2035, YEAR_MAX];
 
 const DOCK: { key: DrawerKey; label: string; Icon: typeof Gauge }[] = [
   { key: "provinces", label: "İller", Icon: ListOrdered },
+  { key: "pm25", label: "Hava", Icon: Wind },
   { key: "xai", label: "XAI skor", Icon: Gauge },
   { key: "plan", label: "Plan", Icon: ShieldCheck },
   { key: "budget", label: "Bütçe", Icon: Landmark },
@@ -46,7 +49,7 @@ const DOCK: { key: DrawerKey; label: string; Icon: typeof Gauge }[] = [
   { key: "compare", label: "Karşılaştır", Icon: GitCompareArrows },
 ];
 
-const WIDE: DrawerKey[] = ["timeline", "compare"];
+const WIDE: DrawerKey[] = ["timeline", "compare", "pm25"];
 const hud = "bg-slate-950/85 backdrop-blur-md border border-slate-700/70 shadow-lg";
 
 /** Haritaya Odaklan modu: tam ekran harita üzerinde şeffaf kontrol katmanı (şehirler, zaman, dock, yan çekmece). */
@@ -194,21 +197,11 @@ export default function MapFocusHud(p: Props) {
           </div>
           <div className={`mt-2 ${p.showProvinces ? "" : "hidden"}`}>
             <LayerPicker value={p.provinceLayer} onChange={p.onLayerChange} compact />
+            {p.provinceLayer === "pm25" && <div className="mt-1.5">{p.pm25Controls}</div>}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
             <Activity className="h-3 w-3" />
-            {(p.provinceLayer === "score"
-              ? [
-                  { c: "#ef4444", l: "< 45 kritik" },
-                  { c: "#f59e0b", l: "45–70 baskı" },
-                  { c: "#10b981", l: "> 70 sağlam" },
-                ]
-              : [
-                  { c: "#ef4444", l: "> 55 yüksek risk" },
-                  { c: "#f59e0b", l: "30–55 orta" },
-                  { c: "#10b981", l: "< 30 düşük" },
-                ]
-            ).map((x) => (
+            {layerLegend(p.provinceLayer).map((x) => (
               <span key={x.l} className="flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full" style={{ background: x.c }} />
                 {x.l}
