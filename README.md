@@ -209,7 +209,24 @@ npm run test:watch
 | `provinceScores.test.ts` | İl katmanları ve 81 il tahmini |
 | `reportUrl.test.ts` | `/rapor` adresinin parametreleri (hazır şehir, özel nokta, `print`, `demo`) |
 
-`.github/workflows/ci.yml` her PR'da ve `main`'e push'ta `npm run typecheck`, `npm run lint`, `npm test` ve `npm run build` çalıştırır; biri başarısız olursa PR kırmızı olur. Veri dosyalarını (CSV → `src/data/*`) ya da skor formüllerini değiştirirsen testler ilgili sabitleri (dizi uzunlukları, ağırlıklar) yakalar.
+### Uçtan uca testler (Playwright)
+
+`e2e/` altındaki testler üretim derlemesini (`next start`) gerçek bir Chromium'da sürer; dış ağ (harita karoları, Open-Meteo, Supabase) kesilir ve uygulama `?demo=1` ile gömülü veriyle açılır, yani testler ağdan bağımsızdır.
+
+```bash
+npm run build
+npm run test:e2e
+```
+
+| Dosya | Kapsam |
+|---|---|
+| `app.spec.ts` | Varsayılan açık tema ve kalıcı koyu tema; 4 sekme ve adres güncellemesi; sekmeler arası durum korunumu; paylaşılan bağlantıyla açılış ve geçersiz parametreler; şehir/yıl/katman seçimi; arena 3→2→3 şehir; Bilge çekmecesi; Odak modu; PDF Rapor düğmesi; `/kaynaklar` |
+| `report.spec.ts` | `/rapor`: 6 bölüm, 4 tablo, grafikler; özel nokta; geçersiz parametreler; gerçek PDF üretimi; temadan bağımsız açık zemin |
+| `responsive.spec.ts` | Mobilde alt gezinti çubuğu ve yatay kaydırma olmaması |
+
+Chromium başka bir yoldaysa `E2E_CHROMIUM=/yol/chromium npm run test:e2e`. Kurulum: `npx playwright install chromium`. Bu testler CI'da birim testlerin ve derlemenin ardından çalışır; hata olursa rapor ve izler artifact olarak yüklenir.
+
+`.github/workflows/ci.yml` her PR'da ve `main`'e push'ta `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` ve `npm run test:e2e` çalıştırır; biri başarısız olursa PR kırmızı olur. Veri dosyalarını (CSV → `src/data/*`) ya da skor formüllerini değiştirirsen testler ilgili sabitleri (dizi uzunlukları, ağırlıklar) yakalar.
 
 ## Mimari ve klasör yapısı
 
