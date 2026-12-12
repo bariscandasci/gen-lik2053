@@ -3,6 +3,7 @@
 import { Cloud } from "lucide-react";
 import { useMemo } from "react";
 import { CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { carbonPriorities, CARBON_PRIORITY_SOURCES } from "@/lib/carbonPriorities";
 import { CARBON_END_YEAR, CITY_CARBON_INTENSITY, NATIONAL_CARBON_INTENSITY, TR_GHG, carbonSeries, cityEmissionsMt, trendSlope } from "@/data/carbon";
 import { SOURCE_BY_ID } from "@/data/sources";
 import type { SourceId } from "@/data/sources";
@@ -11,7 +12,7 @@ import { useChartColors } from "@/lib/theme";
 const f = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: 0 });
 
 /** Türkiye sera gazı emisyonu: 1990–2024 gözlem (TÜİK) ve 2053'e iki şematik çizgi. */
-export default function CarbonCard({ cityId, cityName, people, peopleBasis, planLowT, planHighT }: { cityId?: string; cityName: string; peopleBasis?: string; people: number | null; planLowT: number; planHighT: number }) {
+export default function CarbonCard({ cityId, cityName, people, peopleBasis, province, planLowT, planHighT }: { cityId?: string; cityName: string; peopleBasis?: string; province?: string | null; people: number | null; planLowT: number; planHighT: number }) {
   const cc = useChartColors();
   const rows = useMemo(() => carbonSeries(), []);
   const slope = trendSlope();
@@ -21,6 +22,7 @@ export default function CarbonCard({ cityId, cityName, people, peopleBasis, plan
   const city2024 = people ? cityEmissionsMt(people, last.mt) : null;
   const city2053 = people ? cityEmissionsMt(people, bau2053) : null;
   const intensity = cityId ? CITY_CARBON_INTENSITY[cityId] : undefined;
+  const priorities = carbonPriorities(province, cityId);
   const planMidT = (planLowT + planHighT) / 2;
   const planPct = city2024 && planMidT > 0 ? ((planMidT / 1e6) / city2024) * 100 : null;
   const tt = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: v < 10 ? 1 : 0 });
@@ -97,6 +99,31 @@ export default function CarbonCard({ cityId, cityName, people, peopleBasis, plan
           </ul>
           <p className="mt-1 text-[10px] text-slate-400">
             Bu tahmindir: il bazında resmî envanter yok, nüfus payı sanayi yoğun şehirlerde (ör. Karabük, Kocaeli) gerçek salımı eksik gösterir. Planın etkisi yalnızca ağaç tutumu, serin çatı ve küçük rüzgâr türbini için hesaplanır; sel, kuraklık, hava ve erken uyarı eylemlerinin karbon etkisi hesaplanmadı. Uyum eylemleri karbon çözümü değildir, karbon etkisi yan faydadır; asıl azaltım enerji, ulaşım ve sanayi dönüşümünden gelir.
+          </p>
+        </div>
+      )}
+      {priorities.length > 0 && (
+        <div className="mt-2 rounded-lg border border-emerald-400/25 bg-emerald-400/5 p-2 text-[11px] leading-relaxed text-slate-200">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-300">{cityName}: karbon azaltımında öncelikli alanlar</div>
+          <ol className="mt-1 list-decimal space-y-1 pl-4">
+            {priorities.map((p) => (
+              <li key={p.id}>
+                <b className="text-emerald-200">{p.title}.</b> <span className="text-slate-300">Neden: {p.why}</span>
+                <div className="text-[10px] text-slate-400">Yön: {p.direction}</div>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-1 text-[10px] text-slate-400">
+            Kural tabanlı sıralamadır (il profili: nüfus, ekonomik yapı, liman, rakım, rüzgâr); eşikler ekip varsayımıdır ve yapay zekâ kullanılmaz. Ne kadar ton azalacağı hesaplanmaz, çünkü il bazında kaynaklı sektör verisi yok. Türkiye&apos;de salımın yaklaşık %74&apos;ü enerji kaynaklıdır (TÜİK 2023), bu yüzden enerji, bina ve ulaşım hep ön plandadır. Kaynaklar:{" "}
+            {CARBON_PRIORITY_SOURCES.map((id, i) => (
+              <span key={id}>
+                {i > 0 && " · "}
+                <a href={SOURCE_BY_ID[id].url} target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline">
+                  {SOURCE_BY_ID[id].publisher}
+                </a>
+              </span>
+            ))}
+            .
           </p>
         </div>
       )}

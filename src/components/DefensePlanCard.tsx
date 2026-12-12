@@ -315,7 +315,7 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
 
       <PlanChecksCard checks={checks} />
 
-      <CarbonCard cityId={analysis.isPreset ? analysis.id : undefined} cityName={analysis.name} people={carbonPeople.people} peopleBasis={carbonPeople.basis} planLowT={planCarbon.lowT} planHighT={planCarbon.highT} />
+      <CarbonCard cityId={analysis.isPreset ? analysis.id : undefined} cityName={analysis.name} people={carbonPeople.people} peopleBasis={carbonPeople.basis} province={analysis.reference.air?.province ?? null} planLowT={planCarbon.lowT} planHighT={planCarbon.highT} />
 
       <LongTermCostCard costs={costs} />
 
