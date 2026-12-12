@@ -1,12 +1,12 @@
 "use client";
 
-import { Activity, GitCompareArrows, Hourglass, Landmark, Minimize2, Crosshair, ShieldCheck, FileText, Gauge, X } from "lucide-react";
+import { Activity, FileText, Gauge, GitCompareArrows, Hourglass, Landmark, Layers, ListOrdered, Minimize2, Crosshair, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import ThemeToggle from "@/components/ThemeToggle";
 import { TODAY_YEAR, YEAR_MAX, YEAR_MIN, eraOf, scoreBand } from "@/lib/climateEngine";
 import type { CityAnalysis, PathKey, ScenarioKey } from "@/lib/types";
 
-export type DrawerKey = "xai" | "plan" | "budget" | "hotspot" | "timeline" | "compare";
+export type DrawerKey = "provinces" | "xai" | "plan" | "budget" | "hotspot" | "timeline" | "compare";
 
 interface Props {
   cities: CityAnalysis[];
@@ -22,12 +22,15 @@ interface Props {
   onSelect: (id: string) => void;
   onProposal: () => void;
   onExit: () => void;
+  showProvinces: boolean;
+  onToggleProvinces: () => void;
   renderDrawer: (key: DrawerKey) => ReactNode;
 }
 
 const QUICK_YEARS = [1453, 1900, 2000, TODAY_YEAR, 2035, YEAR_MAX];
 
 const DOCK: { key: DrawerKey; label: string; Icon: typeof Gauge }[] = [
+  { key: "provinces", label: "İller", Icon: ListOrdered },
   { key: "xai", label: "XAI skor", Icon: Gauge },
   { key: "plan", label: "Plan", Icon: ShieldCheck },
   { key: "budget", label: "Bütçe", Icon: Landmark },
@@ -189,6 +192,16 @@ export default function MapFocusHud(p: Props) {
               <Icon className="h-3.5 w-3.5" /> {label}
             </button>
           ))}
+          <button
+            onClick={p.onToggleProvinces}
+            aria-pressed={p.showProvinces}
+            className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              p.showProvinces ? "text-emerald-300" : "text-slate-400 hover:text-white"
+            } hover:bg-slate-800/60`}
+            title="İl skor renklerini göster/gizle"
+          >
+            <Layers className="h-3.5 w-3.5" /> İl renkleri
+          </button>
           <button
             onClick={p.onProposal}
             className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/10"

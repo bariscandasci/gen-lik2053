@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Crosshair, FileText, Globe2, Landmark, Loader2, Maximize2, MapPin, MousePointerClick, RefreshCw, Satellite, ShieldCheck, Target, Wifi, WifiOff } from "lucide-react";
+import { Crosshair, FileText, Globe2, Landmark, Layers, Loader2, Maximize2, MapPin, MousePointerClick, RefreshCw, Satellite, ShieldCheck, Target, Wifi, WifiOff } from "lucide-react";
 import Header from "@/components/Header";
 import ResilienceScorePanel from "@/components/ResilienceScorePanel";
 import DefensePlanCard from "@/components/DefensePlanCard";
@@ -14,6 +14,8 @@ import ClimateTimeline from "@/components/ClimateTimeline";
 import ProposalModal from "@/components/ProposalModal";
 import MapSearch from "@/components/MapSearch";
 import MapFocusHud, { type DrawerKey } from "@/components/MapFocusHud";
+import ProvinceRanking from "@/components/ProvinceRanking";
+import { buildProvinceAnalyses, estimateAllProvinces, fetchProvinceInputs, provinceScoresFor, type ProvinceInputs } from "@/lib/provinceScores";
 import { BilgeAdvisor, BilgeBadge } from "@/components/BilgeUi";
 import CostEstimate from "@/components/CostEstimate";
 import Link from "next/link";
@@ -93,6 +95,8 @@ export default function CommandCenter() {
   const [demoMode, setDemoMode] = useState(false);
   const [satellite, setSatellite] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [showProvinces, setShowProvinces] = useState(true);
+  const [provinceInputs, setProvinceInputs] = useState<ProvinceInputs | null>(null);
   const [tab, setTab] = useState<"plan" | "budget">("plan");
   const { isDark } = useTheme();
   const demoRef = useRef(false);
@@ -182,6 +186,19 @@ export default function CommandCenter() {
   useEffect(() => {
     saveCachedAnalyses(analyses);
   }, [analyses]);
+
+  // İl koroplet verisi: önce anında tahmin, sonra (demo değilse) 81 il için toplu canlı veri.
+  useEffect(() => {
+    setProvinceInputs(estimateAllProvinces());
+    if (new URLSearchParams(window.location.search).get("demo") === "1") return;
+    let cancelled = false;
+    fetchProvinceInputs()
+      .then((data) => !cancelled && setProvinceInputs(data))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const toggleDemoMode = () => {
     const next = !demoRef.current;
@@ -279,6 +296,13 @@ export default function CommandCenter() {
     return list;
   }, [views]);
 
+  const provinceAnalyses = useMemo(() => (provinceInputs ? buildProvinceAnalyses(provinceInputs) : null), [provinceInputs]);
+  const provinceScores = useMemo(() => {
+    if (!provinceAnalyses) return null;
+    const overrides = Object.fromEntries(PRESET_CITIES.map((c) => [c.id, views[c.id].scenarios.year.score]));
+    return provinceScoresFor(provinceAnalyses, year, path, overrides);
+  }, [provinceAnalyses, views, year, path]);
+
   const selected = views[selectedId] ?? views[DEFAULT_CITY_ID];
   const liveCount = PRESET_CITIES.filter((c) => analyses[c.id].source === "live" || analyses[c.id].source === "partial").length;
   const anyLoading = Object.values(loading).some(Boolean);
@@ -311,6 +335,8 @@ export default function CommandCenter() {
 
   const renderDrawer = (key: DrawerKey) => {
     switch (key) {
+      case "provinces":
+        return <ProvinceRanking scores={provinceScores} inputs={provinceInputs} onPick={handlePlacePick} />;
       case "xai":
         return (
           <div className="flex flex-col gap-4">
@@ -367,6 +393,16 @@ export default function CommandCenter() {
                 title="Haritaya odaklan: tam ekran harita, üstünde şeffaf kontrol paneli"
               >
                 <Maximize2 className="h-3 w-3" /> Odak
+              </button>
+              <button
+                onClick={() => setShowProvinces((v) => !v)}
+                aria-pressed={showProvinces}
+                className={`flex items-center gap-1 rounded-md border px-2 py-1 transition ${
+                  showProvinces ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-300" : "border-slate-800 hover:border-slate-600 hover:text-white"
+                }`}
+                title="İl bazlı dayanıklılık skoru renkleri (koroplet)"
+              >
+                <Layers className="h-3 w-3" /> İl renkleri
               </button>
               <button
                 onClick={() => setSatellite((v) => !v)}
@@ -450,6 +486,8 @@ export default function CommandCenter() {
               onPhase={handlePhase}
               isDark={isDark}
               satellite={satellite}
+              provinceScores={provinceScores}
+              showProvinces={showProvinces}
             />
             <MapSearch
               cities={cityList}
@@ -473,6 +511,8 @@ export default function CommandCenter() {
                 onSelect={handleSelect}
                 onProposal={() => setShowProposal(true)}
                 onExit={() => setFocusMode(false)}
+                showProvinces={showProvinces}
+                onToggleProvinces={() => setShowProvinces((v) => !v)}
                 renderDrawer={renderDrawer}
               />
             )}
@@ -488,7 +528,7 @@ export default function CommandCenter() {
               )}
             </div>
             <div className={`pointer-events-none absolute bottom-3 left-3 z-[500] rounded-lg border border-slate-700/70 bg-slate-950/90 px-2.5 py-2 text-[10px] text-slate-300 shadow-sm ${focusMode ? "hidden" : ""}`}>
-              <div className="mb-1 font-semibold uppercase tracking-wider text-slate-400">Sur Kalkanı</div>
+              <div className="mb-1 font-semibold uppercase tracking-wider text-slate-400">Sur Kalkanı · il skoru</div>
               {[
                 { c: "#ef4444", l: "< 45 Kritik gedik" },
                 { c: "#f59e0b", l: "45–70 Baskı altında" },

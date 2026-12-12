@@ -1,0 +1,172 @@
+import { TR_PLACES } from "@/data/trPlaces";
+import { PRESET_CITIES } from "@/data/presetCities";
+import {
+  DEFAULT_BUDGET_M,
+  buildAnalysis,
+  estimateReference,
+  fetchJson,
+  nearestPreset,
+  parseClimatology,
+  parseForecast,
+  scoreForYear,
+  type ForecastResponse,
+} from "@/lib/climateEngine";
+import { foldTr } from "@/lib/search";
+import type { CityAnalysis, CityReference, ClimateIndicators, PathKey } from "@/lib/types";
+
+/** 81 il için koroplet girdisi: göstergeler + iklim normali + veri kaynağı. */
+export interface ProvinceInput {
+  indicators: ClimateIndicators;
+  reference: CityReference;
+  /** live: Open-Meteo canlı + arşiv · estimate: en yakın hazır şehre dayalı tahmin. */
+  source: "live" | "estimate";
+}
+
+export type ProvinceInputs = Record<string, ProvinceInput>;
+
+export interface ProvinceSite {
+  name: string;
+  lat: number;
+  lon: number;
+}
+
+export const PROVINCE_SITES: ProvinceSite[] = TR_PLACES.filter((p) => p.kind === "province").map((p) => ({ name: p.name, lat: p.lat, lon: p.lon }));
+
+/** Hazır (canlı analizli) şehirlerin il adı eşleşmesi: koroplet bu illerde şehir skorunu kullanır. */
+export const PRESET_PROVINCE: Record<string, string> = Object.fromEntries(
+  PRESET_CITIES.map((c) => [foldTr(c.shortName.split(" ")[0]), c.id]),
+);
+export const presetIdForProvince = (name: string): string | undefined => PRESET_PROVINCE[foldTr(name)];
+
+const CACHE_KEY = "surhatti-provinces-v1";
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const CHUNK = 27;
+
+const chunks = <T,>(arr: T[], n: number): T[][] => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
+const asArray = <T,>(v: T | T[]): T[] => (Array.isArray(v) ? v : [v]);
+
+/** Ağ yoksa: en yakın hazır şehrin yedek göstergeleri + şeffaf iklim normali tahmini. */
+function estimateInput(site: ProvinceSite): ProvinceInput {
+  const near = nearestPreset(site.lat, site.lon).city;
+  const indicators = near.fallback;
+  return { indicators, reference: estimateReference(site.lat, indicators, false, near.reference), source: "estimate" };
+}
+
+export function estimateAllProvinces(): ProvinceInputs {
+  return Object.fromEntries(PROVINCE_SITES.map((s) => [s.name, estimateInput(s)]));
+}
+
+function loadCache(): ProvinceInputs | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const { t, data } = JSON.parse(raw) as { t: number; data: ProvinceInputs };
+    if (Date.now() - t > CACHE_TTL_MS || Object.keys(data).length < PROVINCE_SITES.length) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function saveCache(data: ProvinceInputs) {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), data }));
+  } catch {
+    /* kota dolu: önbelleksiz devam */
+  }
+}
+
+/**
+ * 81 il merkezi için Open-Meteo'yu TOPLU sorgular (forecast + arşiv, 27'şerli 3 grup). Kısmen başarısız olan
+ * iller tahminle tamamlanır; böylece harita her koşulda 81 ili boyar. Sonuç 6 saat önbelleğe alınır.
+ */
+export async function fetchProvinceInputs(): Promise<ProvinceInputs> {
+  const cached = loadCache();
+  if (cached) return cached;
+
+  const result: ProvinceInputs = {};
+  const groups = chunks(PROVINCE_SITES, CHUNK);
+  const year = new Date().getFullYear() - 1;
+
+  await Promise.all(
+    groups.map(async (group) => {
+      const lat = group.map((g) => g.lat.toFixed(3)).join(",");
+      const lon = group.map((g) => g.lon.toFixed(3)).join(",");
+      const [fcRes, clRes] = await Promise.allSettled([
+        fetchJson<ForecastResponse | ForecastResponse[]>(
+          `https://api.open-meteo.com/v1/forecast?${new URLSearchParams({
+            latitude: lat,
+            longitude: lon,
+            current: "temperature_2m,relative_humidity_2m,wind_speed_10m",
+            daily: "temperature_2m_max,precipitation_sum,wind_speed_10m_max,et0_fao_evapotranspiration",
+            past_days: "30",
+            forecast_days: "7",
+            timezone: "auto",
+          })}`,
+          20000,
+        ),
+        fetchJson<ForecastResponse | ForecastResponse[]>(
+          `https://archive-api.open-meteo.com/v1/archive?${new URLSearchParams({
+            latitude: lat,
+            longitude: lon,
+            start_date: `${year}-01-01`,
+            end_date: `${year}-12-31`,
+            daily: "temperature_2m_max,precipitation_sum,et0_fao_evapotranspiration",
+            timezone: "auto",
+          })}`,
+          30000,
+        ),
+      ]);
+      const fc = fcRes.status === "fulfilled" ? asArray(fcRes.value) : [];
+      const cl = clRes.status === "fulfilled" ? asArray(clRes.value) : [];
+
+      group.forEach((site, i) => {
+        try {
+          const parsed = parseForecast(fc[i] ?? {});
+          const indicators: ClimateIndicators = { ...parsed.indicators, elevation: Math.round(parsed.modelElevation ?? 0) };
+          let clim;
+          try {
+            clim = parseClimatology(cl[i] ?? {});
+          } catch {
+            clim = undefined;
+          }
+          const near = nearestPreset(site.lat, site.lon).city;
+          result[site.name] = { indicators, reference: estimateReference(site.lat, indicators, true, near.reference, clim), source: "live" };
+        } catch {
+          result[site.name] = estimateInput(site);
+        }
+      });
+    }),
+  );
+
+  // Hiç canlı il yoksa önbelleğe yazma (ağ hatası kalıcılaşmasın).
+  if (Object.values(result).some((r) => r.source === "live")) saveCache(result);
+  return result;
+}
+
+/** Giriş verisinden il analizlerini kurar (bütçe: varsayılan; koroplet yıl/yol ile hesaplanır). */
+export function buildProvinceAnalyses(inputs: ProvinceInputs): Record<string, CityAnalysis> {
+  const out: Record<string, CityAnalysis> = {};
+  for (const site of PROVINCE_SITES) {
+    const input = inputs[site.name] ?? estimateInput(site);
+    out[site.name] = buildAnalysis(
+      { lat: site.lat, lon: site.lon, label: site.name },
+      input.indicators,
+      input.source === "live" ? "live" : "fallback",
+      input.source === "live" ? "Open-Meteo canlı + arşiv normali" : "Tahmin · en yakın hazır şehre göre",
+      input.reference,
+      DEFAULT_BUDGET_M,
+    );
+  }
+  return out;
+}
+
+/** Seçili yıl ve yol için il → skor. `overrides`: hazır şehirlerin canlı analiz skoru (tutarlılık için önceliklidir). */
+export function provinceScoresFor(analyses: Record<string, CityAnalysis>, year: number, path: PathKey, overrides: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [name, a] of Object.entries(analyses)) {
+    const id = presetIdForProvince(name);
+    out[name] = id && overrides[id] !== undefined ? overrides[id] : scoreForYear(a, year, path).score;
+  }
+  return out;
+}
