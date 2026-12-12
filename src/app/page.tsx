@@ -73,7 +73,7 @@ const MISSION_CARDS = [
     cls: "border-emerald-400/30 text-emerald-200",
   },
   {
-    tag: "COP31",
+    tag: "Yeşil YZ",
     title: "Antalya Yapay Zekâ Taahhüdü",
     text: "Düşük su ve enerji ayak izli Yeşil YZ: LLM yerine açıklanabilir hafif hibrit motor.",
     cls: "border-sky-400/30 text-sky-200",
@@ -724,7 +724,7 @@ function CommandCenter() {
             onClick={() => setShowProposal(true)}
             className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-500/10 px-4 py-2 text-sm font-bold text-emerald-300 transition hover:bg-emerald-500/20"
           >
-            <FileText className="h-4 w-4" /> COP31 Teklif Özeti Oluştur
+            <FileText className="h-4 w-4" /> Proje Teklif Özeti Oluştur
           </button>
         </div>
         <div className="tab-body p-4 sm:p-5" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
@@ -761,7 +761,7 @@ function CommandCenter() {
         <a className="text-emerald-400 hover:underline" href="https://open-meteo.com" target="_blank" rel="noreferrer">
           Open-Meteo
         </a>{" "}
-        · Sıcaklık: ERA5 · Kuraklık: CHIRPS SPI-12 · Sel: il bazlı kayıtlar · Hava: PM2.5 il verisi · Harita: Esri · Arazi: AWS / Mapzen · BM SKH 11 & 13 · COP31 Antalya ·{" "}
+        · Sıcaklık: ERA5 · Kuraklık: CHIRPS SPI-12 · Sel: il bazlı kayıtlar · Hava: PM2.5 il verisi · Harita: Esri · Arazi: AWS / Mapzen · BM SKH 11 & 13 · İlham: COP31 Antalya ·{" "}
         <Link href="/kaynaklar" className="font-semibold text-emerald-400 hover:underline">
           Tüm kaynaklar ve varsayımlar →
         </Link>

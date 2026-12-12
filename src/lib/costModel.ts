@@ -5,10 +5,10 @@ import type { CityAnalysis, HotspotTarget, RiskKey } from "@/lib/types";
 /**
  * Önlem başına UYGULAMA MALİYETİ tahmini — tamamen kural/tablo tabanlı, YZ rakam üretmez.
  *
- * Kapsam, COP31 fon payından geri hesaplanmaz. Önce mikro bölge kaydındaki fiziksel büyüklük
+ * Kapsam, bütçe payından geri hesaplanmaz. Önce mikro bölge kaydındaki fiziksel büyüklük
  * okunur (km², km, m³, ağaç, nüfus). Kayıtta yoksa şehrin kendi iklim göstergelerine,
  * İstanbul'daki kayıtlı örneklere oranlanan bir formül uygulanır. Tutar = kapsam × birim fiyat
- * × maliyet endeksi. COP31 fon payı (`allocatedM`) ayrıdır; kaydırıcıdaki bütçenin o eyleme
+ * × maliyet endeksi. Bütçe payı (`allocatedM`) ayrıdır; kaydırıcıdaki bütçenin o eyleme
  * düşen dilimidir.
  *
  * Birim maliyetler uluslararası referans fiyatlardır (İstanbul = 1.0 endeksi, USD, 2010–2025 karışık yıllar).
@@ -134,7 +134,7 @@ export const COST_ITEMS: Record<string, CostItem> = {
 export interface CostLine {
   item: CostItem;
   title: string;
-  /** COP31 fonundan bu eyleme ayrılan pay (M$). Tahmini maliyet değildir. */
+  /** Proje bütçesinden bu eyleme ayrılan pay (M$). Tahmini maliyet değildir. */
   allocatedM: number;
   /** Kapsam, `item.unit` cinsinden (ör. "bin ağaç"). */
   scope: number;
@@ -159,7 +159,7 @@ export interface CostEstimate {
   totalBaseM: number;
   totalHighM: number;
   totalOpexM: number;
-  /** Kaydırıcıdaki COP31 fonu (M$). */
+  /** Kaydırıcıdaki proje bütçesi (M$). */
   fundM: number;
 }
 

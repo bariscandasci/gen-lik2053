@@ -43,7 +43,7 @@ function buildPlainText(
   const sc = a.scenarios["2053-crisis"].score;
   const sr = a.scenarios["2053-resilient"].score;
   const lines = [
-    "COP31 İKLİM UYUM FONU – TEKLİF ÖZETİ",
+    "İKLİM UYUM PROJESİ – TEKLİF ÖZETİ",
     `SurHattı 2053 · Referans: ${referenceNo(a)} · Tarih: ${date}`,
     "",
     `Başvuran şehir: ${a.name} (${a.country})`,
@@ -51,7 +51,7 @@ function buildPlainText(
     "",
     "1. YÖNETİCİ ÖZETİ",
     ...(aiSummary ? [aiSummary, "(Bilge-9B · TÜBİTAK BİLGEM, yerelde üretilmiş YZ taslağı)", ""] : []),
-    `${a.name} için 2026 Dayanıklılık Skoru ${s0}/100 (${scoreBand(s0).label}). Önlem alınmazsa 2053 skoru ${sc}; ${f.budgetM} M$'lık COP31 uyum paketi ve Net Sıfır yolu ile ${sr}. Önlenen hasar ${n(f.avoidedDamageM)} M$ (1$ = ${n(f.roi, 1)}$ koruma).`,
+    `${a.name} için 2026 Dayanıklılık Skoru ${s0}/100 (${scoreBand(s0).label}). Önlem alınmazsa 2053 skoru ${sc}; ${f.budgetM} M$'lık uyum paketi ve Net Sıfır yolu ile ${sr}. Önlenen hasar ${n(f.avoidedDamageM)} M$ (1$ = ${n(f.roi, 1)}$ koruma).`,
     "",
     "2. MEVCUT RİSK PROFİLİ (2026)",
     ...(Object.keys(RISK_META) as (keyof typeof RISK_META)[]).map((k) => `- ${RISK_META[k].label}: ${n(a.scenarios["2026"].risks[k].value)}/100`),
@@ -74,10 +74,10 @@ function buildPlainText(
     `- 2026–2053 önlenen afet hasarı: ${n(f.avoidedDamageM)} M$ · ROI ${n(f.roi, 1)}x`,
     `- Yıllık tutulan su: ${n(f.waterM3PerYear)} m³ · Yıllık emilen/önlenen karbon: ${n(f.co2TPerYear)} t CO₂`,
     "",
-    "7. SKH VE COP31 UYUMU",
+    "7. SKH VE YEŞİL YZ UYUMU",
     "- SKH 11: 11.5 afet kayıplarının azaltılması, 11.6 kaynak verimliliği, 11.7 yeşil alan, 11.b entegre risk planı",
     "- SKH 13: 13.1 dirençlilik ve uyum kapasitesi, 13.2 politika entegrasyonu, 13.3 erken uyarı",
-    "- COP31 Antalya YZ Taahhüdü: düşük su ve enerji ayak izli açıklanabilir YZ",
+    "- Yeşil YZ (COP31 Antalya YZ Taahhüdü'nden esinlenildi): düşük su ve enerji ayak izli açıklanabilir YZ",
     "",
     "8. YEŞİL YZ METRİKLERİ",
     `- Bu analiz: ${n(per.waterSavedMl, 1)} ml su, ${n(per.energySavedWh, 2)} Wh enerji tasarrufu (büyük LLM'e göre)`,
@@ -279,7 +279,7 @@ export default function ProposalModal({ analysis: a, history, summary, green, pe
 
         <header className="pr-56">
           <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-300">
-            <FileText className="h-3.5 w-3.5" /> COP31 İklim Uyum Fonu · Teklif Özeti
+            <FileText className="h-3.5 w-3.5" /> İklim Uyum Projesi · Teklif Özeti
           </div>
           <h2 id="proposal-title" className="mt-1 text-2xl font-black text-white">
             {a.flag} {a.name} İklim Dayanıklılık Yatırım Programı
@@ -320,7 +320,7 @@ export default function ProposalModal({ analysis: a, history, summary, green, pe
             )}
             <p className="leading-relaxed">
               {a.name} bugün <b className="text-white">{s0}/100</b> dayanıklılık skoruyla &quot;{scoreBand(s0).label}&quot; bandındadır. Önlem alınmazsa (SSP5-8.5) skor
-              2053&apos;te <b className="text-red-300">{sc}</b> seviyesine düşer. Talep edilen <b className="text-white">{f.budgetM} milyon $</b>&apos;lık COP31 uyum paketi Net Sıfır
+              2053&apos;te <b className="text-red-300">{sc}</b> seviyesine düşer. Talep edilen <b className="text-white">{f.budgetM} milyon $</b>&apos;lık uyum paketi Net Sıfır
               yoluyla birlikte skoru <b className="text-emerald-300">{sr}</b>&apos;e taşır ve 2053&apos;e kadar <b className="text-white">{n(f.avoidedDamageM)} milyon $</b> afet
               hasarını önler.
             </p>
@@ -428,7 +428,7 @@ export default function ProposalModal({ analysis: a, history, summary, green, pe
             </div>
           </Section>
 
-          <Section no={7} title="SKH ve COP31 Uyumu">
+          <Section no={7} title="SKH ve Yeşil YZ Uyumu">
             <ul className="space-y-1 text-xs">
               <li>
                 <b className="text-amber-200">SKH 11:</b> 11.5 afet kayıplarının azaltılması · 11.6 kaynak verimliliği · 11.7 yeşil alan · 11.b entegre risk planı
@@ -437,7 +437,7 @@ export default function ProposalModal({ analysis: a, history, summary, green, pe
                 <b className="text-emerald-200">SKH 13:</b> 13.1 dirençlilik ve uyum kapasitesi · 13.2 politika entegrasyonu · 13.3 erken uyarı
               </li>
               <li>
-                <b className="text-sky-200">COP31 Antalya YZ Taahhüdü:</b> düşük su ve enerji ayak izli, açıklanabilir yapay zekâ
+                <b className="text-sky-200">Yeşil YZ (COP31 Antalya YZ Taahhüdü&apos;nden esinlenildi):</b> düşük su ve enerji ayak izli, açıklanabilir yapay zekâ
               </li>
             </ul>
           </Section>

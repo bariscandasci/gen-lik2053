@@ -17,35 +17,37 @@
 5. [Dayanıklılık skoru formülü (XAI)](#dayanıklılık-skoru-formülü-xai)
 6. [2053 senaryoları](#2053-senaryoları)
 7. [YZ Savunma Planı üreteci](#yz-savunma-planı-üreteci)
-8. [COP31 İklim Uyum Bütçesi ve ROI motoru](#cop31-iklim-uyum-bütçesi-ve-roi-motoru)
+8. [İklim Uyum Proje Bütçesi ve ROI motoru](#iklim-uyum-proje-bütçesi-ve-roi-motoru)
 9. [Nokta atışı mikro bölge hedefleme](#nokta-atışı-mikro-bölge-hedefleme)
 10. [600 Yıllık Zaman İkizi (1453–2053)](#600-yıllık-zaman-ikizi-14532053)
-11. [COP31 Uyum Fonu Teklif Özeti](#cop31-uyum-fonu-teklif-özeti)
+11. [Proje Teklif Özeti](#proje-teklif-özeti)
 12. [Yeşil YZ ve su ayak izi sayacı](#yeşil-yz-ve-su-ayak-izi-sayacı)
-13. [SKH 11, SKH 13 ve COP31 uyumu](#skh-11-skh-13-ve-cop31-uyumu)
+13. [SKH 11, SKH 13 ve Yeşil YZ uyumu](#skh-11-skh-13-ve-yeşil-yz-uyumu)
 14. [Sınırlamalar ve yol haritası](#sınırlamalar-ve-yol-haritası)
 
 ---
 
 ## Ne yapar?
 
-Tek ekranlık bir **Komuta Merkezi**, iklim riskini ölçmekten bunu bir **COP31 İklim Uyum Finansmanı** teklifine dönüştürmeye kadar tüm akışı kapsar:
+> **Not:** SurHattı 2053, COP31 Antalya'dan esinlenmiştir; ancak amaç tek bir organizasyon değil, Türkiye'nin iklim geleceği için şehirlere karar desteği sunmaktır.
+
+Tek ekranlık bir **Komuta Merkezi**, iklim riskini ölçmekten bunu bir **İklim Uyum Finansmanı** teklifine dönüştürmeye kadar tüm akışı kapsar:
 
 | Modül | İçerik |
 | --- | --- |
-| **Üst Kontrol Barı** | Logo, **1453 / 2026 / 2053 dönem seçici**, Yeşil YZ / COP31 rozeti (tıklayınca su/enerji tasarruf sayacı) ve açık/koyu tema düğmesi |
+| **Üst Kontrol Barı** | Logo, **1453 / 2026 / 2053 dönem seçici**, Yeşil YZ rozeti (tıklayınca su/enerji tasarruf sayacı) ve açık/koyu tema düğmesi |
 | **Türkiye İklim Savunma Haritası** | MapLibre 3D arazi + açık/koyu/uydu altlık, Türkiye odaklı kamera (`maxBounds`) ve Türkiye dışını soluklaştıran maske, şehir geçişlerinde GTA V tarzı **Sky-Zoom**, 8 hazır şehir, **haritada herhangi bir noktaya tıklayarak anlık analiz**, skora göre renk değiştiren ve nabız atan **Sur Kalkanı** çemberleri; yakınlaştırınca mikro bölge pinleri |
 | **İl Bazlı Koroplet** | 81 il, dayanıklılık skoruna göre kırmızı/turuncu/yeşil boyanır; yıl kaydırıcısı ve senaryo seçimiyle anında değişir, il sıralaması çekmecesi (bkz. [Koroplet](#il-bazlı-koroplet-81-il)) |
 | **Odak Modu** | Tek tıkla tam ekran harita; üstte şehir seçici, altta zaman paneli ve dock (İller, XAI skor, Plan, Bütçe, Mikro bölge, 600 Yıl, Karşılaştır, Teklif), yan çekmece panelleri · `Esc` ile çıkış |
 | **Açık / Koyu Tema** | İlk açılış her zaman açık mod; sağ üstteki Güneş/Ay düğmesiyle koyu moda geçilir ve tercih `localStorage` (`surhatti-theme`) içinde kalıcıdır. Harita altlığı da temaya uyar |
 | **Paylaşılabilir URL** | Şehir/nokta, yıl, senaryo, bütçe ve görünüm adrese yazılır; **Paylaş** düğmesi bağlantıyı kopyalar (bkz. [Paylaşılabilir URL](#paylaşılabilir-url)) |
 | **Harita Arama Çubuğu** | 81 il + öne çıkan ilçeler ve hazır şehirler üzerinde **çevrimdışı arama** (aksan duyarsız: "gumushane" → Gümüşhane); seçince harita oraya uçar ve merkez noktasını anlık analiz eder · `/` kısayolu |
-| **XAI Skor Motoru + Savunma Planı** | 0–100 Dayanıklılık Skoru, 5 alt riskin (sıcak, sel, kuraklık, rüzgar, **hava kirliliği**) ağırlıklı katkısı, iklim normali/canlı sinyal ayrıştırması, tarihsel ilhamlı 3 maddelik eylem planı, SKH/COP31 etiketleri, maddelerin puan katkısı ve fon tutarı |
-| **COP31 İklim Uyum Bütçesi** | **$10M – $150M** kaydırıcı, YZ bütçe optimizatörü, canlı **önlenen hasar / ROI (1$ = X$)**, yıllık su (m³) ve CO₂ (t) etkisi, kazanılan dayanıklılık puanı |
+| **XAI Skor Motoru + Savunma Planı** | 0–100 Dayanıklılık Skoru, 5 alt riskin (sıcak, sel, kuraklık, rüzgar, **hava kirliliği**) ağırlıklı katkısı, iklim normali/canlı sinyal ayrıştırması, tarihsel ilhamlı 3 maddelik eylem planı, SKH/Yeşil YZ etiketleri, maddelerin puan katkısı ve bütçe tutarı |
+| **İklim Uyum Proje Bütçesi** | **$10M – $150M** kaydırıcı, YZ bütçe optimizatörü, canlı **önlenen hasar / ROI (1$ = X$)**, yıllık su (m³) ve CO₂ (t) etkisi, kazanılan dayanıklılık puanı |
 | **Nokta Atışı Mikro Bölge Hedefleme** | Her şehrin en kritik 3 mikro bölgesi, bölgeye özgü mühendislik müdahalesi, Faz-1 bütçe payı ve "Haritada göster" |
-| **600 Yıllık İklim & Dayanıklılık Eğrisi** | 1453–2053: tarihsel dönem (Küçük Buz Çağı, afetler, vakıf su altyapısı), 1940–2025 **ERA5 gözlemi** ve 2026–2053 SSP5-8.5 / SurHattı+COP31 projeksiyonu |
+| **600 Yıllık İklim & Dayanıklılık Eğrisi** | 1453–2053: tarihsel dönem (Küçük Buz Çağı, afetler, vakıf su altyapısı), 1940–2025 **ERA5 gözlemi** ve 2026–2053 SSP5-8.5 / SurHattı Planı projeksiyonu |
 | **Şehir Karşılaştırma Arenası** | İki şehir (varsayılan **İstanbul vs. Ankara**) için 5 eksenli **Radar Grafiği** ve 2026 → 2053 **Dayanıklılık Projeksiyon Eğrisi** |
-| **COP31 Uyum Fonu Teklif Özeti** | Tek tıkla kurumsal fizibilite özeti; panoya kopyalanabilir ve yazdırılabilir / PDF |
+| **Proje Teklif Özeti** | Tek tıkla kurumsal fizibilite özeti; panoya kopyalanabilir ve yazdırılabilir / PDF |
 
 Senaryo anahtarı veya bütçe değiştiğinde skorlar, harita kalkan renkleri, plan, ROI, mikro bölge bütçeleri, zaman ikizi ve karşılaştırma grafikleri anında güncellenir. Bütçe değişimi yeni API çağrısı yapmaz; aynı veri üzerinde tarayıcıda yeniden hesaplanır.
 
@@ -124,7 +126,7 @@ Durum `history.replaceState` ile adrese yazılır ve açılışta okunur; yalnı
 | `city` | Hazır şehir kimliği (`istanbul`, `antalya`, `karabuk`, `ankara`, `izmir`, `trabzon`, `konya`, `hatay`) |
 | `pt`, `label` | Haritadan seçilen nokta / il / ilçe: `pt=40.1234,30.5000&label=Bolu` |
 | `year`, `path` | Zaman Makinesi yılı (1453–2053) ve `crisis` / `resilient` yolu |
-| `budget` | COP31 bütçesi (10–150 M$) |
+| `budget` | Proje bütçesi (10–150 M$) |
 | `layer`, `py`, `pm`, `pp` | Harita katmanı (`heat`, `flood`, `drought`, `wind`, `air`, `pm25`); PM2.5 için yıl (2013–2026), ay (1–12; yoksa yıllık ortalama) ve il |
 | `view=focus`, `sat=1`, `prov=0`, `tab=budget` | Odak modu · uydu · il renkleri kapalı · bütçe sekmesi |
 
@@ -159,7 +161,7 @@ Next.js tarafında `/api/bilge` rotası anahtarı tarayıcıya göstermeden yere
 - `GET /api/bilge`: sunucu durumu (`ready`, `offline`, `not-configured`).
 - `POST /api/bilge`: `{"messages":[{"role":"user","content":"..."}],"max_tokens":400}` gövdesiyle sohbet isteği. Yanıt `{content, finishReason, usage}` biçimindedir. Gövdeye `"stream": true` eklenirse yanıt, model ürettikçe gelen düz metin akışıdır (`text/plain`). Tarayıcı isteği iptal ederse sunucu üretimi durdurur.
 
-**Uygulamada kullanımı:** COP31 Uyum Fonu Teklif Özeti penceresinde, Bilge çalışıyorsa **"Bilge ile Yönetici Özeti Yaz"** düğmesi görünür. Motorun hesapladığı rakamlar (skorlar, en yüksek riskler, bütçe kalemleri, ROI, mikro bölgeler, 600 yıllık trend) hazır bir istemle Bilge'ye verilir (`src/lib/bilgePrompt.ts`). Bilge bunlardan iki paragraflık resmî bir Türkçe yönetici özeti yazar. Metin geldikçe ekranda belirir, istenirse durdurulabilir; tamamlanan metin panoya kopyalanan ve yazdırılan teklife eklenir. Bilge kapalıysa düğme "Bilge çevrimdışı" olarak pasifleşir. Model yalnızca onu çalıştıran bilgisayardadır. Railway'deki site bu `localhost` adresine erişemez; orada Strateji Danışmanı `GEMINI_API_KEY` ile yanıt verir.
+**Uygulamada kullanımı:** Proje Teklif Özeti penceresinde, Bilge çalışıyorsa **"Bilge ile Yönetici Özeti Yaz"** düğmesi görünür. Motorun hesapladığı rakamlar (skorlar, en yüksek riskler, bütçe kalemleri, ROI, mikro bölgeler, 600 yıllık trend) hazır bir istemle Bilge'ye verilir (`src/lib/bilgePrompt.ts`). Bilge bunlardan iki paragraflık resmî bir Türkçe yönetici özeti yazar. Metin geldikçe ekranda belirir, istenirse durdurulabilir; tamamlanan metin panoya kopyalanan ve yazdırılan teklife eklenir. Bilge kapalıysa düğme "Bilge çevrimdışı" olarak pasifleşir. Model yalnızca onu çalıştıran bilgisayardadır. Railway'deki site bu `localhost` adresine erişemez; orada Strateji Danışmanı `GEMINI_API_KEY` ile yanıt verir.
 
 `server.py` güncellendiğinde yeni sürümü model klasörüne kopyalamak için kurulumu atlayarak betiği yeniden çalıştırın: `powershell -ExecutionPolicy Bypass -File .\local-ai\bilge-9b\setup-windows.ps1 -SkipInstall`.
 
@@ -196,11 +198,11 @@ src/
 │   ├── DefenseMap.tsx          # MapLibre altlıklar + 3D arazi, Türkiye maskesi, koroplet, Sur Kalkanı, Sky-Zoom
 │   ├── map/TransitionHud.tsx   # Geçiş katmanı: vinyet, kilitlenme çerçevesi, telemetri, SES düğmesi
 │   ├── ResilienceScorePanel.tsx# XAI skor göstergesi, formül ve alt risk ayrıştırması
-│   ├── DefensePlanCard.tsx     # YZ Savunma Planı, SKH/COP31 eşleşmeleri, eylem başına fon
-│   ├── BudgetOptimizer.tsx     # COP31 bütçe kaydırıcısı, YZ dağıtımı, ROI / su / CO₂ kartları
+│   ├── DefensePlanCard.tsx     # YZ Savunma Planı, SKH/Yeşil YZ eşleşmeleri, eylem başına fon
+│   ├── BudgetOptimizer.tsx     # bütçe kaydırıcısı, YZ dağıtımı, ROI / su / CO₂ kartları
 │   ├── HotspotTargets.tsx      # En kritik 3 mikro bölge ve mühendislik müdahaleleri
 │   ├── ClimateTimeline.tsx     # 600 yıllık iklim & dayanıklılık eğrisi (1453–2053)
-│   ├── ProposalModal.tsx       # COP31 Uyum Fonu Teklif Özeti: kopyala / yazdır
+│   ├── ProposalModal.tsx       # Proje Teklif Özeti: kopyala / yazdır
 │   ├── ComparisonArena.tsx     # VS modu: radar + 2026→2053 projeksiyon
 │   └── AnimatedNumber.tsx      # Sayaç animasyonu
 ├── data/
@@ -423,7 +425,7 @@ Dirençli senaryo skoru şeffaf biçimde toplanır:
 Dirençli 2053 = Kriz 2053 + Net Sıfır katkısı + Eylem₁ + Eylem₂ + Eylem₃
 ```
 
-Eylem katkıları seçilen COP31 bütçesine bağlıdır. Örnek, İstanbul ve varsayılan 60 M$ bütçe: `Kriz 49 + Net Sıfır 9 + Eylemler 14 = 72`
+Eylem katkıları seçilen proje bütçesine bağlıdır. Örnek, İstanbul ve varsayılan 60 M$ bütçe: `Kriz 49 + Net Sıfır 9 + Eylemler 14 = 72`
 
 Projeksiyon eğrisi 2026 ile 2053 arasında 3 yıllık adımlarla çizilir. Her yıl için iklim değişkenleri (sıcaklık, yağış, deniz seviyesi vb.) bugünden senaryo uç değerine `t^1,3` ile hızlanarak ilerler. Plan yolunda eylemlerin etkisi ayrıca erken yatırımla hızla artar (`1 − (1 − t)²`) ve 2053'te tam olur.
 
@@ -441,7 +443,7 @@ Projeksiyon eğrisi 2026 ile 2053 arasında 3 yıllık adımlarla çizilir. Her 
 | Nüfus ve geçirimsiz yüzey | Dünya nüfusu çapalarından türetilen maruziyet, su stresi ve kentleşme katsayıları |
 | Yer çökmesi | Yalnızca son ~56 yılda (≈1970 sonrası) birikmiş sayılır |
 
-Çapalar literatürdeki eğilimlerin yuvarlanmış hâlidir; 1850 öncesi belirsizlik yüksektir ve arayüzde bu şekilde etiketlenir. 2026 ve 2053 uçları hazır senaryo skorlarıyla (seçili COP31 bütçesi dahil) birebir aynıdır.
+Çapalar literatürdeki eğilimlerin yuvarlanmış hâlidir; 1850 öncesi belirsizlik yüksektir ve arayüzde bu şekilde etiketlenir. 2026 ve 2053 uçları hazır senaryo skorlarıyla (seçili proje bütçesi dahil) birebir aynıdır.
 
 Aşağıdaki **600 Yıllık İklim & Dayanıklılık Eğrisi** paneli farklı bir yöntemdir: ERA5 gözlemi ve şehre özel tarihsel olay kayıtlarına dayanır. Zaman Makinesi ise tüm panoyu (harita, skor, radar, plan) seçilen yıla göre değiştiren iklim fiziği kaymasıdır. Geçmiş yıllarda iki panelin skorları birebir aynı çıkmaz; seçilen yıl 600 yıllık eğride dikey çizgiyle işaretlenir.
 
@@ -453,7 +455,7 @@ Plan üreteci `climateEngine.ts` içindeki `buildScenarios` fonksiyonu ve `ACTIO
 
 1. 2053 kriz senaryosunda **en yüksek iki alt risk** belirlenir.
 2. Her biri için eylem kütüphanesinden ilgili savunma seçilir. Üçüncü madde her zaman **YZ Erken Uyarı Sistemi**dir.
-3. COP31 bütçesi bu üç eyleme [bütçe optimizatörüyle](#cop31-iklim-uyum-bütçesi-ve-roi-motoru) dağıtılır. Her eylem, aldığı fonun doygunluk oranı kadar risk azaltır.
+3. Proje bütçesi bu üç eyleme [bütçe optimizatörüyle](#iklim-uyum-proje-bütçesi-ve-roi-motoru) dağıtılır. Her eylem, aldığı fonun doygunluk oranı kadar risk azaltır.
 4. Eylemler Net Sıfır risklerine sırayla uygulanır. Her eylemin **puan katkısı** bir önceki adıma göre skor farkıdır, bu yüzden katkılar toplamı tam olarak dirençli skoru verir.
 5. Açıklamalar şehrin kendi verisiyle doldurulur (ör. 2053 yaz maksimumu, Rx1gün, etkin rakım, su stresi).
 
@@ -467,9 +469,9 @@ Plan üreteci `climateEngine.ts` içindeki `buildScenarios` fonksiyonu ve `ACTIO
 
 ---
 
-## COP31 İklim Uyum Bütçesi ve ROI motoru
+## İklim Uyum Proje Bütçesi ve ROI motoru
 
-Sağ paneldeki kaydırıcı, şehre ayrılacak COP31 uyum fonunu **$10M – $150M** aralığında (varsayılan 60 M$) belirler. YZ optimizatörü parayı şehrin baskın risklerine göre dağıtır (`optimizeBudget`, `climateEngine.ts`).
+Sağ paneldeki kaydırıcı, şehre ayrılacak uyum bütçesini **$10M – $150M** aralığında (varsayılan 60 M$) belirler. YZ optimizatörü parayı şehrin baskın risklerine göre dağıtır (`optimizeBudget`, `climateEngine.ts`).
 
 **Azalan getirili fayda eğrisi.** Her eylemin etkisi aldığı fonla doygunluğa ulaşır:
 
@@ -494,9 +496,9 @@ FMO değerleri, uyum yatırımları için literatürdeki aralıklarla (erken uya
 
 **Maliyet endeksi** (aynı işin yerel maliyeti, İstanbul = 1): Antalya 0,6 · Karabük 0,35 · Ankara 0,55 · İzmir 0,6 · Trabzon 0,4 · Konya 0,4 · Hatay 0,4 · haritada tıklanan nokta 0,6. Düşük maliyetli şehirlerde aynı bütçe daha hızlı doygunluğa ulaşır.
 
-Plandaki **Tahmini hesap özeti** ayrı bir hesaptır. Kartta görünen COP31 fon payı, kaydırıcıdaki fonun eyleme düşen dilimidir; şehrin fiziksel ihtiyacını fiyatlamaz. Tahmini tutar = kapsam × birim fiyat × maliyet endeksi. Kapsam, mikro bölge kaydındaki km², km, m³, ağaç sayısı veya şehir nüfusundan okunur. Kayıtta sayı yoksa geçirimsizlik, ekstrem yağış, ısı adası, su stresi ve kıyı maruziyeti, İstanbul'daki kayıtlı örneklere (Ayamama 40 km², Tarihi Yarımada 12 bin ağaç, Haliç yaklaşık 7 km) oranlanır. Birim fiyatlar `src/lib/costModel.ts` içindedir.
+Plandaki **Tahmini hesap özeti** ayrı bir hesaptır. Kartta görünen bütçe payı, kaydırıcıdaki fonun eyleme düşen dilimidir; şehrin fiziksel ihtiyacını fiyatlamaz. Tahmini tutar = kapsam × birim fiyat × maliyet endeksi. Kapsam, mikro bölge kaydındaki km², km, m³, ağaç sayısı veya şehir nüfusundan okunur. Kayıtta sayı yoksa geçirimsizlik, ekstrem yağış, ısı adası, su stresi ve kıyı maruziyeti, İstanbul'daki kayıtlı örneklere (Ayamama 40 km², Tarihi Yarımada 12 bin ağaç, Haliç yaklaşık 7 km) oranlanır. Birim fiyatlar `src/lib/costModel.ts` içindedir.
 
-Her kartın altında **keşif dökümü** vardır. COP31 fon payı iş kalemlerine bölünür ve her kalem miktar × birim fiyat olarak yazılır. Toplam, fon payına eşittir. Sünger şehirde miktarlar 22 M$/km² referansının altı işe ayrılmasından gelir. Diğer önlemlerde paylar ekip varsayımıdır. Bütçe kaydırıcısı değişince adetler de değişir.
+Her kartın altında **keşif dökümü** vardır. Bütçe payı iş kalemlerine bölünür ve her kalem miktar × birim fiyat olarak yazılır. Toplam, fon payına eşittir. Sünger şehirde miktarlar 22 M$/km² referansının altı işe ayrılmasından gelir. Diğer önlemlerde paylar ekip varsayımıdır. Bütçe kaydırıcısı değişince adetler de değişir.
 
 **Canlı çıktılar:**
 
@@ -527,7 +529,7 @@ Karşılaştırma alanının üstündeki eğri; **Sıcaklık**, **Ekstrem Yağı
 | --- | --- | --- |
 | **1453–1940 · Tarihsel dönem** | Kuzey Yarımküre sıcaklık yeniden yapılandırmaları (PAGES 2k, Mann vd.) | Küçük Buz Çağı düğüm noktaları (ör. 1680 ≈ −0,6°C, 1815 Tambora ≈ −0,55°C) × şehrin bölgesel katsayısı (İstanbul 1,3) |
 | **1940–2025 · Modern gözlem** | Open-Meteo Historical (**ERA5**) | Yıllık ortalama sıcaklık anomalisi ve Rx1day ekstrem yağış endeksi (1940–1970 = 100), 9 yıllık hareketli ortalama |
-| **2026–2053 · Projeksiyon** | Senaryo parametreleri | Kırmızı kesikli **SSP5-8.5 · Önlemsiz** (ΔT +2,4°C, yağış ×1,25) ve yeşil **SurHattı + COP31 Uyum** (Net Sıfır ΔT +1,1°C, skor seçilen bütçeye göre) |
+| **2026–2053 · Projeksiyon** | Senaryo parametreleri | Kırmızı kesikli **SSP5-8.5 · Önlemsiz** (ΔT +2,4°C, yağış ×1,25) ve yeşil **SurHattı Uyum Planı** (Net Sıfır ΔT +1,1°C, skor seçilen bütçeye göre) |
 
 **Tarihsel dayanıklılık endeksi**, kayıtlı olaylara dayanan anlatı temelli bir modeldir:
 
@@ -542,9 +544,9 @@ endeks(y) = taban + Σ olay_etkisi(y)
 
 ---
 
-## COP31 Uyum Fonu Teklif Özeti
+## Proje Teklif Özeti
 
-Sağ panelin altındaki **"COP31 Uyum Fonu Teklif Özeti Oluştur"** düğmesi, kurumsal fizibilite raporu formatında bir özet açar:
+Sağ panelin altındaki **"Proje Teklif Özeti Oluştur"** düğmesi, kurumsal fizibilite raporu formatında bir özet açar:
 
 1. Yönetici özeti (bugünkü skor, talep edilen fon, beklenen 2053 skoru, önlenen hasar)
 2. Mevcut risk profili (5 alt risk, Open-Meteo canlı + PM2.5 veri seti)
@@ -553,7 +555,7 @@ Sağ panelin altındaki **"COP31 Uyum Fonu Teklif Özeti Oluştur"** düğmesi, 
 5. Öncelikli mikro bölgeler (Faz-1)
 6. Beklenen etki: 2053 skoru, ROI, su ve CO₂
 7. Yeşil YZ metrikleri (bu oturumda tasarruf edilen enerji, su, CO₂)
-8. SKH 11 / SKH 13 / COP31 uyumu ve varsayımlar
+8. SKH 11 / SKH 13 / Yeşil YZ uyumu ve varsayımlar
 
 **Panoya kopyala** düz metin sürümünü kopyalar. **Yazdır / PDF** yalnızca rapor alanını açık renkli bir sayfa düzeniyle yazdırır (`@media print`). Escape tuşu pencereyi kapatır.
 
@@ -574,16 +576,16 @@ Analiz başına tasarruf: **≈ 2,86 Wh enerji**, **≈ 12,9 ml su** ve **≈ 1,
 
 ---
 
-## SKH 11, SKH 13 ve COP31 uyumu
+## SKH 11, SKH 13 ve Yeşil YZ uyumu
 
 | Çerçeve | SurHattı'ndaki karşılığı |
 | --- | --- |
 | **SKH 11: Sürdürülebilir Şehirler ve Topluluklar** | 11.5 afet kayıplarının azaltılması (sünger şehir, erken uyarı) · 11.6 kentsel kaynak verimliliği (dijital sarnıç) · 11.7 yeşil alan erişimi (serin koridorlar) · 11.b entegre afet risk planlaması (kıyı kalkanı) |
 | **SKH 13: İklim Eylemi** | 13.1 iklim tehlikelerine dirençlilik ve uyum kapasitesi · 13.2 iklim önlemlerinin şehir politikalarına entegrasyonu · 13.3 farkındalık ve erken uyarı |
-| **COP31 Antalya Yapay Zekâ Taahhüdü (Green AI)** | Düşük su ve enerji ayak izli YZ: LLM yerine hafif hibrit motor, canlı tasarruf sayacı, uç cihazda çalışabilen erken uyarı modeli. Antalya da hazır şehirler arasında yer alır. |
+| **Yeşil YZ · COP31 Antalya Yapay Zekâ Taahhüdü'nden esinlenildi (Green AI)** | Düşük su ve enerji ayak izli YZ: LLM yerine hafif hibrit motor, canlı tasarruf sayacı, uç cihazda çalışabilen erken uyarı modeli. Antalya da hazır şehirler arasında yer alır. |
 | **2053 Net Sıfır** | Dirençli senaryonun ilk bileşeni Net Sıfır iklim yolunun katkısıdır. Uyum ve azaltım birlikte gösterilir. |
 
-Plan kartındaki her eylem, ilgili SKH hedefi ve COP31 bağlantısıyla etiketlenir.
+Plan kartındaki her eylem, ilgili SKH hedefi ve Yeşil YZ bağlantısıyla etiketlenir.
 
 ---
 

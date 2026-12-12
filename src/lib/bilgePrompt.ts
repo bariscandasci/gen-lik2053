@@ -27,7 +27,7 @@ export function buildExecutiveSummaryPrompt(a: CityAnalysis, history: CityHistor
     `2026 dayanıklılık skoru: ${s0}/100 (${scoreBand(s0).label})`,
     `En yüksek riskler: ${topRisks.map((r) => `${r.label} ${n(r.value)}/100`).join(", ")}`,
     `Önlem alınmazsa 2053 skoru (SSP5-8.5): ${sc}/100`,
-    `Talep edilen COP31 uyum fonu: ${f.budgetM} milyon dolar`,
+    `Talep edilen uyum bütçesi: ${f.budgetM} milyon dolar`,
     `Fonun ana kalemleri: ${allocations.map((x) => `${x.title} ${n(x.amountM, 1)} milyon dolar`).join("; ")}`,
     `Öncelikli mikro bölgeler: ${a.hotspots.slice(0, 3).map((h) => h.name).join(", ")}`,
     `Yatırım ve Net Sıfır ile 2053 skoru: ${sr}/100`,
@@ -42,7 +42,7 @@ export function buildExecutiveSummaryPrompt(a: CityAnalysis, history: CityHistor
     "Resmî, açık ve ikna edici bir Türkçe kullanırsın. Yalnızca sana verilen rakamları kullanırsın; yeni rakam, kurum adı ya da kaynak uydurmazsın.";
 
   const user =
-    `Aşağıdaki verilerle ${a.name} için COP31 İklim Uyum Fonu başvurusunun "Yönetici Özeti" bölümünü yaz.\n` +
+    `Aşağıdaki verilerle ${a.name} için İklim Uyum Projesi teklifinin "Yönetici Özeti" bölümünü yaz.\n` +
     "Kurallar: tek paragraf, 3–4 cümle, en fazla 55 kelime; madde işareti ve başlık kullanma; riski ve önlem alınmazsa 2053 tablosunu, " +
     "talep edilen fonu ve beklenen getiriyi kısaca anlat.\n\n" +
     `Veriler:\n${facts.map((x) => `- ${x}`).join("\n")}`;
@@ -134,7 +134,7 @@ export function parseStrategy(raw: string): StrategyParts {
 export const QUICK_QUESTIONS = [
   "Bu bütçeyle ilk 12 ayda hangi üç eylemi başlatmalıyız?",
   "Önlem alınmazsa 2053'te bu şehri en çok hangi risk tehdit eder?",
-  "COP31 jürisini ikna edecek en güçlü üç argüman nedir?",
+  "Karar vericileri ikna edecek en güçlü üç argüman nedir?",
 ];
 
 /** Base model üretimi bu dizilerden birini görünce durur (kendi kendine yeni soru üretmesin). */
@@ -218,7 +218,7 @@ const fmtM = (v: number) => n(v, v < 10 ? 1 : 0);
 export function buildCostPrompt(a: CityAnalysis, est: CostEstimate) {
   const facts = est.lines.map(
     (l) =>
-      `${l.title}: ${l.scopeNote}. Hesap: ${l.calcLabel}. Beklenen ${fmtM(l.baseM)} M$ (aralık ${fmtM(l.lowM)}–${fmtM(l.highM)} M$). COP31 fon payı ${fmtM(l.allocatedM)} M$. Birim fiyat dayanağı: ${
+      `${l.title}: ${l.scopeNote}. Hesap: ${l.calcLabel}. Beklenen ${fmtM(l.baseM)} M$ (aralık ${fmtM(l.lowM)}–${fmtM(l.highM)} M$). Bütçe payı ${fmtM(l.allocatedM)} M$. Birim fiyat dayanağı: ${
         l.item.basis === "kaynak" ? "doğrudan kaynak" : l.item.basis === "turetme" ? "kaynak rakamlarından türetme" : "ekip varsayımı"
       }`,
   );

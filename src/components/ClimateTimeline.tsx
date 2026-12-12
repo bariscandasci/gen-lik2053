@@ -57,7 +57,7 @@ const seriesFor = (c: ReturnType<typeof useChartColors>) => [
   { name: "Tarihsel model", color: c.history, dash: undefined, width: 2 },
   { name: "Gözlem", color: c.observed, dash: undefined, width: 2.2 },
   { name: "SSP5-8.5 · Önlemsiz", color: "#dc2626", dash: "6 4", width: 2.5 },
-  { name: "SurHattı + COP31 Uyum", color: c.plan, dash: undefined, width: 3 },
+  { name: "SurHattı Uyum Planı", color: c.plan, dash: undefined, width: 3 },
 ];
 
 const EVENT_COLORS: Record<HistoryEventKind, string> = {
@@ -261,7 +261,7 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
           </div>
         </div>
         <div className="rounded-lg border border-emerald-400/30 bg-emerald-500/5 px-3 py-2">
-          <div className="text-[10px] uppercase tracking-wider text-emerald-300/80">2053 · SurHattı + COP31</div>
+          <div className="text-[10px] uppercase tracking-wider text-emerald-300/80">2053 · SurHattı Planı</div>
           <div className="font-mono text-sm font-bold text-white">
             {signed(summary.plan2053)}°C · skor {end.scorePlan}
             <span className="text-emerald-300"> ({signed((end.scorePlan ?? s0) - s0, 0)})</span>

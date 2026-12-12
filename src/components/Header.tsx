@@ -46,11 +46,11 @@ function GreenAIBadge({ analysisCount }: { analysisCount: number }) {
         <Leaf className="h-4 w-4" />
         <span>Yeşil YZ</span>
         <span className="hidden text-emerald-300/60 sm:inline">·</span>
-        <span className="hidden sm:inline">COP31</span>
+        <span className="hidden sm:inline">Yeşil YZ</span>
       </button>
       {open && (
         <div role="dialog" aria-label="Yeşil YZ ayrıntıları" className="absolute right-0 top-full z-50 mt-2 w-72 rounded-xl border border-slate-700 bg-slate-950 p-3 shadow-xl">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Yeşil YZ · COP31 Antalya Taahhüdü</div>
+          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Yeşil YZ · düşük su ve enerji ayak izi</div>
           <div className="mt-2 grid grid-cols-2 gap-2 font-mono text-sm text-white">
             <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-2.5 py-2">
               <AnimatedNumber value={stats.waterSavedMl} decimals={1} /> <span className="text-xs text-slate-400">ml su</span>

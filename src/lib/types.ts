@@ -174,7 +174,7 @@ export interface ScoreResult {
   contributions: Record<RiskKey, number>;
 }
 
-export type SdgTag = "SKH 11" | "SKH 13" | "COP31";
+export type SdgTag = "SKH 11" | "SKH 13" | "Yeşil YZ";
 
 export interface DefenseAction {
   id: string;

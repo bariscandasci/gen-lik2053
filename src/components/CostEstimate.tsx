@@ -39,7 +39,7 @@ function Row({ l }: { l: CostLine }) {
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px]">
         <span className={`chip ${b.cls}`}>{b.text}</span>
-        <span className="text-slate-400">COP31 fon payı {money(l.allocatedM)} M$</span>
+        <span className="text-slate-400">Bütçe payı {money(l.allocatedM)} M$</span>
         {l.opexM > 0 && (
           <span className="text-slate-400">
             işletme ≈ {money(l.opexM)} M$/yıl <span className="text-amber-300/80">(varsayım %{l.item.opexPct})</span>
@@ -93,8 +93,8 @@ export default function CostEstimate({ analysis, offline }: { analysis: CityAnal
         <BilgeBadge />
       </div>
       <p className="mt-1 text-[11px] text-slate-400">
-        Kapsam, mikro bölge kaydından ya da {analysis.shortName} iklim göstergelerinden gelir; tutar birim fiyat × maliyet endeksidir (×{fmt(analysis.costIndex, 2)}). COP31 fon
-        payı ayrıdır. Rakamları YZ üretmez; Bilge-9B yalnızca gerekçelendirir.
+        Kapsam, mikro bölge kaydından ya da {analysis.shortName} iklim göstergelerinden gelir; tutar birim fiyat × maliyet endeksidir (×{fmt(analysis.costIndex, 2)}). Ayrılan
+        bütçe payı ayrıdır. Rakamları YZ üretmez; Bilge-9B yalnızca gerekçelendirir.
       </p>
 
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
@@ -127,7 +127,7 @@ export default function CostEstimate({ analysis, offline }: { analysis: CityAnal
         )}
         {(job.phase === "fallback" || job.phase === "idle") && (
           <p className="text-xs leading-relaxed text-slate-300">
-            Beklenen tutar, kapsamın birim fiyatla çarpımıdır; aralık, birim maliyetteki kaynak farkını gösterir. COP31 fonu bu tutarın yalnızca bir dilimini karşılayabilir. Bu bir ön
+            Beklenen tutar, kapsamın birim fiyatla çarpımıdır; aralık, birim maliyetteki kaynak farkını gösterir. Ayrılan bütçe bu tutarın yalnızca bir dilimini karşılayabilir. Bu bir ön
             fizibilite tahminidir; kesin proje bütçesi değildir.
           </p>
         )}

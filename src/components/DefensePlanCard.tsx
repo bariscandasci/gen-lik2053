@@ -22,7 +22,7 @@ interface Props {
 const TAG_STYLES: Record<SdgTag, string> = {
   "SKH 11": "border-amber-400/50 bg-amber-400/10 text-amber-200",
   "SKH 13": "border-emerald-400/50 bg-emerald-400/10 text-emerald-200",
-  COP31: "border-sky-400/50 bg-sky-400/10 text-sky-200",
+  "Yeşil YZ": "border-sky-400/50 bg-sky-400/10 text-sky-200",
 };
 
 const ACTION_ICONS: Record<string, typeof Sprout> = {
@@ -236,9 +236,9 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
       <button
         onClick={() => downloadPlanJson(analysis, scenario, time)}
         className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-[11px] font-semibold text-slate-300 transition hover:border-emerald-400/50 hover:text-emerald-200"
-        title="Skor, plan ve SKH 11 / SKH 13 / COP31 uyum etiketlerini yapılandırılmış JSON olarak indirir"
+        title="Skor, plan ve SKH 11 / SKH 13 / Yeşil YZ uyum etiketlerini yapılandırılmış JSON olarak indirir"
       >
-        <Download className="h-3.5 w-3.5" /> Planı JSON olarak indir (SKH 11 · SKH 13 · COP31)
+        <Download className="h-3.5 w-3.5" /> Planı JSON olarak indir (SKH 11 · SKH 13 · Yeşil YZ)
       </button>
 
       <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-emerald-400/20 bg-emerald-950/30 p-3">
@@ -297,7 +297,7 @@ function CostSummary({
       </h3>
       <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
         Tutar, kapsam × birim fiyattır. Kapsam mikro bölge kaydından okunur; kayıtta sayı yoksa geçirimsizlik, ekstrem yağış, ısı adası, su stresi veya kıyı maruziyetinden
-        İstanbul örneklerine oranlanır. Maliyet endeksi ×{costIndex.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} (İstanbul = 1). COP31 fonu bu hesabın girdisi değildir.
+        İstanbul örneklerine oranlanır. Maliyet endeksi ×{costIndex.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} (İstanbul = 1). Ayrılan bütçe bu hesabın girdisi değildir.
       </p>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full min-w-[36rem] text-left text-[11px]">
@@ -338,7 +338,7 @@ function CostSummary({
       </div>
       <p className="mt-2 text-[11px] leading-relaxed text-slate-300">
         Beklenen toplam <b className="text-amber-200">{money(totalBaseM)} M$</b>
-        <span className="text-slate-400"> (aralık {money(totalLowM)}–{money(totalHighM)} M$)</span>. Ayrılan COP31 fonu {money(fundM)} M$, bu tahminin %{money(cover)} kadarı.
+        <span className="text-slate-400"> (aralık {money(totalLowM)}–{money(totalHighM)} M$)</span>. Ayrılan bütçe {money(fundM)} M$, bu tahminin %{money(cover)} kadarı.
         {totalOpexM > 0 && <span> Yıllık işletme-bakım yaklaşık {money(totalOpexM)} M$ (varsayılan oran).</span>}
       </p>
       <p className="mt-1 text-[10px] leading-snug text-slate-500">

@@ -12,7 +12,7 @@ const ERA_POS = [0, 40, 75, 100];
 export const ERAS = [
   { from: 1453, to: 1940, label: "Tarihsel Dönem", sub: "Küçük Buzul Çağı · sanayi öncesi baz çizgisi" },
   { from: 1940, to: 2026, label: "Modern Gözlem", sub: "ERA5 yeniden analiz (Open-Meteo Historical)" },
-  { from: 2026, to: 2053, label: "CMIP6 Projeksiyon", sub: "SSP5-8.5 vs. Net Sıfır + COP31 uyum" },
+  { from: 2026, to: 2053, label: "CMIP6 Projeksiyon", sub: "SSP5-8.5 vs. Net Sıfır + uyum planı" },
 ];
 
 export function yearToPos(year: number) {

@@ -5,7 +5,7 @@ import { THEME_INIT_SCRIPT, ThemeProvider } from "@/lib/theme";
 export const metadata: Metadata = {
   title: "SurHattı 2053 · Küresel İklim Dayanıklılık Platformu",
   description:
-    "1453'ten 2053'e Küresel İklim Kalkanı: Open-Meteo canlı verisi, açıklanabilir yapay zekâ skor motoru ve şehre özel iklim savunma planları. SKH 11, SKH 13 ve COP31 Antalya YZ Taahhüdü ile uyumlu.",
+    "1453'ten 2053'e Küresel İklim Kalkanı: Open-Meteo canlı verisi, açıklanabilir yapay zekâ skor motoru ve şehre özel iklim savunma planları. SKH 11 ve SKH 13 ile uyumlu; COP31 Antalya'dan esinlenen, Türkiye'nin iklim geleceği için bir karar destek aracı.",
 };
 
 export const viewport: Viewport = {
