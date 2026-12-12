@@ -2,7 +2,7 @@
 
 import { Cpu, Droplets, Leaf, ShieldHalf, Zap } from "lucide-react";
 import AnimatedNumber from "@/components/AnimatedNumber";
-import { SCENARIO_META, greenAISavings } from "@/lib/climateEngine";
+import { PRESET_SCENARIOS, SCENARIO_META, greenAISavings, type PresetScenarioKey } from "@/lib/climateEngine";
 import type { ScenarioKey } from "@/lib/types";
 
 interface Props {
@@ -11,7 +11,7 @@ interface Props {
   analysisCount: number;
 }
 
-const SCENARIO_STYLES: Record<ScenarioKey, string> = {
+const SCENARIO_STYLES: Record<PresetScenarioKey, string> = {
   "2026": "border-sky-400/60 bg-sky-400/15 text-sky-100 shadow-[0_0_18px_rgba(56,189,248,0.35)]",
   "2053-crisis": "border-red-500/70 bg-red-500/15 text-red-100 shadow-[0_0_18px_rgba(239,68,68,0.45)]",
   "2053-resilient": "border-emerald-400/70 bg-emerald-400/15 text-emerald-50 shadow-neon",
@@ -38,7 +38,7 @@ export default function Header({ scenario, onScenarioChange, analysisCount }: Pr
       </div>
 
       <div role="radiogroup" aria-label="Zaman ve senaryo simülatörü" className="flex flex-wrap gap-2 rounded-xl border border-slate-700/60 bg-slate-900/60 p-1.5">
-        {(Object.keys(SCENARIO_META) as ScenarioKey[]).map((key) => {
+        {PRESET_SCENARIOS.map((key) => {
           const meta = SCENARIO_META[key];
           const active = key === scenario;
           return (

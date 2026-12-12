@@ -25,6 +25,8 @@ interface Props {
   history: CityHistory;
   timeline: TimelineResult;
   loadingObserved: boolean;
+  /** Zaman Makinesi'nde seçili yıl; grafikte dikey çizgiyle işaretlenir. */
+  selectedYear?: number;
 }
 
 const METRICS: Record<Metric, { label: string; axis: string; unit: string; keys: [keyof TimelinePoint, keyof TimelinePoint, keyof TimelinePoint, keyof TimelinePoint]; domain?: [number, number] }> = {
@@ -95,7 +97,7 @@ function TimelineTooltip({ active, payload, metric }: TooltipProps<number, strin
   );
 }
 
-export default function ClimateTimeline({ analysis, history, timeline, loadingObserved }: Props) {
+export default function ClimateTimeline({ analysis, history, timeline, loadingObserved, selectedYear }: Props) {
   const [metric, setMetric] = useState<Metric>("temp");
   const cfg = METRICS[metric];
   const { points, events, summary } = timeline;
@@ -176,6 +178,9 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
             ))}
             <ReferenceLine x={yearToPos(1940)} stroke="#334155" />
             <ReferenceLine x={yearToPos(2026)} stroke="#f5c451" strokeDasharray="3 3" label={{ value: "Bugün", position: "top", fill: "#f5c451", fontSize: 10 }} />
+            {selectedYear !== undefined && selectedYear !== 2026 && (
+              <ReferenceLine x={yearToPos(selectedYear)} stroke="#38bdf8" strokeWidth={2} label={{ value: String(selectedYear), position: "top", fill: "#38bdf8", fontSize: 10 }} />
+            )}
             <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" />
             <XAxis
               dataKey="pos"

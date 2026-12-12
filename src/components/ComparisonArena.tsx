@@ -18,14 +18,15 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { RISK_KEYS, RISK_META, SCENARIO_META, projectTrajectory, scoreBand } from "@/lib/climateEngine";
-import type { CityAnalysis, ScenarioKey } from "@/lib/types";
+import { RISK_KEYS, RISK_META, projectTrajectory, scenarioMeta, scoreBand } from "@/lib/climateEngine";
+import type { CityAnalysis, ScenarioKey, TimeState } from "@/lib/types";
 
 interface Props {
   options: CityAnalysis[];
   pair: [string, string];
   onPairChange: (pair: [string, string]) => void;
   scenario: ScenarioKey;
+  time: TimeState;
 }
 
 const COLOR_A = "#f5c451";
@@ -72,7 +73,8 @@ function ScoreBadge({ city, scenario, color }: { city: CityAnalysis; scenario: S
   );
 }
 
-export default function ComparisonArena({ options, pair, onPairChange, scenario }: Props) {
+export default function ComparisonArena({ options, pair, onPairChange, scenario, time }: Props) {
+  const meta = scenarioMeta(scenario, time);
   const a = options.find((o) => o.id === pair[0]) ?? options[0];
   const b = options.find((o) => o.id === pair[1]) ?? options[1];
 
@@ -98,8 +100,8 @@ export default function ComparisonArena({ options, pair, onPairChange, scenario 
     }));
   }, [a, b]);
 
-  const emphasizePlan = scenario === "2053-resilient";
-  const emphasizeCrisis = scenario === "2053-crisis";
+  const emphasizePlan = time.year > 2026 && time.path === "resilient";
+  const emphasizeCrisis = time.year > 2026 && time.path === "crisis";
   const planOpacity = emphasizeCrisis ? 0.25 : 1;
   const crisisOpacity = emphasizePlan ? 0.25 : 1;
 
@@ -136,7 +138,7 @@ export default function ComparisonArena({ options, pair, onPairChange, scenario 
           <ScoreBadge city={a} scenario={scenario} color={COLOR_A} />
         </div>
         <div className="text-center font-mono text-[11px] text-slate-400">
-          {SCENARIO_META[scenario].label} · {SCENARIO_META[scenario].sub}
+          {meta.label} · {meta.sub}
           <div className="text-xs text-slate-200">
             Fark: <span className="font-bold text-white">{Math.abs(a.scenarios[scenario].score - b.scenarios[scenario].score)}</span> puan
           </div>

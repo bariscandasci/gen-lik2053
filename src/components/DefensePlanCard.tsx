@@ -4,11 +4,12 @@ import { BellRing, Castle, CheckCircle2, Download, Droplets, Globe2, Landmark, L
 import { GREEN_AI, RISK_META, greenAISavings } from "@/lib/climateEngine";
 import { downloadPlanJson } from "@/lib/planExport";
 import { PRESET_BY_ID } from "@/data/presetCities";
-import type { CityAnalysis, DefenseAction, ScenarioKey, SdgTag } from "@/lib/types";
+import type { CityAnalysis, DefenseAction, ScenarioKey, SdgTag, TimeState } from "@/lib/types";
 
 interface Props {
   analysis: CityAnalysis;
   scenario: ScenarioKey;
+  time: TimeState;
   onActivatePlan: () => void;
 }
 
@@ -81,8 +82,8 @@ function ActionItem({ action, index, applied }: { action: DefenseAction; index: 
   );
 }
 
-export default function DefensePlanCard({ analysis, scenario, onActivatePlan }: Props) {
-  const applied = scenario === "2053-resilient";
+export default function DefensePlanCard({ analysis, scenario, time, onActivatePlan }: Props) {
+  const applied = time.year > 2026 && time.path === "resilient";
   const preset = PRESET_BY_ID[analysis.id];
   const plan = analysis.plan;
   const perAnalysis = greenAISavings(1);
@@ -140,7 +141,7 @@ export default function DefensePlanCard({ analysis, scenario, onActivatePlan }: 
       </ol>
 
       <button
-        onClick={() => downloadPlanJson(analysis, scenario)}
+        onClick={() => downloadPlanJson(analysis, scenario, time)}
         className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-[11px] font-semibold text-slate-300 transition hover:border-emerald-400/50 hover:text-emerald-200"
         title="Skor, plan ve SKH 11 / SKH 13 / COP31 uyum etiketlerini yapılandırılmış JSON olarak indirir"
       >
