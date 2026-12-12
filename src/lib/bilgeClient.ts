@@ -99,8 +99,104 @@ export async function askBilge(
   }
 }
 
+/**
+ * Akışlı (canlı yazan) Bilge-9B çağrısı. 25 sn sınırı TOPLAM süreye değil İLK BELİRTECE uygulanır:
+ * yavaş GPU'da uzun yanıt, ilk kelime geldikten sonra kesilmez. Durdurma dizisi görülürse akış istemciden kesilir.
+ */
+export async function streamBilge(
+  key: string,
+  messages: Msg[],
+  opts: {
+    maxTokens?: number;
+    temperature?: number;
+    repetitionPenalty?: number;
+    raw?: boolean;
+    stop?: string[];
+    signal?: AbortSignal;
+    clean: (raw: string) => string;
+    onText: (text: string) => void;
+  },
+): Promise<BilgeReply> {
+  const hit = readBilgeCache(key);
+  if (hit) {
+    opts.onText(hit);
+    return { text: hit, cached: true, ms: 0 };
+  }
+  const t0 = performance.now();
+  const ctrl = new AbortController();
+  let gotToken = false;
+  let stoppedByUs = false;
+  const first = setTimeout(() => !gotToken && ctrl.abort(new DOMException("first-token", "TimeoutError")), BILGE_TIMEOUT_MS);
+  const hardCap = setTimeout(() => ctrl.abort(new DOMException("cap", "TimeoutError")), 180_000);
+  const onAbort = () => ctrl.abort();
+  opts.signal?.addEventListener("abort", onAbort);
+  let raw = "";
+  try {
+    const res = await fetch("/api/bilge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages,
+        max_tokens: opts.maxTokens ?? 200,
+        temperature: opts.temperature ?? 0.5,
+        repetition_penalty: opts.repetitionPenalty ?? 1.18,
+        ...(opts.raw ? { raw: true } : {}),
+        stop: opts.stop,
+        stream: true,
+      }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok || !res.body) {
+      const body = await res.json().catch(() => null);
+      throw new Error(body?.error ?? `Bilge-9B ${res.status} döndürdü`);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const piece = decoder.decode(value, { stream: true });
+        if (piece) gotToken = true;
+        raw += piece;
+        opts.onText(opts.clean(raw));
+        if (opts.stop?.some((st) => raw.includes(st))) {
+          stoppedByUs = true;
+          ctrl.abort(); // sunucu üretimi durdurur, GPU serbest kalır
+          break;
+        }
+      }
+    } catch (e) {
+      if (!stoppedByUs) throw e;
+    }
+    const text = opts.clean(raw).trim();
+    if (!text) throw new Error("Bilge-9B boş yanıt döndürdü");
+    writeBilgeCache(key, text);
+    return { text, cached: false, ms: Math.round(performance.now() - t0) };
+  } catch (e) {
+    if (stoppedByUs) {
+      const text = opts.clean(raw).trim();
+      if (text) {
+        writeBilgeCache(key, text);
+        return { text, cached: false, ms: Math.round(performance.now() - t0) };
+      }
+    }
+    if (e instanceof DOMException && e.name === "TimeoutError") {
+      throw new Error(gotToken ? "Bilge-9B yanıtı tamamlayamadı (zaman aşımı)" : `Bilge-9B ${BILGE_TIMEOUT_MS / 1000} sn içinde yanıt başlatamadı (GPU yoğun ya da model hâlâ yükleniyor)`);
+    }
+    throw e;
+  } finally {
+    clearTimeout(first);
+    clearTimeout(hardCap);
+    opts.signal?.removeEventListener("abort", onAbort);
+  }
+}
+
 // Sunucu kapalıyken/yavaşken her şehir tıklamasında 25 sn beklememek için kısa süreli devre kesici.
 let autoBlockedUntil = 0;
+/** Otomatik (arka plan) strateji üretimlerinin sayısı: GPU tek istek işler, soru bunların arkasında bekler. */
+let backgroundJobs = 0;
+export const bilgeBackgroundBusy = () => backgroundJobs > 0;
 
 export type BilgeJobPhase = "idle" | "loading" | "done" | "fallback";
 export interface BilgeJob {
@@ -150,18 +246,29 @@ export function useBilgeJob(opts: {
     }
     const ctrl = new AbortController();
     setJob({ ...IDLE, phase: "loading" });
+    let counted = false;
+    const finish = () => {
+      if (counted) {
+        counted = false;
+        backgroundJobs = Math.max(0, backgroundJobs - 1);
+      }
+    };
     const wait = setTimeout(() => {
+      counted = true;
+      backgroundJobs += 1;
       askBilge(key, buildRef.current(), { maxTokens, stop, signal: ctrl.signal, clean: cleanRef.current })
         .then((r) => !ctrl.signal.aborted && setJob({ phase: "done", text: r.text, cached: r.cached, ms: r.ms, reason: "" }))
         .catch((e: unknown) => {
           if (ctrl.signal.aborted) return;
           autoBlockedUntil = Date.now() + 60_000;
           setJob({ ...IDLE, phase: "fallback", reason: e instanceof Error ? e.message : "Bilge-9B'ye ulaşılamadı" });
-        });
+        })
+        .finally(finish);
     }, 700); // bütçe kaydırıcısı / hızlı şehir geçişleri için debounce
     return () => {
       clearTimeout(wait);
       ctrl.abort();
+      finish();
     };
   }, [key, enabled, maxTokens, stop, nonce]);
 

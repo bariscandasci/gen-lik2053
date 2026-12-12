@@ -156,7 +156,7 @@ const QA_FEWSHOT =
  * İki örnek + yardımcı şehir bağlamı + `Soru: …\nCevap:`. Tek mesajdır; sunucuya `raw` ile gider (rol etiketi eklenmez).
  */
 export function buildQaPrompt(a: CityAnalysis, history: CityHistory, question: string) {
-  const facts = cityFacts(a, history).filter((x) => !x.startsWith("Tarihsel"));
+  const facts = cityFacts(a, history).filter((x) => !x.startsWith("Tarihsel") && !x.startsWith("Mikro bölgeler"));
   const q = question.trim().replace(/\s+/g, " ");
   const content =
     QA_FEWSHOT +

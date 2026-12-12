@@ -4,7 +4,7 @@ import { Bot, Cpu, Loader2, Send, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BILGE_STOP, QA_REPETITION_PENALTY, QA_STOP, QUICK_QUESTIONS, buildQaPrompt, buildStrategyPrompt, cleanAnswer, parseStrategy } from "@/lib/bilgePrompt";
 import type { StrategyParts } from "@/lib/bilgePrompt";
-import { BILGE_ENGINE_LABEL, askBilge, bilgeKey, readBilgeCache, useBilgeJob } from "@/lib/bilgeClient";
+import { BILGE_ENGINE_LABEL, bilgeBackgroundBusy, bilgeKey, readBilgeCache, streamBilge, useBilgeJob } from "@/lib/bilgeClient";
 import { RISK_META } from "@/lib/climateEngine";
 import type { CityAnalysis, CityHistory } from "@/lib/types";
 
@@ -103,10 +103,8 @@ export function BilgeStatusLine({ view }: { view: StrategyView }) {
 
 // ───────────────────────── Canlı Strateji Danışmanı ─────────────────────────
 
-/** Bilge-9B yoksa devreye giren kural tabanlı yanıt: yalnızca motorun kendi rakamlarını kullanır. */
-function ruleAnswer(a: CityAnalysis, q: string): string {
-  const onTopic = new RegExp(`iklim|risk|bütçe|plan|sel|sıcak|kuraklık|kıyı|maliyet|cop|skor|2053|eylem|jüri|argüman|tehdit|su|${a.name.toLowerCase()}`).test(q.toLowerCase());
-  if (!onTopic) return "Bilge-9B şu an yanıt veremiyor; kural tabanlı yedek motor yalnızca şehir ve iklim stratejisi sorularını yanıtlayabilir. Yerel Bilge sunucusunu kontrol edip tekrar deneyin.";
+/** Yalnızca 3 hazır soru için kural tabanlı yedek yanıt; serbest sorulara uydurma yanıt verilmez. */
+function ruleAnswer(a: CityAnalysis, q: string): string | null {
   const f = a.finance;
   const now = a.scenarios["2026"];
   const crisis = a.scenarios["2053-crisis"].score;
@@ -115,14 +113,14 @@ function ruleAnswer(a: CityAnalysis, q: string): string {
     .map((k) => ({ k, v: now.risks[k].value }))
     .sort((x, y) => y.v - x.v)[0];
   const actions = [...a.plan.actions].filter((x) => x.amountM > 0).sort((x, y) => y.amountM - x.amountM).slice(0, 3);
-  const text = q.toLowerCase();
-  if (/12 ay|başlat|eylem/.test(text))
+  const idx = QUICK_QUESTIONS.indexOf(q);
+  if (idx === 0)
     return `${a.name} için ${f.budgetM} M$ bütçeyle ilk 12 ayda öncelik sırası: ${actions.map((x) => `${x.title} (${n(x.amountM, 1)} M$, +${x.scoreGain} puan)`).join("; ")}. Faz-1 mikro bölgeler: ${a.hotspots.slice(0, 3).map((h) => h.name).join(", ")}.`;
-  if (/2053|tehdit|risk/.test(text))
+  if (idx === 1)
     return `${a.name} için en yüksek risk ${RISK_META[top.k].label} (${n(top.v)}/100). Önlem alınmazsa 2053 skoru ${crisis}/100'e düşer; plan ve Net Sıfır ile ${res}/100 olur.`;
-  if (/jüri|argüman|ikna|cop31/.test(text))
+  if (idx === 2)
     return `1) Her 1 $ yatırım ${n(f.roi, 1)} $ koruma sağlar; 2) 2026–2053 arasında ${n(f.avoidedDamageM)} M$ afet hasarı önlenir; 3) Skor ${crisis}'den ${res}'e çıkar ve yıllık ${n(f.waterM3PerYear)} m³ su tutulur.`;
-  return `${a.name}: 2026 skoru ${now.score}/100, ${f.budgetM} M$ bütçeyle 2053'te ${res}/100 hedeflenir. ${a.plan.summary}`;
+  return null;
 }
 
 interface QA {
@@ -130,9 +128,11 @@ interface QA {
   city: string;
   q: string;
   a: string;
-  source: "bilge" | "fallback";
+  source: "bilge" | "fallback" | "error";
   cached: boolean;
   ms: number;
+  /** Bilge'nin neden yanıt vermediği (fallback/error). */
+  reason?: string;
 }
 
 export function BilgeAdvisor({ analysis, history, offline }: { analysis: CityAnalysis; history: CityHistory; offline: boolean }) {
@@ -143,34 +143,44 @@ export function BilgeAdvisor({ analysis, history, offline }: { analysis: CityAna
   const abortRef = useRef<AbortController | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  const [live, setLive] = useState<{ q: string; text: string; queued?: boolean } | null>(null);
+
   const ask = async (question: string) => {
     const q = question.trim().slice(0, 400);
     if (!q || busy) return;
     setInput("");
     setBusy(true);
+    setLive({ q, text: "", queued: bilgeBackgroundBusy() });
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     const id = ++seq.current;
     const city = analysis.name;
+    const key = bilgeKey("qa2", analysis, q);
     let item: QA;
     try {
       // Demo Modu: yalnızca önbellekteki yanıt kullanılır, ağ çağrısı yapılmaz.
-      if (offline && !readBilgeCache(bilgeKey("qa2", analysis, q))) throw new Error("demo");
-      const r = await askBilge(bilgeKey("qa2", analysis, q), buildQaPrompt(analysis, history, q), {
-        maxTokens: 300,
+      if (offline && !readBilgeCache(key)) throw new Error("Demo Modu açık: Bilge-9B çağrılmadı");
+      const r = await streamBilge(key, buildQaPrompt(analysis, history, q), {
+        maxTokens: 200,
         temperature: 0.5,
         stop: QA_STOP,
         repetitionPenalty: QA_REPETITION_PENALTY,
         raw: true,
         signal: ctrl.signal,
         clean: (raw) => cleanAnswer(raw, q),
+        onText: (text) => setLive({ q, text }),
       });
       item = { id, city, q, a: r.text, source: "bilge", cached: r.cached, ms: r.ms };
-    } catch {
+    } catch (e) {
       if (ctrl.signal.aborted) return;
-      item = { id, city, q, a: ruleAnswer(analysis, q), source: "fallback", cached: false, ms: 0 };
+      const reason = e instanceof Error ? e.message : "Bilge-9B'ye ulaşılamadı";
+      const rule = ruleAnswer(analysis, q);
+      item = rule
+        ? { id, city, q, a: rule, source: "fallback", cached: false, ms: 0, reason }
+        : { id, city, q, a: "Bilge-9B bu soruya yanıt üretemedi; serbest sorular için yedek motor yoktur. Aşağıdaki nedeni kontrol edip tekrar deneyin.", source: "error", cached: false, ms: 0, reason };
     } finally {
       setBusy(false);
+      setLive(null);
     }
     setItems((prev) => [item, ...prev].slice(0, 6));
   };
@@ -225,7 +235,17 @@ export function BilgeAdvisor({ analysis, history, offline }: { analysis: CityAna
       </form>
 
       <div className="mt-3 space-y-2.5">
-        {busy && <BilgeThinking />}
+        {busy && !live?.text && <BilgeThinking label={live?.queued ? "GPU başka bir Bilge analizini bitiriyor; sorun sıraya alındı..." : undefined} />}
+        {busy && live?.text && (
+          <article className="rounded-lg border border-sky-400/40 bg-slate-900/50 p-3">
+            <div className="text-[11px] font-semibold text-amber-200">{live.q}</div>
+            <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-200">
+              {live.text}
+              <span className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-sky-300 align-middle" />
+            </p>
+            <div className="mt-1.5 text-[10px] text-sky-300/80">Bilge-9B yazıyor…</div>
+          </article>
+        )}
         {items.map((it) => (
           <article key={it.id} className="rounded-lg border border-slate-700/60 bg-slate-900/50 p-3">
             <div className="text-[11px] font-semibold text-amber-200">
@@ -235,7 +255,7 @@ export function BilgeAdvisor({ analysis, history, offline }: { analysis: CityAna
             <div className={`mt-1.5 text-[10px] ${it.source === "bilge" ? "text-sky-300/80" : "text-amber-300/80"}`}>
               {it.source === "bilge"
                 ? `Bilge-9B · ${it.cached ? "önbellekten (anında)" : `${(it.ms / 1000).toFixed(1)} sn`}`
-                : "Kural tabanlı yedek motor (Bilge-9B 25 sn içinde yanıt vermedi veya kapalı)"}
+                : `${it.source === "fallback" ? "Kural tabanlı yedek motor" : "Yanıt yok"} · ${it.reason ?? "Bilge-9B kullanılamadı"}`}
             </div>
           </article>
         ))}
