@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, FileText, Gauge, GitCompareArrows, Hourglass, Landmark, Layers, ListOrdered, Minimize2, Crosshair, ShieldCheck, X } from "lucide-react";
+import { Activity, Check, FileText, Gauge, GitCompareArrows, Hourglass, Landmark, Layers, ListOrdered, Minimize2, Crosshair, Share2, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import ThemeToggle from "@/components/ThemeToggle";
 import { TODAY_YEAR, YEAR_MAX, YEAR_MIN, eraOf, scoreBand } from "@/lib/climateEngine";
@@ -22,6 +22,8 @@ interface Props {
   onSelect: (id: string) => void;
   onProposal: () => void;
   onExit: () => void;
+  onShare: () => void;
+  shared: boolean;
   showProvinces: boolean;
   onToggleProvinces: () => void;
   renderDrawer: (key: DrawerKey) => ReactNode;
@@ -64,7 +66,7 @@ export default function MapFocusHud(p: Props) {
   return (
     <>
       {/* Üst sol: marka + şehirler */}
-      <div className={`absolute left-3 top-3 z-[800] flex max-w-[calc(100%-7.5rem)] items-center gap-2 rounded-xl p-1.5 pr-2 lg:max-w-[calc(100%-26rem)] ${hud}`}>
+      <div className={`absolute left-3 top-3 z-[800] flex max-w-[calc(100%-7.5rem)] items-center gap-2 rounded-xl p-1.5 pr-2 lg:max-w-[calc(100%-35rem)] ${hud}`}>
         <div className="hidden shrink-0 pl-2 pr-1 sm:block">
           <div className="text-[11px] font-black uppercase tracking-[0.2em] text-white">SurHattı</div>
         </div>
@@ -97,6 +99,14 @@ export default function MapFocusHud(p: Props) {
       {/* Üst sağ: tema + çıkış */}
       <div className="absolute right-3 top-3 z-[950] flex items-center gap-2">
         <ThemeToggle />
+        <button
+          onClick={p.onShare}
+          className={`flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white transition hover:border-emerald-400/60 ${hud}`}
+          title="Bağlantıyı kopyala"
+        >
+          {p.shared ? <Check className="h-4 w-4 text-emerald-400" /> : <Share2 className="h-4 w-4" />}
+          <span className="hidden sm:inline">{p.shared ? "Kopyalandı" : "Paylaş"}</span>
+        </button>
         <button
           onClick={p.onExit}
           className={`flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white transition hover:border-emerald-400/60 ${hud}`}
