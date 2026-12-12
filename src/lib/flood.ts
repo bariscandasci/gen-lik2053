@@ -1,3 +1,4 @@
+import { memoEpoch } from "@/lib/dataEpoch";
 import { FLOOD_FIRST_YEAR, FLOOD_LAST_YEAR, FLOOD_RECORDS } from "@/data/flood";
 
 export { FLOOD_FIRST_YEAR, FLOOD_LAST_YEAR };
@@ -14,12 +15,12 @@ export const FLOOD_POINTS = 18;
 export const isFloodYear = (y: number) => Number.isInteger(y) && y >= FLOOD_FIRST_YEAR && y <= FLOOD_LAST_YEAR;
 
 const len = FLOOD_LAST_YEAR - FLOOD_FIRST_YEAR + 1;
-const NATIONAL: number[] = Array.from({ length: len }, (_, i) => {
+const national = memoEpoch((): number[] => Array.from({ length: len }, (_, i) => {
   const all = Object.values(FLOOD_RECORDS);
   return all.reduce((s, a) => s + Math.min(a[i], FLOOD_CAP), 0) / all.length;
-});
+}));
 
-const seriesFor = (p: string | null): number[] => (p && FLOOD_RECORDS[p] ? FLOOD_RECORDS[p].map((v) => Math.min(v, FLOOD_CAP)) : NATIONAL);
+const seriesFor = (p: string | null): number[] => (p && FLOOD_RECORDS[p] ? FLOOD_RECORDS[p].map((v) => Math.min(v, FLOOD_CAP)) : national());
 const mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
 
 /** 1980–2020 yıllık kayıtlı sel sayısı (üst sınırlı); aralık dışında undefined. */

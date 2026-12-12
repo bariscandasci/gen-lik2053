@@ -1,3 +1,4 @@
+import { memoEpoch } from "@/lib/dataEpoch";
 import { DROUGHT_FIRST_YEAR, DROUGHT_LAST_YEAR, DROUGHT_MONTHS } from "@/data/drought";
 
 export { DROUGHT_FIRST_YEAR, DROUGHT_LAST_YEAR };
@@ -10,12 +11,12 @@ export const DROUGHT_STRESS_PER_MONTH = 0.2;
 
 export const isDroughtYear = (y: number) => Number.isInteger(y) && y >= DROUGHT_FIRST_YEAR && y <= DROUGHT_LAST_YEAR;
 
-const NATIONAL: number[] = Array.from({ length: DROUGHT_LAST_YEAR - DROUGHT_FIRST_YEAR + 1 }, (_, i) => {
+const national = memoEpoch((): number[] => Array.from({ length: DROUGHT_LAST_YEAR - DROUGHT_FIRST_YEAR + 1 }, (_, i) => {
   const all = Object.values(DROUGHT_MONTHS);
   return all.reduce((s, a) => s + a[i], 0) / all.length;
-});
+}));
 
-const seriesFor = (province: string | null): number[] => (province && DROUGHT_MONTHS[province] ? DROUGHT_MONTHS[province] : NATIONAL);
+const seriesFor = (province: string | null): number[] => (province && DROUGHT_MONTHS[province] ? DROUGHT_MONTHS[province] : national());
 const mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
 
 /** 1982–2025 yıllık şiddetli kuraklık ayı sayısı (0–12); aralık dışında undefined. */

@@ -1,3 +1,4 @@
+import { memoEpoch } from "@/lib/dataEpoch";
 import { WIND_FIRST_YEAR, WIND_LAST_YEAR, WIND_MEAN, WIND_PEAK } from "@/data/wind";
 
 export { WIND_FIRST_YEAR, WIND_LAST_YEAR };
@@ -18,11 +19,11 @@ export const isWindYear = (y: number) => Number.isInteger(y) && y >= WIND_FIRST_
 
 const len = WIND_LAST_YEAR - WIND_FIRST_YEAR + 1;
 const avgOver = (rows: number[][]) => Array.from({ length: len }, (_, i) => rows.reduce((s, r) => s + r[i], 0) / rows.length);
-const NAT_MEAN = avgOver(Object.values(WIND_MEAN));
-const NAT_PEAK = avgOver(Object.values(WIND_PEAK).map((a) => a.map((v) => Math.min(v, PEAK_CAP))));
+const natMean = memoEpoch(() => avgOver(Object.values(WIND_MEAN)));
+const natPeak = memoEpoch(() => avgOver(Object.values(WIND_PEAK).map((a) => a.map((v) => Math.min(v, PEAK_CAP)))));
 
-const meanSeries = (p: string | null) => (p && WIND_MEAN[p] ? WIND_MEAN[p] : NAT_MEAN);
-const peakSeries = (p: string | null) => (p && WIND_PEAK[p] ? WIND_PEAK[p] : NAT_PEAK);
+const meanSeries = (p: string | null) => (p && WIND_MEAN[p] ? WIND_MEAN[p] : natMean());
+const peakSeries = (p: string | null) => (p && WIND_PEAK[p] ? WIND_PEAK[p] : natPeak());
 const avg = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
 
 export type WindKind = "measured" | "backcast" | "projected";
