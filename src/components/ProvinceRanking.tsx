@@ -1,32 +1,33 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { scoreBand } from "@/lib/climateEngine";
-import { PROVINCE_SITES, type ProvinceInputs } from "@/lib/provinceScores";
+import { PROVINCE_LAYERS, PROVINCE_SITES, layerBand, type ProvinceInputs, type ProvinceLayer } from "@/lib/provinceScores";
 import { useInk } from "@/lib/theme";
 
 interface Props {
   scores: Record<string, number> | null;
+  layer: ProvinceLayer;
   inputs: ProvinceInputs | null;
   onPick: (place: { name: string; lat: number; lon: number; kind: "province" }) => void;
 }
 
 /** 81 ilin dayanıklılık sıralaması (en kritik üstte). Satıra tıklayınca haritada ile uçar ve analiz edilir. */
-export default function ProvinceRanking({ scores, inputs, onPick }: Props) {
+export default function ProvinceRanking({ scores, layer, inputs, onPick }: Props) {
   const ink = useInk();
   const [asc, setAsc] = useState(true);
   const rows = useMemo(() => {
     if (!scores) return [];
-    return PROVINCE_SITES.map((s) => ({ ...s, score: scores[s.name] ?? 0 })).sort((a, b) => (asc ? a.score - b.score : b.score - a.score));
-  }, [scores, asc]);
+    return PROVINCE_SITES.map((s) => ({ ...s, score: scores[s.name] ?? 0 })).sort((a, b) => (asc === (layer === "score") ? a.score - b.score : b.score - a.score));
+  }, [scores, asc, layer]);
+  const layerLabel = PROVINCE_LAYERS.find((l) => l.key === layer)?.label ?? "";
   const live = inputs ? Object.values(inputs).filter((i) => i.source === "live").length : 0;
 
   return (
     <section>
       <div className="flex items-start justify-between gap-2">
-        <h2 className="panel-title">İl Sıralaması · 81 il</h2>
+        <h2 className="panel-title">İl Sıralaması · {layerLabel}</h2>
         <button onClick={() => setAsc((v) => !v)} className="btn-quiet !py-1">
-          {asc ? "En kritik önce" : "En dirençli önce"}
+          {asc ? "En kritik önce" : layer === "score" ? "En dirençli önce" : "En düşük risk önce"}
         </button>
       </div>
       <p className="mt-1 text-[11px] text-slate-400">
@@ -34,7 +35,7 @@ export default function ProvinceRanking({ scores, inputs, onPick }: Props) {
       </p>
       <ol className="mt-3 space-y-1">
         {rows.map((r, i) => {
-          const band = scoreBand(r.score);
+          const band = layerBand(layer, r.score);
           return (
             <li key={r.name}>
               <button

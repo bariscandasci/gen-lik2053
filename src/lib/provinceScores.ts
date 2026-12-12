@@ -8,11 +8,13 @@ import {
   nearestPreset,
   parseClimatology,
   parseForecast,
+  scoreBand,
   scoreForYear,
+  RISK_META,
   type ForecastResponse,
 } from "@/lib/climateEngine";
 import { foldTr } from "@/lib/search";
-import type { CityAnalysis, CityReference, ClimateIndicators, PathKey } from "@/lib/types";
+import type { CityAnalysis, CityReference, ClimateIndicators, PathKey, RiskKey, ScoreResult } from "@/lib/types";
 
 /** 81 il için koroplet girdisi: göstergeler + iklim normali + veri kaynağı. */
 export interface ProvinceInput {
@@ -161,12 +163,42 @@ export function buildProvinceAnalyses(inputs: ProvinceInputs): Record<string, Ci
   return out;
 }
 
-/** Seçili yıl ve yol için il → skor. `overrides`: hazır şehirlerin canlı analiz skoru (tutarlılık için önceliklidir). */
-export function provinceScoresFor(analyses: Record<string, CityAnalysis>, year: number, path: PathKey, overrides: Record<string, number>): Record<string, number> {
+/** Harita katmanı: toplam dayanıklılık skoru ya da tek bir alt risk (yüksek = kötü). */
+export type ProvinceLayer = "score" | RiskKey;
+
+export const PROVINCE_LAYERS: { key: ProvinceLayer; label: string; short: string }[] = [
+  { key: "score", label: "Toplam dayanıklılık skoru", short: "Skor" },
+  { key: "heat", label: RISK_META.heat.label, short: RISK_META.heat.short },
+  { key: "flood", label: RISK_META.flood.label, short: RISK_META.flood.short },
+  { key: "drought", label: RISK_META.drought.label, short: RISK_META.drought.short },
+  { key: "coastal", label: RISK_META.coastal.label, short: RISK_META.coastal.short },
+];
+
+export const isProvinceLayer = (v: string | null): v is ProvinceLayer => PROVINCE_LAYERS.some((l) => l.key === v);
+
+/** Katmanın metrik adı (balon ve açıklamalar için). */
+export const layerMetric = (layer: ProvinceLayer): string => (layer === "score" ? "Dayanıklılık" : `${RISK_META[layer].label} riski`);
+
+/** Değere göre renk ve etiket: risk katmanlarında ölçek ters çevrilir (yüksek risk = kırmızı). */
+export function layerBand(layer: ProvinceLayer, value: number): { label: string; color: string } {
+  if (layer === "score") return scoreBand(value);
+  const b = scoreBand(100 - value);
+  return { color: b.color, label: b.tone === "green" ? "Düşük risk" : b.tone === "orange" ? "Orta risk" : "Yüksek risk" };
+}
+
+/** Seçili yıl, yol ve katman için il → değer. `overrides`: hazır şehirlerin canlı analiz sonucu (tutarlılık için önceliklidir). */
+export function provinceScoresFor(
+  analyses: Record<string, CityAnalysis>,
+  year: number,
+  path: PathKey,
+  overrides: Record<string, ScoreResult>,
+  layer: ProvinceLayer = "score",
+): Record<string, number> {
   const out: Record<string, number> = {};
   for (const [name, a] of Object.entries(analyses)) {
     const id = presetIdForProvince(name);
-    out[name] = id && overrides[id] !== undefined ? overrides[id] : scoreForYear(a, year, path).score;
+    const r = id && overrides[id] ? overrides[id] : scoreForYear(a, year, path);
+    out[name] = layer === "score" ? r.score : r.risks[layer].value;
   }
   return out;
 }
