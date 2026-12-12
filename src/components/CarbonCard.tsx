@@ -3,7 +3,7 @@
 import { Cloud } from "lucide-react";
 import { useMemo } from "react";
 import { CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CARBON_END_YEAR, TR_GHG, carbonSeries, trendSlope } from "@/data/carbon";
+import { CARBON_END_YEAR, TR_GHG, carbonSeries, cityEmissionsMt, trendSlope } from "@/data/carbon";
 import { SOURCE_BY_ID } from "@/data/sources";
 import type { SourceId } from "@/data/sources";
 import { useChartColors } from "@/lib/theme";
@@ -11,13 +11,18 @@ import { useChartColors } from "@/lib/theme";
 const f = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: 0 });
 
 /** Türkiye sera gazı emisyonu: 1990–2024 gözlem (TÜİK) ve 2053'e iki şematik çizgi. */
-export default function CarbonCard() {
+export default function CarbonCard({ cityName, people, planLowT, planHighT }: { cityName: string; people: number | null; planLowT: number; planHighT: number }) {
   const cc = useChartColors();
   const rows = useMemo(() => carbonSeries(), []);
   const slope = trendSlope();
   const last = TR_GHG[TR_GHG.length - 1];
   const bau2053 = rows[rows.length - 1].bau ?? 0;
-  const srcIds = Array.from(new Set(TR_GHG.map((p) => p.src))).concat(["carbon-ndc", "carbon-cat"]) as SourceId[];
+  const srcIds = Array.from(new Set(TR_GHG.map((p) => p.src))).concat(["carbon-ndc", "carbon-cat", "carbon-adnks-2024", "carbon-ef", "carbon-lbnl-coolroof"]) as SourceId[];
+  const city2024 = people ? cityEmissionsMt(people, last.mt) : null;
+  const city2053 = people ? cityEmissionsMt(people, bau2053) : null;
+  const planMidT = (planLowT + planHighT) / 2;
+  const planPct = city2024 && planMidT > 0 ? ((planMidT / 1e6) / city2024) * 100 : null;
+  const tt = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: v < 10 ? 1 : 0 });
 
   return (
     <section className="mt-3 rounded-xl border border-slate-700/60 bg-slate-900/50 p-3" aria-label="Türkiye karbon ayak izi">
@@ -30,7 +35,7 @@ export default function CarbonCard() {
       </p>
       <div className="mt-2 h-56 w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={rows} margin={{ top: 8, right: 12, left: -8, bottom: 0 }}>
+          <ComposedChart data={rows} margin={{ top: 22, right: 12, left: -8, bottom: 0 }}>
             <CartesianGrid stroke={cc.grid} strokeDasharray="3 3" />
             <XAxis dataKey="year" type="number" domain={[1990, CARBON_END_YEAR]} ticks={[1990, 2000, 2010, 2024, 2038, 2053]} tick={{ fill: cc.tick, fontSize: 10 }} stroke={cc.axis} />
             <YAxis tick={{ fill: cc.tick, fontSize: 10 }} stroke={cc.axis} unit=" Mt" width={56} />
@@ -47,6 +52,35 @@ export default function CarbonCard() {
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+      {city2024 !== null && city2053 !== null && (
+        <div className="mt-2 rounded-lg border border-sky-400/25 bg-sky-400/5 p-2 text-[11px] leading-relaxed text-slate-200">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-300">{cityName} için tahmini karbon ayak izi</div>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            <li>
+              Nüfus payına göre ({people!.toLocaleString("tr-TR")} kişi, Türkiye nüfusunun %{((people! / 85_664_944) * 100).toLocaleString("tr-TR", { maximumFractionDigits: 1 })}&apos;i):{" "}
+              <b className="text-sky-200">{city2024.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} Mt CO₂e/yıl</b> ({last.year}), kişi başı ≈ {((last.mt * 1e6) / 85_664_944).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} t.
+            </li>
+            <li>
+              2053 önlemsiz (ulusal eğilimle aynı oranda): ≈ <b className="text-red-300">{city2053.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} Mt</b>; net sıfır yolunda 0.
+            </li>
+            <li>
+              Seçilen planın hesaplanabilen karbon etkisi:{" "}
+              {planMidT > 0 ? (
+                <>
+                  <b className="text-emerald-300">≈ {tt(planLowT)}–{tt(planHighT)} ton CO₂e/yıl</b>
+                  {planPct !== null && <> (şehir salımının yaklaşık %{planPct.toLocaleString("tr-TR", { maximumFractionDigits: 2 })}&apos;i)</>}
+                </>
+              ) : (
+                <b>bu planda hesaplanabilen karbon kalemi yok</b>
+              )}
+              .
+            </li>
+          </ul>
+          <p className="mt-1 text-[10px] text-slate-400">
+            Bu tahmindir: il bazında resmî envanter yok, nüfus payı sanayi yoğun şehirlerde (ör. Karabük, Kocaeli) gerçek salımı eksik gösterir. Planın etkisi yalnızca ağaç tutumu, serin çatı ve küçük rüzgâr türbini için hesaplanır; sel, kuraklık, hava ve erken uyarı eylemlerinin karbon etkisi hesaplanmadı. Uyum eylemleri karbon çözümü değildir, karbon etkisi yan faydadır; asıl azaltım enerji, ulaşım ve sanayi dönüşümünden gelir.
+          </p>
+        </div>
+      )}
       <ul className="mt-1.5 space-y-0.5 text-[10px] leading-snug text-slate-400">
         <li>
           <b className="text-slate-300">Gözlem:</b> yalnızca kaynakta bulunan yıllar nokta olarak gösterilir; noktalar arası düz çizgi doğrusal ara değerdir, ölçüm değildir. Envanter revizyonları nedeniyle farklı yayınlarda küçük farklar vardır.

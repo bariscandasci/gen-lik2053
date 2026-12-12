@@ -8,7 +8,7 @@ import type { CostLine, WorkLine } from "@/lib/costModel";
 import { downloadPlanJson } from "@/lib/planExport";
 import { PRESET_BY_ID } from "@/data/presetCities";
 import CarbonCard from "@/components/CarbonCard";
-import { TREE_CO2_KG_PER_YEAR, TREE_SOURCES } from "@/data/carbon";
+import { ACTION_CARBON_SOURCES, actionCarbon, parsePopulation } from "@/data/carbon";
 import { SOURCE_BY_ID } from "@/data/sources";
 import { ActionAsk, BilgeBadge, BilgeStatusLine, useBilgeStrategy } from "@/components/BilgeUi";
 import type { ActionAskContext } from "@/lib/bilgePrompt";
@@ -85,17 +85,22 @@ function WorkList({ actionId, amountM, costIndex, intensity }: { actionId: strin
   );
 }
 
-/** Yalnızca ağaç dikimi içeren eylemler için kaynaklı karbon tutumu aralığı; diğer eylemler için hesap yoktur. */
+/** Hesaplanabilen kaynaklı karbon etkisi (ağaç tutumu, serin çatı, küçük türbin). Diğer satırlar için hesap yoktur. */
 function CarbonLine({ lines }: { lines: WorkLine[] }) {
-  const trees = lines.filter((l) => l.unit === "ağaç").reduce((s, l) => s + l.quantity, 0);
-  if (trees <= 0) return null;
-  const low = (trees * TREE_CO2_KG_PER_YEAR.low) / 1000;
-  const high = (trees * TREE_CO2_KG_PER_YEAR.high) / 1000;
+  const c = actionCarbon(lines);
+  if (c.parts.length === 0) return null;
   const t = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: v < 10 ? 1 : 0 });
   return (
     <p className="mt-2 rounded-md border border-emerald-400/25 bg-emerald-400/5 px-2 py-1 text-[10px] leading-snug text-emerald-100">
-      <b>Karbon etkisi (tahmini):</b> {fmtQty(trees, "ağaç")} ağaç yılda ≈ {t(low)}–{t(high)} ton CO₂ tutar. Genç ağaçlar alt sınıra yakındır, üst sınır büyük olgun ağaç içindir; tam etkiye yıllar sonra ulaşılır.{" "}
-      {TREE_SOURCES.map((id, i) => (
+      <b>Karbon etkisi (tahmini):</b> yılda ≈ {t(c.lowT)}–{t(c.highT)} ton CO₂e önlenir/tutulur.{" "}
+      {c.parts.map((p, i) => (
+        <span key={p.name}>
+          {i > 0 && "; "}
+          {p.name} {t(p.lowT)}–{t(p.highT)} t{p.kind === "varsayim" ? " (ekip varsayımı)" : ""}
+        </span>
+      ))}
+      . Ağaçlarda genç ağaçlar alt sınıra yakındır, tam etkiye yıllar sonra ulaşılır. Eylemin diğer kalemleri için karbon hesabı yoktur.{" "}
+      {ACTION_CARBON_SOURCES.map((id, i) => (
         <span key={id}>
           {i > 0 && " · "}
           <a href={SOURCE_BY_ID[id].url} target="_blank" rel="noopener noreferrer" className="underline">{SOURCE_BY_ID[id].publisher}</a>
@@ -218,6 +223,17 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
   const applied = time.year > 2026 && time.path === "resilient";
   const preset = PRESET_BY_ID[analysis.id];
   const plan = analysis.plan;
+  const planCarbon = useMemo(() => {
+    let lowT = 0;
+    let highT = 0;
+    for (const a of analysis.plan.actions) {
+      const bill = workBreakdown(a.id, a.amountM, analysis.costIndex, a.intensity);
+      const c = actionCarbon(bill?.lines ?? []);
+      lowT += c.lowT;
+      highT += c.highT;
+    }
+    return { lowT, highT };
+  }, [analysis]);
   const perAnalysis = greenAISavings(1);
   const crisis = analysis.scenarios["2053-crisis"].score;
   const resilient = analysis.scenarios["2053-resilient"].score;
@@ -277,7 +293,7 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
         ))}
       </ol>
 
-      <CarbonCard />
+      <CarbonCard cityName={analysis.name} people={parsePopulation(PRESET_BY_ID[analysis.id]?.population)} planLowT={planCarbon.lowT} planHighT={planCarbon.highT} />
 
       <CostSummary lines={costs.lines} fundM={costs.fundM} totalLowM={costs.totalLowM} totalBaseM={costs.totalBaseM} totalHighM={costs.totalHighM} totalOpexM={costs.totalOpexM} costIndex={analysis.costIndex} />
 
