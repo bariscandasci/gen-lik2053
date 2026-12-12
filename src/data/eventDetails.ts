@@ -99,12 +99,14 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
     purpose: "En az 31 kişi öldü; dere yatağındaki yapıların bir kısmının kaldırılması gündeme geldi.",
     needs: ["Dere yatağı ve taşkın alanlarında yapılaşma yasağı", "Dere ıslahı ve yeterli kesitli menfezler", "Erken uyarı ve yağış izleme"],
     sources: ["ev-wiki-2009-flood", "ev-bianet-ayamama"],
+    image: { file: "A park in Bakırköy.jpg", caption: "Ayamama Yaşam Vadisi, bugünkü dere çevresi (2009 selinden sonra düzenlenen alan; sel anının görüntüsü değil)", license: "CC0", credit: "Wikimedia Commons" },
   },
   "istanbul:2021": {
     cause: "Sonbaharda yağış normalin altında kaldı; baraj doluluğu 8 Ocak 2021'de %19,16'ya düştü (yaklaşık 15 yılın en düşüğü).",
     purpose: "Şubata kadar yağışlarla doluluk %50'ye çıktı; ancak kentin tek bir yağış dönemine bağımlılığı görüldü.",
     needs: ["Su kaybı/kaçağının azaltılması", "Talep yönetimi ve tasarruf", "Alternatif kaynaklar (geri kazanım, yeni havza bağlantıları)"],
     sources: ["ev-trt-baraj-2021"],
+    image: { file: "Ömerli Baraji.jpg", caption: "Ömerli Barajı, İstanbul (örnek görüntü; 2021 düşük doluluk anı değil)", license: "CC BY 3.0", credit: "Wikimedia Commons katkıcısı (adı dosya sayfasında)" },
   },
 
   // ───── Antalya ─────
