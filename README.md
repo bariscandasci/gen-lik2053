@@ -605,6 +605,8 @@ Karşılaştırma alanının üstündeki eğri; **Sıcaklık**, **Ekstrem Yağı
 | **1940–2025 · Modern gözlem** | Open-Meteo Historical (**ERA5**) | Yıllık ortalama sıcaklık anomalisi ve Rx1day ekstrem yağış endeksi (1940–1970 = 100), 9 yıllık hareketli ortalama |
 | **2026–2053 · Projeksiyon** | Senaryo parametreleri | Kırmızı kesikli **SSP5-8.5 · Önlemsiz** (ΔT +2,4°C, yağış ×1,25) ve yeşil **SurHattı Uyum Planı** (Net Sıfır ΔT +1,1°C, skor seçilen bütçeye göre) |
 
+Grafikte sıcaklık anomalisinin baz çizgisi **1850–1900 referans dönemi**dir (IPCC AR6); bu tek bir "sanayi devrimi" olayı değil, 50 yıllık bir karşılaştırma aralığıdır. IPCC "sanayi öncesi" dönemi yaklaşık 1750 öncesi olarak tanımlar. Grafikte ayrıca küresel ölçekli dönüm noktaları kesikli dikey çizgilerle işaretlenir: **1940** ERA5 yeniden analizinin başlangıcı (doğrudan istasyon gözlemi değil, gözlem + model asimilasyonu), **1958** Mauna Loa'da sürekli CO₂ ölçümlerinin başlangıcı (NOAA), **1988** IPCC'nin kuruluşu ve **2015** Paris Anlaşması (UNFCCC). Bu işaretler şehirden bağımsızdır; şehre özel afet/altyapı olayları ayrı renkli rozetlerle gösterilir.
+
 **Tarihsel dayanıklılık endeksi**, kayıtlı olaylara dayanan anlatı temelli bir modeldir:
 
 ```

@@ -19,7 +19,7 @@ import {
   YAxis,
   type TooltipProps,
 } from "recharts";
-import { ERAS, TIMELINE_TICKS, posToYear, yearToPos, type TimelineResult } from "@/lib/timeline";
+import { CLIMATE_MILESTONES, ERAS, REFERENCE_PERIOD, TIMELINE_TICKS, posToYear, yearToPos, type ClimateMilestone, type TimelineResult } from "@/lib/timeline";
 import type { CityAnalysis, CityHistory, HistoryEventKind, TimelinePoint } from "@/lib/types";
 
 type Metric = "temp" | "rain" | "score";
@@ -74,6 +74,13 @@ const EVENT_KIND_LABEL: Record<HistoryEventKind, string> = {
   disaster: "Afet",
   pressure: "Baskı",
   marker: "Dönüm noktası",
+};
+
+/** Küresel iklim işaretlerinin grafik çizgi renkleri. */
+const MILESTONE_COLORS: Record<ClimateMilestone["kind"], string> = {
+  data: "#38bdf8",
+  gas: "#f59e0b",
+  policy: "#a78bfa",
 };
 
 const pct = (v: number) => `${v >= 0 ? "+" : "−"}%${Math.abs(Math.round(v))}`;
@@ -131,6 +138,11 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
               1453–1940: PAGES 2k / Mann vd. Kuzey Yarımküre yeniden yapılandırması × bölgesel katsayı ({history.regionalFactor}). 1940–2025: ERA5 yıllık ortalama ve Rx1day,
         9 yıllık hareketli ortalama. 2026–2053: SSP5-8.5 ve Net Sıfır parametreleri, yeşil skor eğrisi seçilen proje bütçesine göre. Tarihsel dayanıklılık
         endeksi, olay kayıtlarına dayanan anlatı tabanlı bir modeldir ve 2026&apos;da canlı skora sabitlenir.
+        <br /><br />
+        Sıcaklık anomalisinin baz aralığı <strong>1850–1900</strong>&apos;dür (IPCC AR6); bu tek bir &quot;sanayi devrimi&quot; olayı değil, 50 yıllık bir referans dönemidir.
+        IPCC &quot;sanayi öncesi&quot; dönemi yaklaşık 1750 öncesi olarak tanımlar. Grafikteki küresel işaretler: <strong>1940</strong> ERA5 yeniden analizinin başlangıcı
+        (doğrudan istasyon gözlemi değil, gözlem + model asimilasyonu), <strong>1958</strong> Mauna Loa&apos;da sürekli CO₂ ölçümlerinin başlangıcı (NOAA),
+        <strong>1988</strong> IPCC&apos;nin kuruluşu ve <strong>2015</strong> Paris Anlaşması (UNFCCC).
             </InfoTip>
           </h2>
           <p className="mt-1 text-xs text-slate-400">
@@ -175,6 +187,22 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
         ))}
       </div>
 
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-slate-800 bg-slate-900/40 px-2 py-1.5 text-[10px] text-slate-400">
+        <span className="font-semibold uppercase tracking-[0.14em] text-slate-500">Zaman işaretleri</span>
+        <span className="flex items-center gap-1.5" title={REFERENCE_PERIOD.description}>
+          <span className="h-2.5 w-3.5 rounded-sm border border-dashed border-[#c8a46a]/80 bg-[#c8a46a]/20" />
+          {REFERENCE_PERIOD.from}–{REFERENCE_PERIOD.to} referans dönemi
+        </span>
+        {CLIMATE_MILESTONES.map((m) => (
+          <span key={m.year} className="flex items-center gap-1.5" title={m.description}>
+            <svg width="10" height="8" aria-hidden>
+              <line x1="5" y1="0" x2="5" y2="8" stroke={MILESTONE_COLORS[m.kind]} strokeWidth="2" strokeDasharray="2 2" />
+            </svg>
+            {m.year} {m.short}
+          </span>
+        ))}
+      </div>
+
       <div className="mt-2 h-80">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={points} margin={{ top: 22, right: 12, left: -8, bottom: 0 }}>
@@ -188,7 +216,26 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
                 label={{ value: era.label, position: "insideTop", fill: cc.tick, fontSize: 11 }}
               />
             ))}
-            <ReferenceLine x={yearToPos(1940)} stroke={cc.axis} />
+            {/* IPCC AR6: sıcaklık anomalisinin baz çizgisi = 1850–1900 referans aralığı (tek bir olay değil) */}
+            <ReferenceArea
+              x1={yearToPos(REFERENCE_PERIOD.from)}
+              x2={yearToPos(REFERENCE_PERIOD.to)}
+              fill={cc.history}
+              fillOpacity={0.16}
+              stroke={cc.history}
+              strokeOpacity={0.55}
+              strokeDasharray="3 3"
+              label={{ value: REFERENCE_PERIOD.label, position: "insideTop", fill: cc.history, fontSize: 9 }}
+            />
+            {CLIMATE_MILESTONES.map((m) => (
+              <ReferenceLine
+                key={`milestone-${m.year}`}
+                x={yearToPos(m.year)}
+                stroke={MILESTONE_COLORS[m.kind]}
+                strokeDasharray="2 4"
+                strokeOpacity={0.6}
+              />
+            ))}
             <ReferenceLine x={yearToPos(2026)} stroke={cc.todayLine} strokeDasharray="3 3" label={{ value: "Bugün", position: "top", fill: cc.todayLine, fontSize: 10 }} />
             {selectedYear !== undefined && selectedYear !== 2026 && (
               <ReferenceLine x={yearToPos(selectedYear)} stroke={cc.yearLine} strokeWidth={2} label={{ value: String(selectedYear), position: "top", fill: cc.yearLine, fontSize: 10 }} />
@@ -273,6 +320,7 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
       </div>
 
       <p className="mt-3 text-xs leading-relaxed text-slate-300">{history.profile}</p>
+      {events.length > 0 ? (
       <ol className="mt-2 flex flex-wrap gap-1.5">
         {events.map((e, i) => {
           const active = openEvent === i;
@@ -296,6 +344,11 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
           );
         })}
       </ol>
+      ) : (
+        <p className="mt-2 text-[11px] text-slate-500">
+          Bu nokta için tarihsel afet kaydı yok. Yukarıdaki küresel zaman işaretleri tüm konumlar için geçerlidir.
+        </p>
+      )}
       {openEvent !== null && events[openEvent] && (() => {
         const e = events[openEvent];
         const d = eventDetail(analysis.id, e.year);
