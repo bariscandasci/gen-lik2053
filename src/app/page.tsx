@@ -760,7 +760,7 @@ export default function CommandCenter() {
         <a className="text-emerald-400 hover:underline" href="https://open-meteo.com" target="_blank" rel="noreferrer">
           Open-Meteo
         </a>{" "}
-        · Geçmiş iklim: ERA5 (Open-Meteo Historical) · Harita: Esri World Imagery · Arazi: AWS / Mapzen · BM SKH 11 & 13 · COP31 Antalya ·{" "}
+        · Sıcaklık: ERA5 · Kuraklık: CHIRPS SPI-12 · Sel: il bazlı kayıtlar · Hava: PM2.5 il verisi · Harita: Esri · Arazi: AWS / Mapzen · BM SKH 11 & 13 · COP31 Antalya ·{" "}
         <Link href="/kaynaklar" className="font-semibold text-emerald-400 hover:underline">
           Tüm kaynaklar ve varsayımlar →
         </Link>
