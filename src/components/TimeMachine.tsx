@@ -43,7 +43,7 @@ function ScoreTile({ title, year, score, highlight }: { title: string; year: num
 
 /**
  * Yıl seçici: seçilen yıl harita, skor paneli, radar ve plan kartının tamamını değiştirir.
- * 1453 → 2053 eğri grafiği (ERA5 gözlemi, tarihsel olaylar) aşağıdaki "ClimateTimeline" panelindedir.
+ * 1453 → 2053 eğri grafiği (ERA5 yeniden analizi, tarihsel olaylar) aşağıdaki "ClimateTimeline" panelindedir.
  */
 export default function TimeMachine({ analysis, time, onYearChange, onYearCommit, onPathChange, compact = false }: Props) {
   const [compareYear, setCompareYear] = useState(YEAR_MIN);
@@ -65,7 +65,7 @@ export default function TimeMachine({ analysis, time, onYearChange, onYearCommit
           <History className="h-4 w-4" /> Zaman Makinesi
           <InfoTip label="Zaman Makinesi hakkında" align="left" width="w-80">
             Yıl seçimi harita, skor paneli, plan ve karşılaştırma grafiklerinin tamamını günceller. {YEAR_MIN}–{TODAY_YEAR} arası değerler ölçüm değil; bugünün hava
-            sinyali üzerine küresel sıcaklık, deniz seviyesi ve nüfus eğilimlerinden türetilmiş şeffaf bir modeldir. Aşağıdaki 600 yıllık eğri ERA5 gözlemi ve şehre özel
+            sinyali üzerine küresel sıcaklık, deniz seviyesi ve nüfus eğilimlerinden türetilmiş şeffaf bir modeldir. Aşağıdaki 600 yıllık eğri ERA5 yeniden analizi ve şehre özel
             tarihsel olay kayıtlarına dayanır; bu yüzden geçmiş skorları iki panelde birebir aynı çıkmaz. Risk değerleri 0–100 (yüksek = kötü).
           </InfoTip>
         </h2>

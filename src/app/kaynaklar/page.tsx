@@ -3,12 +3,26 @@ import { CATEGORY_LABEL, SOURCES } from "@/data/sources";
 import type { Source, SourceCategory } from "@/data/sources";
 import { COST_ITEMS } from "@/lib/costModel";
 import { DB_TABLES } from "@/data/dbSources";
+import { EXCLUDED_EVENTS, GLOBAL_EVENTS, HISTORY_SCOPE_NOTE, PROVINCE_HISTORY } from "@/data/provinceHistory";
 
 export const metadata = { title: "Kaynaklar · SurHattı 2053" };
 
 const ORDER: SourceCategory[] = ["veri", "harita", "cerceve", "maliyet"];
 const SOURCE_BY_ID = new Map((SOURCES as readonly Source[]).map((s) => [s.id, s]));
 const BASIS = { kaynak: "kaynaktan", turetme: "kaynaktan türetme", varsayim: "ekip varsayımı" } as const;
+
+const HISTORY_SOURCES = (() => {
+  const map = new Map<string, { l: string; u?: string; where: Set<string> }>();
+  const add = (label: string, url: string | undefined, where: string) => {
+    const key = url ?? `ad:${label}`;
+    const e = map.get(key) ?? { l: label, u: url, where: new Set<string>() };
+    e.where.add(where);
+    map.set(key, e);
+  };
+  for (const e of GLOBAL_EVENTS) e.refs?.forEach((r) => add(r.l, r.u, "Küresel"));
+  for (const [prov, h] of Object.entries(PROVINCE_HISTORY)) h.events.forEach((e) => e.refs?.forEach((r) => add(r.l, r.u, prov)));
+  return [...map.values()].sort((a, b) => a.l.localeCompare(b.l, "tr"));
+})();
 
 export default function SourcesPage() {
   const usedIn = (id: string) => Object.values(COST_ITEMS).filter((c) => (c.sources as string[]).includes(id)).map((c) => c.actionId);
@@ -101,6 +115,37 @@ export default function SourcesPage() {
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="panel p-4">
+        <h2 className="panel-title">600 yıllık eğri: tarihsel olay kaynakları ({HISTORY_SOURCES.length})</h2>
+        <p className="mt-1 text-xs text-slate-400">
+          {HISTORY_SCOPE_NOTE} Olayların etki değerleri (infra/afet/baskı) anlatı tabanlı dayanıklılık endeksi için ekip varsayımıdır. Bağlantısı olmayan kayıtlar henüz birincil metinle doğrulanmamıştır.
+        </p>
+        <ul className="mt-3 grid gap-x-6 gap-y-1.5 text-xs text-slate-300 md:grid-cols-2">
+          {HISTORY_SOURCES.map((r) => (
+            <li key={r.u ?? r.l}>
+              {r.u ? (
+                <a href={r.u} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline-offset-2 hover:underline">
+                  {r.l}
+                </a>
+              ) : (
+                <span>
+                  {r.l} <span className="text-amber-300">(bağlantı eklenecek)</span>
+                </span>
+              )}
+              <span className="text-slate-500"> · {[...r.where].join(", ")}</span>
+            </li>
+          ))}
+        </ul>
+        <h3 className="mt-4 text-xs font-semibold text-white">Bilerek eklenmeyen kartlar</h3>
+        <ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-slate-400">
+          {EXCLUDED_EVENTS.map((x) => (
+            <li key={x.place + x.event}>
+              <span className="text-slate-300">{x.place}: {x.event}</span> — {x.reason}
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="panel p-4">

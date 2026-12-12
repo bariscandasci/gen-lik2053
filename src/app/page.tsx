@@ -48,7 +48,7 @@ import {
   scoreForYear,
   withBudget,
 } from "@/lib/climateEngine";
-import { buildTimeline, fetchObservedSeries, genericHistory, modelObservedSeries } from "@/lib/timeline";
+import { buildTimeline, fetchObservedSeries, historyFor, modelObservedSeries } from "@/lib/timeline";
 import type { CityAnalysis, ObservedSeries, PathKey, ScenarioKey, TimeState } from "@/lib/types";
 
 const DefenseMap = dynamic(() => import("@/components/DefenseMap"), {
@@ -356,7 +356,7 @@ function CommandCenter() {
   const anyLoading = Object.values(loading).some(Boolean);
 
   const preset = selected.isPreset ? PRESET_BY_ID[selected.id] : undefined;
-  const history = useMemo(() => preset?.history ?? genericHistory(selected.lat), [preset, selected.lat]);
+  const history = useMemo(() => historyFor(selected.reference.air?.province, selected.lat, preset?.history), [preset, selected.lat, selected.reference.air?.province]);
   const observedKey = preset ? preset.id : `custom@${selected.lat.toFixed(3)},${selected.lon.toFixed(3)}`;
   const observedSeries = observed[observedKey];
 

@@ -244,3 +244,29 @@ test.describe("Türkiye sınırı", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("İstanbul");
   });
 });
+
+test.describe("600 yıllık eğri: tarihsel olaylar", () => {
+  test("yerel olaylar numaralı, küresel referanslar ayrı; yasaklı ifadeler yok", async ({ page }) => {
+    const w = watch(page);
+    await openApp(page, "city=ankara&section=climate");
+    const sec = page.locator("section", { hasText: "600 Yıllık İklim" }).first();
+    await expect(sec).toBeVisible();
+    await expect(sec.getByText("Küresel referanslar (yerel olay değildir)")).toBeVisible();
+    await expect(sec.getByRole("button", { name: /Çubuk I Barajı açıldı/ })).toBeVisible();
+    await expect(sec.getByRole("button", { name: /Paris Anlaşması kabul edildi/ })).toBeVisible();
+    const txt = (await sec.innerText()).replace(/\s+/g, " ");
+    expect(txt).toMatch(/ERA5 yeniden analiz/i);
+    expect(txt).not.toMatch(/Gözlem\b/);
+    expect(txt).not.toMatch(/1683|−0,81|Küçük Buzul Çağı dibi/);
+    await sec.getByRole("button", { name: /Çubuk I Barajı açıldı/ }).click();
+    await expect(sec.getByRole("link", { name: "ASKİ: Ankara suyunun tarihçesi" })).toBeVisible();
+    expect(w.errors).toEqual([]);
+  });
+
+  test("yerel kaydı olmayan ilde uyarı gösterilir", async ({ page }) => {
+    await openApp(page, "pt=37.0,35.3&label=Adana&section=climate");
+    const sec = page.locator("section", { hasText: "600 Yıllık İklim" }).first();
+    await expect(sec.getByText("Bu il için yerel tarihsel olay henüz eklenmedi").first()).toBeVisible();
+    await expect(sec.getByRole("button", { name: /IPCC kuruldu/ })).toBeVisible();
+  });
+});

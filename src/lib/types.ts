@@ -77,6 +77,16 @@ export interface HistoryEvent {
   kind: HistoryEventKind;
   /** Dayanıklılık endeksine etkisi (puan). infra: kalıcı +, disaster: geçici −, pressure: kalıcı −. */
   delta: number;
+  /** Ekranda gösterilen tarih etiketi (ör. "1591–1596", "28 Temmuz 2021"); yoksa `year`. */
+  when?: string;
+  /** Olayın kısa açıklaması. */
+  text?: string;
+  /** Okuma notu / sınırlama (ör. "tek ölçüm tüm ili temsil etmez"). */
+  note?: string;
+  /** yerel: o ile özgü; bolgesel: bölgesel olay; kuresel: küresel referans. */
+  scope?: "yerel" | "bolgesel" | "kuresel";
+  /** Kaynaklar (l: ad, u: bağlantı; yoksa yalnızca ad). */
+  refs?: { l: string; u?: string }[];
 }
 
 export interface CityHistory {
