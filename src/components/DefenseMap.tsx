@@ -1,17 +1,24 @@
 "use client";
 
-import "leaflet/dist/leaflet.css";
-import L from "leaflet";
-import { useEffect, useMemo, useState } from "react";
-import { Circle, MapContainer, Marker, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { GeoJSONSource, Map as GLMap, Marker, Popup, setWorkerUrl, type StyleSpecification } from "maplibre-gl";
+import { useEffect, useRef, useState } from "react";
+import TransitionHud from "@/components/map/TransitionHud";
+import { runSkyZoom, type CameraPhase } from "@/lib/cameraSequence";
 import { RISK_META, scoreBand } from "@/lib/climateEngine";
+import { sfxTick, sfxWhoosh } from "@/lib/sfx";
 import type { CityAnalysis, HotspotTarget, ScenarioKey } from "@/lib/types";
 
 export interface MapFocus {
   lat: number;
   lon: number;
+  /** Dalış kullanılmayan düz geçişlerde hedef zoom (eski Leaflet ölçeği; içeride GL ölçeğine çevrilir). */
   zoom: number;
   key: number;
+  /** true: Sky-Zoom sekansı (yüksel → geç → 3 kademe dal). false: düz uçuş. */
+  dive?: boolean;
+  /** Sekans sırasında HUD'da gösterilen hedef adı. */
+  label?: string;
 }
 
 interface Props {
@@ -23,193 +30,347 @@ interface Props {
   hotspots: HotspotTarget[];
   onSelect: (id: string) => void;
   onMapClick: (lat: number, lon: number) => void;
+  /** Kamera sekansının aşaması; "idle" dışında panel geçici gizlenir. */
+  onPhase?: (phase: CameraPhase) => void;
 }
 
-const CARTO_KEY = process.env.NEXT_PUBLIC_CARTO_API_KEY;
-const DATA_ATTRIBUTION = 'Veri: <a href="https://open-meteo.com">Open-Meteo</a>';
+/* ------------------------------------------------------------------ */
+/*  Harita katmanları: anahtarsız uydu + 3D arazi                      */
+/* ------------------------------------------------------------------ */
 
-// CARTO Dark Matter artık API anahtarı istiyor; anahtar yoksa anahtarsız Esri Dark Gray Canvas kullanılır.
-function BaseLayers() {
-  if (CARTO_KEY) {
-    return (
-      <TileLayer
-        attribution={`&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a> · ${DATA_ATTRIBUTION}`}
-        url={`https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(CARTO_KEY)}`}
-      />
-    );
+const ESRI_IMAGERY = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+const ESRI_LABELS = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
+const TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+
+const STYLE: StyleSpecification = {
+  version: 8,
+  sources: {
+    sat: {
+      type: "raster",
+      tiles: [ESRI_IMAGERY],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: 'Imagery &copy; <a href="https://www.esri.com">Esri</a>, Maxar, Earthstar Geographics · Veri: <a href="https://open-meteo.com">Open-Meteo</a>',
+    },
+    labels: { type: "raster", tiles: [ESRI_LABELS], tileSize: 256, maxzoom: 15 },
+    // Arazi ve gölgelendirme aynı DEM'i ayrı kaynaklardan okur (MapLibre önerisi).
+    dem: { type: "raster-dem", tiles: [TERRARIUM], tileSize: 256, maxzoom: 15, encoding: "terrarium", attribution: "Terrain: Mapzen / AWS" },
+    "dem-hs": { type: "raster-dem", tiles: [TERRARIUM], tileSize: 256, maxzoom: 15, encoding: "terrarium" },
+  },
+  layers: [
+    // Karolar yüklenemezse bile kalkanlar koyu zeminde görünür kalır.
+    { id: "bg", type: "background", paint: { "background-color": "#020617" } },
+    { id: "sat", type: "raster", source: "sat", paint: { "raster-saturation": -0.12, "raster-contrast": 0.1, "raster-brightness-max": 0.9 } },
+    {
+      id: "hill",
+      type: "hillshade",
+      source: "dem-hs",
+      paint: { "hillshade-exaggeration": 0.3, "hillshade-shadow-color": "#000000", "hillshade-highlight-color": "#ffffff", "hillshade-accent-color": "#000000" },
+    },
+    { id: "labels", type: "raster", source: "labels", paint: { "raster-opacity": 0.8 } },
+  ],
+  terrain: { source: "dem", exaggeration: 1.3 },
+};
+
+const HOTSPOT_MIN_ZOOM = 7;
+const ZONE_RADIUS_KM = 45;
+/** Eski Leaflet zoom değerleri (256 px karo) → MapLibre (512 px karo): bir basamak eksik. */
+const LEGACY_ZOOM_OFFSET = -1;
+
+/* ------------------------------------------------------------------ */
+/*  Yardımcılar                                                        */
+/* ------------------------------------------------------------------ */
+
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
+
+function circleCoords(lat: number, lon: number, radiusKm: number, steps = 96): [number, number][] {
+  const out: [number, number][] = [];
+  const dLat = radiusKm / 111.32;
+  const dLon = radiusKm / (111.32 * Math.max(Math.cos((lat * Math.PI) / 180), 0.05));
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * 2 * Math.PI;
+    out.push([lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)]);
   }
-  return (
-    <>
-      <TileLayer
-        attribution={`Tiles &copy; <a href="https://www.esri.com">Esri</a> · ${DATA_ATTRIBUTION}`}
-        url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
-        maxNativeZoom={16}
-      />
-      <TileLayer
-        url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
-        maxNativeZoom={16}
-        opacity={0.8}
-      />
-    </>
-  );
+  return out;
 }
+
+/** Savunma hattı: dolgulu bölge + dış kesikli sur halkası + ince iç halka. */
+function zoneData(lat: number, lon: number, color: string): GeoJSON.FeatureCollection {
+  const outer = circleCoords(lat, lon, ZONE_RADIUS_KM);
+  const inner = circleCoords(lat, lon, ZONE_RADIUS_KM * 0.5);
+  return {
+    type: "FeatureCollection",
+    features: [
+      { type: "Feature", properties: { color, ring: "fill" }, geometry: { type: "Polygon", coordinates: [outer] } },
+      { type: "Feature", properties: { color, ring: "outer" }, geometry: { type: "LineString", coordinates: outer } },
+      { type: "Feature", properties: { color, ring: "inner" }, geometry: { type: "LineString", coordinates: inner } },
+    ],
+  };
+}
+
+const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
 function hasNeighbourBelow(city: CityAnalysis, all: CityAnalysis[]) {
   return all.some((o) => o.id !== city.id && Math.abs(o.lon - city.lon) < 8 && o.lat < city.lat && city.lat - o.lat < 8);
 }
 
-function shieldIcon(city: CityAnalysis, score: number, selected: boolean, labelAbove: boolean) {
+function shieldElement(city: CityAnalysis, score: number, selected: boolean, labelAbove: boolean) {
   const band = scoreBand(score);
   // Daha düşük skor → daha hızlı nabız (alarm hissi)
   const duration = band.tone === "red" ? 1.2 : band.tone === "orange" ? 2 : 3;
-  return L.divIcon({
-    className: "shield-icon",
-    iconSize: [64, 64],
-    iconAnchor: [32, 32],
-    html: `
-      <div class="shield ${selected ? "is-selected" : ""}" style="--c:${band.color};--d:${duration}s">
-        <span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span>
-        <span class="core">${score}</span>
-        <span class="shield-label${labelAbove ? " above" : ""}">${city.flag} ${city.shortName}</span>
-      </div>`,
-  });
+  const el = document.createElement("div");
+  el.className = "shield-icon";
+  el.style.width = "64px";
+  el.style.height = "64px";
+  el.style.cursor = "pointer";
+  el.innerHTML = `
+    <div class="shield ${selected ? "is-selected" : ""}" style="--c:${band.color};--d:${duration}s">
+      <span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span>
+      <span class="core">${score}</span>
+      <span class="shield-label${labelAbove ? " above" : ""}">${escapeHtml(city.flag)} ${escapeHtml(city.shortName)}</span>
+    </div>`;
+  return el;
 }
 
-const pendingIcon = L.divIcon({
-  className: "shield-icon",
-  iconSize: [64, 64],
-  iconAnchor: [32, 32],
-  html: `<div class="shield" style="--c:#f5c451;--d:0.9s"><span class="ring"></span><span class="ring r2"></span><span class="core">…</span></div>`,
-});
-
-function hotspotIcon(h: HotspotTarget) {
-  return L.divIcon({
-    className: "shield-icon",
-    iconSize: [22, 22],
-    iconAnchor: [11, 11],
-    html: `<div class="hotspot-pin" style="--c:${RISK_META[h.risk].color}"><span>${h.rank}</span></div>`,
-  });
+function pendingElement() {
+  const el = document.createElement("div");
+  el.className = "shield-icon";
+  el.style.width = "64px";
+  el.style.height = "64px";
+  el.innerHTML = `<div class="shield" style="--c:#f5c451;--d:0.9s"><span class="ring"></span><span class="ring r2"></span><span class="core">…</span></div>`;
+  return el;
 }
 
-const HOTSPOT_MIN_ZOOM = 8;
-
-function HotspotLayer({ hotspots, cityId }: { hotspots: HotspotTarget[]; cityId: string }) {
-  const map = useMap();
-  const [zoom, setZoom] = useState(map.getZoom());
-  useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
-  if (zoom < HOTSPOT_MIN_ZOOM) return null;
-  return (
-    <>
-      {hotspots.map((h) => (
-        <Marker key={`${cityId}-${h.id}`} position={[h.lat, h.lon]} icon={hotspotIcon(h)} zIndexOffset={1500}>
-          <Tooltip direction="top" offset={[0, -12]} className="sur-tooltip">
-            <div className="max-w-[220px] text-xs">
-              <div className="font-bold">
-                #{h.rank} {h.name}
-              </div>
-              <div style={{ color: RISK_META[h.risk].color }}>
-                {RISK_META[h.risk].label} · öncelik {h.priority} · ${h.budgetM}M
-              </div>
-              <div className="whitespace-normal text-[10px] text-slate-400">{h.intervention}</div>
-            </div>
-          </Tooltip>
-        </Marker>
-      ))}
-    </>
-  );
+function hotspotElement(h: HotspotTarget) {
+  const el = document.createElement("div");
+  el.className = "shield-icon";
+  el.style.width = "22px";
+  el.style.height = "22px";
+  el.innerHTML = `<div class="hotspot-pin" style="--c:${RISK_META[h.risk].color}"><span>${h.rank}</span></div>`;
+  return el;
 }
 
-function FocusController({ focus }: { focus: MapFocus | null }) {
-  const map = useMap();
-  useEffect(() => {
-    if (!focus) return;
-    map.flyTo([focus.lat, focus.lon], focus.zoom, { duration: 1.4 });
-  }, [focus, map]);
-  return null;
-}
+/* ------------------------------------------------------------------ */
+/*  Bileşen                                                            */
+/* ------------------------------------------------------------------ */
 
-function ClickHandler({ onMapClick }: { onMapClick: (lat: number, lon: number) => void }) {
-  useMapEvents({
-    click(e) {
-      const lon = ((((e.latlng.lng + 180) % 360) + 360) % 360) - 180;
-      onMapClick(e.latlng.lat, lon);
-    },
-  });
-  return null;
-}
+export default function DefenseMap({ cities, selectedId, scenario, focus, pendingPoint, hotspots, onSelect, onMapClick, onPhase }: Props) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<GLMap | null>(null);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [zoomedIn, setZoomedIn] = useState(false);
+  const [phase, setPhase] = useState<CameraPhase>("idle");
+  const [hud, setHud] = useState({ label: "", lat: 0, lon: 0 });
+  const [soundOn, setSoundOn] = useState(false);
 
-export default function DefenseMap({ cities, selectedId, scenario, focus, pendingPoint, hotspots, onSelect, onMapClick }: Props) {
+  // Güncel callback'ler: harita olayları bir kez bağlanır, eski closure'a takılmaz.
+  const clickRef = useRef(onMapClick);
+  const selectRef = useRef(onSelect);
+  const phaseCbRef = useRef(onPhase);
+  const soundRef = useRef(soundOn);
+  clickRef.current = onMapClick;
+  selectRef.current = onSelect;
+  phaseCbRef.current = onPhase;
+  soundRef.current = soundOn;
+  /** Her yeni kamera hedefinde artar; eski sekans bunu görünce kendini bırakır. */
+  const seqRef = useRef(0);
+
   const selected = cities.find((c) => c.id === selectedId);
-  const icons = useMemo(
-    () =>
-      Object.fromEntries(
-        cities.map((c) => [c.id, shieldIcon(c, c.scenarios[scenario].score, c.id === selectedId, hasNeighbourBelow(c, cities))]),
-      ),
-    [cities, scenario, selectedId],
-  );
+
+  // 1) Haritayı bir kez kur
+  useEffect(() => {
+    if (!containerRef.current) return;
+    let map: GLMap;
+    try {
+      // Worker dosyası public/maplibre altında (scripts/copy-maplibre-worker.mjs): paketlemede kendi adresi bulunamıyor.
+      setWorkerUrl(new URL("/maplibre/maplibre-gl-worker.mjs", window.location.href).href);
+      map = new GLMap({
+        container: containerRef.current,
+        style: STYLE,
+        center: [30, 22],
+        zoom: 1.3,
+        minZoom: 1,
+        maxZoom: 17,
+        maxPitch: 70,
+        attributionControl: { compact: true },
+      });
+    } catch {
+      setError("Harita başlatılamadı: tarayıcınızda WebGL kapalı ya da desteklenmiyor.");
+      return;
+    }
+    mapRef.current = map;
+    map.getCanvas().style.cursor = "crosshair";
+
+    map.on("load", () => {
+      map.addSource("zone", { type: "geojson", data: EMPTY });
+      map.addLayer({ id: "zone-fill", type: "fill", source: "zone", filter: ["==", ["get", "ring"], "fill"], paint: { "fill-color": ["get", "color"], "fill-opacity": 0.1 } });
+      map.addLayer({
+        id: "zone-outer",
+        type: "line",
+        source: "zone",
+        filter: ["==", ["get", "ring"], "outer"],
+        paint: { "line-color": ["get", "color"], "line-width": 2, "line-dasharray": [3, 3], "line-opacity": 0.95 },
+      });
+      map.addLayer({
+        id: "zone-inner",
+        type: "line",
+        source: "zone",
+        filter: ["==", ["get", "ring"], "inner"],
+        paint: { "line-color": ["get", "color"], "line-width": 1, "line-opacity": 0.55 },
+      });
+      setReady(true);
+    });
+    map.on("click", (e) => clickRef.current(e.lngLat.lat, e.lngLat.wrap().lng));
+    map.on("zoom", () => {
+      const z = map.getZoom() >= HOTSPOT_MIN_ZOOM;
+      setZoomedIn((prev) => (prev === z ? prev : z));
+    });
+    // Hata ayıklama/e2e için kamera durumu DOM'da okunabilir (yalnızca moveend'de yazılır, maliyeti yok).
+    map.on("moveend", () => {
+      const el = containerRef.current;
+      if (!el) return;
+      const c = map.getCenter();
+      el.dataset.lat = c.lat.toFixed(2);
+      el.dataset.lon = c.lng.toFixed(2);
+      el.dataset.zoom = map.getZoom().toFixed(2);
+      el.dataset.pitch = map.getPitch().toFixed(1);
+      el.dataset.bearing = map.getBearing().toFixed(1);
+    });
+
+    return () => {
+      seqRef.current += 1;
+      map.remove();
+      mapRef.current = null;
+      setReady(false);
+    };
+  }, []);
+
+  // 2) Savunma halkası: seçili şehre ve senaryo rengine göre
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || !selected) return;
+    const color = scoreBand(selected.scenarios[scenario].score).color;
+    map.getSource<GeoJSONSource>("zone")?.setData(zoneData(selected.lat, selected.lon, color));
+  }, [ready, selected, scenario]);
+
+  // 3) Şehir kalkanları
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const created: { marker: Marker; popup: Popup }[] = cities.map((c) => {
+      const result = c.scenarios[scenario];
+      const band = scoreBand(result.score);
+      const el = shieldElement(c, result.score, c.id === selectedId, hasNeighbourBelow(c, cities));
+      el.style.zIndex = c.id === selectedId ? "10" : "1";
+      el.addEventListener("click", (ev) => {
+        ev.stopPropagation(); // harita tıklaması (özel nokta analizi) tetiklenmesin
+        selectRef.current(c.id);
+      });
+      const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 34, className: "sur-popup", maxWidth: "260px" });
+      const html = `<div class="text-xs"><div class="font-bold">${escapeHtml(c.flag)} ${escapeHtml(c.name)}</div>
+        <div style="color:${band.color}">Dayanıklılık ${result.score}/100 · ${escapeHtml(band.label)}</div>
+        <div class="text-[10px] text-slate-400">${c.indicators.currentTemp.toFixed(1)}°C · ${c.indicators.elevation.toFixed(0)} m rakım</div></div>`;
+      el.addEventListener("mouseenter", () => popup.setLngLat([c.lon, c.lat]).setHTML(html).addTo(map));
+      el.addEventListener("mouseleave", () => popup.remove());
+      return { marker: new Marker({ element: el }).setLngLat([c.lon, c.lat]).addTo(map), popup };
+    });
+    return () => {
+      for (const { marker, popup } of created) {
+        popup.remove();
+        marker.remove();
+      }
+    };
+  }, [ready, cities, scenario, selectedId]);
+
+  // 4) Mikro bölge işaretçileri (yeterince yakınlaşınca)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || !zoomedIn) return;
+    const created = hotspots.map((h) => {
+      const el = hotspotElement(h);
+      el.style.zIndex = "15";
+      el.addEventListener("click", (ev) => ev.stopPropagation());
+      const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 14, className: "sur-popup", maxWidth: "260px" });
+      const html = `<div class="text-xs"><div class="font-bold">#${h.rank} ${escapeHtml(h.name)}</div>
+        <div style="color:${RISK_META[h.risk].color}">${escapeHtml(RISK_META[h.risk].label)} · öncelik ${h.priority} · $${h.budgetM}M</div>
+        <div class="text-[10px] text-slate-400">${escapeHtml(h.intervention)}</div></div>`;
+      el.addEventListener("mouseenter", () => popup.setLngLat([h.lon, h.lat]).setHTML(html).addTo(map));
+      el.addEventListener("mouseleave", () => popup.remove());
+      return { marker: new Marker({ element: el }).setLngLat([h.lon, h.lat]).addTo(map), popup };
+    });
+    return () => {
+      for (const { marker, popup } of created) {
+        popup.remove();
+        marker.remove();
+      }
+    };
+  }, [ready, zoomedIn, hotspots, selectedId]);
+
+  // 5) Analiz bekleyen nokta
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || !pendingPoint) return;
+    const marker = new Marker({ element: pendingElement() }).setLngLat([pendingPoint.lon, pendingPoint.lat]).addTo(map);
+    return () => {
+      marker.remove();
+    };
+  }, [ready, pendingPoint]);
+
+  // 6) Kamera: Sky-Zoom sekansı ya da düz uçuş
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || !focus) return;
+    const token = ++seqRef.current;
+    map.stop();
+
+    const setPhaseAll = (p: CameraPhase) => {
+      setPhase(p);
+      phaseCbRef.current?.(p);
+    };
+
+    if (!focus.dive) {
+      setPhaseAll("idle");
+      map.flyTo({ center: [focus.lon, focus.lat], zoom: Math.max(1, focus.zoom + LEGACY_ZOOM_OFFSET), pitch: 0, bearing: 0, duration: 1400, essential: true });
+      return;
+    }
+
+    setHud({ label: focus.label ?? "", lat: focus.lat, lon: focus.lon });
+    void runSkyZoom(
+      map,
+      { lat: focus.lat, lon: focus.lon },
+      {
+        isCancelled: () => seqRef.current !== token,
+        onPhase: (p) => {
+          if (seqRef.current !== token) return;
+          setPhaseAll(p);
+          if (!soundRef.current) return;
+          if (p === "ascent") sfxWhoosh(1.0);
+          else if (p === "pan") sfxWhoosh(1.3, 0.04);
+          else if (p === "dive-1") sfxTick(660);
+          else if (p === "dive-2") sfxTick(880);
+          else if (p === "dive-3") sfxTick(1175, 0.09);
+        },
+      },
+    ).then(() => {
+      if (seqRef.current === token) setPhaseAll("idle");
+    });
+  }, [focus, ready]);
+
+  if (error) {
+    return (
+      <div className="grid h-full w-full place-items-center bg-slate-950 p-6 text-center text-sm text-amber-200" role="alert">
+        {error}
+      </div>
+    );
+  }
 
   return (
-    <MapContainer
-      center={[22, 30]}
-      zoom={2}
-      minZoom={2}
-      maxZoom={12}
-      worldCopyJump
-      scrollWheelZoom
-      className="h-full w-full"
-      // Esri/CARTO karoları yüklenemezse harita beyaz/gri kalmasın; kalkanlar koyu zeminde görünür kalsın.
-      style={{ background: "#020617" }}
-    >
-      <BaseLayers />
-      <FocusController focus={focus} />
-      <ClickHandler onMapClick={onMapClick} />
-
-      {selected && (
-        <Circle
-          key={`${selected.id}-${scenario}`}
-          center={[selected.lat, selected.lon]}
-          radius={45000}
-          pathOptions={{
-            color: scoreBand(selected.scenarios[scenario].score).color,
-            weight: 2,
-            dashArray: "6 6",
-            fillOpacity: 0.12,
-            className: "shield-zone",
-          }}
-        />
-      )}
-
-      {cities.map((c) => {
-        const result = c.scenarios[scenario];
-        const band = scoreBand(result.score);
-        return (
-          <Marker
-            key={c.id}
-            position={[c.lat, c.lon]}
-            icon={icons[c.id]}
-            zIndexOffset={c.id === selectedId ? 1000 : 0}
-            eventHandlers={{ click: () => onSelect(c.id) }}
-          >
-            <Tooltip direction="top" offset={[0, -28]} className="sur-tooltip">
-              <div className="text-xs">
-                <div className="font-bold">
-                  {c.flag} {c.name}
-                </div>
-                <div style={{ color: band.color }}>
-                  Dayanıklılık {result.score}/100 · {band.label}
-                </div>
-                <div className="text-[10px] text-slate-400">
-                  {c.indicators.currentTemp.toFixed(1)}°C · {c.indicators.elevation.toFixed(0)} m rakım
-                </div>
-              </div>
-            </Tooltip>
-          </Marker>
-        );
-      })}
-
-      <HotspotLayer hotspots={hotspots} cityId={selectedId} />
-
-      {pendingPoint && <Marker position={[pendingPoint.lat, pendingPoint.lon]} icon={pendingIcon} interactive={false} />}
-    </MapContainer>
+    <div className="relative h-full w-full bg-slate-950">
+      {/* MapLibre CSS'i .maplibregl-map için position: relative verir; absolute/inset-0 ezilir ve yükseklik 0 olur.
+          Bu yüzden konteynere açık h-full/w-full veriyoruz. */}
+      <div ref={containerRef} className="h-full w-full" />
+      <TransitionHud phase={phase} label={hud.label} lat={hud.lat} lon={hud.lon} soundOn={soundOn} onToggleSound={() => setSoundOn((v) => !v)} />
+    </div>
   );
 }
