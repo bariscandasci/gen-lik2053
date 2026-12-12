@@ -7,8 +7,8 @@ import {
   estimateReference,
   fetchJson,
   nearestPreset,
+  parseAnnualIndicators,
   parseClimatology,
-  parseForecast,
   scoreBand,
   scoreForYear,
   RISK_META,
@@ -41,7 +41,7 @@ export const PRESET_PROVINCE: Record<string, string> = Object.fromEntries(
 );
 export const presetIdForProvince = (name: string): string | undefined => PRESET_PROVINCE[foldTr(name)];
 
-const CACHE_KEY = "surhatti-provinces-v1";
+const CACHE_KEY = "surhatti-provinces-v2";
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const CHUNK = 27;
 
@@ -79,9 +79,28 @@ function saveCache(data: ProvinceInputs) {
   }
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const RETRY_DELAYS_MS = [800, 2500];
+
+/** Geçici hatalarda (429, zaman aşımı, ağ kesintisi) birkaç kez yeniden dener. */
+async function fetchWithRetry<T>(url: string, timeoutMs: number): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+    try {
+      return await fetchJson<T>(url, timeoutMs);
+    } catch (e) {
+      lastError = e;
+      if (attempt < RETRY_DELAYS_MS.length) await sleep(RETRY_DELAYS_MS[attempt]);
+    }
+  }
+  throw lastError;
+}
+
 /**
- * 81 il merkezi için Open-Meteo'yu TOPLU sorgular (forecast + arşiv, 27'şerli 3 grup). Kısmen başarısız olan
- * iller tahminle tamamlanır; böylece harita her koşulda 81 ili boyar. Sonuç 6 saat önbelleğe alınır.
+ * 81 il merkezi için Open-Meteo arşivini TOPLU sorgular (27'şerli 3 istek). Göstergeler son tam takvim yılının
+ * günlük verisinden çıkarılır: anlık hava ve son haftalar kullanılmaz, bu yüzden sonuç herkes için ve günün her saatinde
+ * aynıdır. Başarısız istekler yeniden denenir; hâlâ başarısız iller tahminle tamamlanır ve eksik sonuç önbelleğe
+ * YAZILMAZ (aksi halde tahminli bir harita 6 saat boyunca kalıcılaşırdı). Tam sonuç 6 saat önbelleğe alınır.
  */
 export async function fetchProvinceInputs(): Promise<ProvinceInputs> {
   const cached = loadCache();
@@ -95,44 +114,30 @@ export async function fetchProvinceInputs(): Promise<ProvinceInputs> {
     groups.map(async (group) => {
       const lat = group.map((g) => g.lat.toFixed(3)).join(",");
       const lon = group.map((g) => g.lon.toFixed(3)).join(",");
-      const [fcRes, clRes] = await Promise.allSettled([
-        fetchJson<ForecastResponse | ForecastResponse[]>(
-          `https://api.open-meteo.com/v1/forecast?${new URLSearchParams({
-            latitude: lat,
-            longitude: lon,
-            current: "temperature_2m,relative_humidity_2m,wind_speed_10m",
-            daily: "temperature_2m_max,precipitation_sum,wind_speed_10m_max,et0_fao_evapotranspiration",
-            past_days: "30",
-            forecast_days: "7",
-            timezone: "auto",
-          })}`,
-          20000,
-        ),
-        fetchJson<ForecastResponse | ForecastResponse[]>(
-          `https://archive-api.open-meteo.com/v1/archive?${new URLSearchParams({
-            latitude: lat,
-            longitude: lon,
-            start_date: `${year}-01-01`,
-            end_date: `${year}-12-31`,
-            daily: "temperature_2m_max,precipitation_sum,et0_fao_evapotranspiration",
-            timezone: "auto",
-          })}`,
-          30000,
-        ),
-      ]);
-      const fc = fcRes.status === "fulfilled" ? asArray(fcRes.value) : [];
-      const cl = clRes.status === "fulfilled" ? asArray(clRes.value) : [];
+      let data: ForecastResponse[] = [];
+      try {
+        data = asArray(
+          await fetchWithRetry<ForecastResponse | ForecastResponse[]>(
+            `https://archive-api.open-meteo.com/v1/archive?${new URLSearchParams({
+              latitude: lat,
+              longitude: lon,
+              start_date: `${year}-01-01`,
+              end_date: `${year}-12-31`,
+              daily: "temperature_2m_max,precipitation_sum,et0_fao_evapotranspiration",
+              timezone: "auto",
+            })}`,
+            30000,
+          ),
+        );
+      } catch {
+        /* bu grup tahminle tamamlanır */
+      }
 
       group.forEach((site, i) => {
         try {
-          const parsed = parseForecast(fc[i] ?? {});
+          const parsed = parseAnnualIndicators(data[i] ?? {});
           const indicators: ClimateIndicators = { ...parsed.indicators, elevation: Math.round(parsed.modelElevation ?? 0) };
-          let clim;
-          try {
-            clim = parseClimatology(cl[i] ?? {});
-          } catch {
-            clim = undefined;
-          }
+          const clim = parseClimatology(data[i] ?? {});
           const near = nearestPreset(site.lat, site.lon).city;
           result[site.name] = { indicators, reference: estimateReference(site.lat, indicators, true, near.reference, clim), source: "live" };
         } catch {
@@ -142,8 +147,8 @@ export async function fetchProvinceInputs(): Promise<ProvinceInputs> {
     }),
   );
 
-  // Hiç canlı il yoksa önbelleğe yazma (ağ hatası kalıcılaşmasın).
-  if (Object.values(result).some((r) => r.source === "live")) saveCache(result);
+  // Yalnızca 81 ilin tamamı gerçek veriyle kurulduysa önbelleğe yaz.
+  if (Object.values(result).every((r) => r.source === "live")) saveCache(result);
   return result;
 }
 
@@ -156,7 +161,7 @@ export function buildProvinceAnalyses(inputs: ProvinceInputs): Record<string, Ci
       { lat: site.lat, lon: site.lon, label: site.name },
       input.indicators,
       input.source === "live" ? "live" : "fallback",
-      input.source === "live" ? "Open-Meteo canlı + arşiv normali" : "Tahmin · en yakın hazır şehre göre",
+      input.source === "live" ? "Open-Meteo arşivi (son tam yıl)" : "Tahmin · en yakın hazır şehre göre",
       input.reference,
       DEFAULT_BUDGET_M,
     );

@@ -107,7 +107,7 @@ Harita **MapLibre GL JS** ile çizilir; kendi `style` objesini (`DefenseMap.tsx`
 
 81 il dayanıklılık skoruna göre boyanır. **Sınır doğruluğu:** harita, `public/data/tr-provinces.json` dosyasını (geoBoundaries gbOpen TUR ADM1, CC BY 4.0; ~5 m toleransla basitleştirilmiş, ~1 MB gzip) sayfa açıldıktan sonra yükler ve il dolguları, kıyı/sınır çizgisi ile Türkiye-dışı maskesini bu tek geometriden çizer; böylece üçü birbirine, kıyılar da altlık haritaya oturur (Boğaz, Marmara adaları, Edremit Körfezi dahil). Dosya gelene kadar `src/data/turkeyProvinces.ts` ve `turkeyBorder.ts` içindeki düşük çözünürlüklü yedek çizilir; indirme başarısız olursa yedekle çalışmaya devam eder. İl renkleri geometriden ayrıdır (`feature-state`): skor, yıl ya da katman değişince yalnızca renk güncellenir, geometri yeniden işlenmez. Dosyayı yeniden üretmek için: `python3 -I scripts/build_provinces.py <geoBoundaries-TUR-ADM1.geojson>` (kaynak adresi betiğin başında).
 
-- **Veri:** `src/lib/provinceScores.ts` 81 il merkezi için Open-Meteo *forecast* + *arşiv* normalini **toplu** sorgular (27'şerli 3 grup) ve sonucu 6 saat `localStorage`'da önbelleğe alır. İlin analizi, hazır şehir olmayan noktalarla aynı `estimateReference` modeliyle kurulur.
+- **Veri:** `src/lib/provinceScores.ts` 81 il merkezi için yalnızca Open-Meteo *arşivini* (son tam takvim yılının günlük verisi) **toplu** sorgular (27'şerli 3 istek). Anlık hava ve son haftalar kullanılmaz; bu yüzden sonuç herkes için ve günün her saatinde aynıdır. Başarısız istekler 2 kez yeniden denenir; hâlâ başarısız iller tahminle tamamlanır ve eksik sonuç önbelleğe yazılmaz. Tam sonuç 6 saat `localStorage`'da (`surhatti-provinces-v2`) tutulur. İlin analizi, hazır şehir olmayan noktalarla aynı `estimateReference` modeliyle kurulur. Hazır şehirlerin kendi illeri, pinle tutarlı kalmak için o şehrin canlı analiz skorunu kullanır.
 - **Yedek:** Ağ yoksa ya da Demo modunda en yakın hazır şehrin yedek verisiyle tahmin edilir (aynı hazır şehre yakın iller aynı skoru alabilir; canlı veride ayrışır).
 - **Tutarlılık:** 8 hazır şehrin ilinde canlı analiz skoru kullanılır, böylece pin ve il rengi aynıdır.
 - **Zaman:** Yıl kaydırıcısı ve "Önlem alınmazsa / SurHattı YZ Planı" seçimi renkleri `scoreForYear` ile anında günceller. Koroplet varsayılan bütçeyle hesaplanır.
@@ -213,7 +213,7 @@ npm run test:watch
 | `datasets.test.ts` | 81 il × 5 veri seti: il adları, dizi uzunlukları, değer aralıkları; sıcaklık/kuraklık/sel/rüzgar/PM2.5 yıl türleri (ölçüm, geri tahmin, projeksiyon) ve formüller |
 | `geo.test.ts` | `provinceAt` (kıyı toleransı dahil), Türkçe arama, `tr-provinces.json` çözme ve doğrulama |
 | `remoteData.test.ts` | Supabase yük doğrulaması: eksik il, yanlış uzunluk, sayı olmayan değer reddedilir (statik yedeğe düşme güvencesi), yedek dosyanın geçerliliği, veri depolarının pakete gömülmemesi ve veri yüklenince türetilmiş değerlerin tazelenmesi |
-| `provinceScores.test.ts` | İl katmanları ve 81 il tahmini |
+| `provinceScores.test.ts` | İl katmanları, 81 il tahmini ve koroplet verisi tutarlılığı (yalnızca arşiv, yeniden deneme, eksik sonuç önbelleğe yazılmaz) |
 | `inTurkey.test.ts` | Türkiye sınırı denetimi: iç ve dış noktalar (komşu ülkeler, deniz), tüm hazır şehirler ve yer adları içeride, yüksek çözünürlüklü sınır yüklüyken de aynı sonuç |
 | `reportUrl.test.ts` | `/rapor` adresinin parametreleri (hazır şehir, özel nokta, `print`, `demo`) |
 
