@@ -1,10 +1,11 @@
 "use client";
 
-import { Activity, Droplets, Flame, Gauge, Mountain, Waves, Wifi, WifiOff } from "lucide-react";
+import { Activity, Droplets, Flame, Gauge, Mountain, Waves, Wifi, WifiOff, Wind } from "lucide-react";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import InfoTip from "@/components/InfoTip";
 import { useInk } from "@/lib/theme";
-import { BASELINE_WEIGHT, LIVE_WEIGHT, RISK_KEYS, RISK_META, RISK_WEIGHTS, scenarioMeta, scoreBand } from "@/lib/climateEngine";
+import { BASELINE_WEIGHT, LIVE_WEIGHT, RISK_KEYS, RISK_META, RISK_WEIGHTS, airEstimate, droughtEstimate, heatEstimate, scenarioMeta, scoreBand } from "@/lib/climateEngine";
+import { PM25_EU, PM25_WHO } from "@/lib/pm25";
 import type { CityAnalysis, RiskKey, ScenarioKey, TimeState } from "@/lib/types";
 
 const RISK_ICONS: Record<RiskKey, typeof Flame> = {
@@ -12,9 +13,10 @@ const RISK_ICONS: Record<RiskKey, typeof Flame> = {
   flood: Waves,
   drought: Droplets,
   coastal: Mountain,
+  air: Wind,
 };
 
-const RISK_LETTER: Record<RiskKey, string> = { heat: "H", flood: "S", drought: "K", coastal: "R" };
+const RISK_LETTER: Record<RiskKey, string> = { heat: "H", flood: "S", drought: "K", coastal: "R", air: "A" };
 
 interface Props {
   analysis: CityAnalysis;
@@ -65,6 +67,14 @@ export default function ResilienceScorePanel({ analysis, scenario, time, loading
   const ind = analysis.indicators;
   const live = analysis.source === "live" || analysis.source === "partial";
   const ink = useInk();
+  const airPath = scenario === "2053-resilient" ? "resilient" : scenario === "2053-crisis" ? "crisis" : time.path;
+  const air = airEstimate(analysis.reference, meta.year, airPath);
+  const heat = heatEstimate(analysis.reference, meta.year, airPath);
+  const heatKind = heat.kind === "measured" ? "ERA5 ölçümü" : heat.kind === "backcast" ? "geri tahmin" : heat.kind === "now" ? "güncel düzey" : "senaryo tahmini";
+  const dr = droughtEstimate(analysis.reference, meta.year);
+  const drKind = dr.kind === "measured" ? "CHIRPS ölçümü" : dr.kind === "backcast" ? "iklim normali (tahmin)" : dr.kind === "now" ? "güncel düzey" : "senaryo tahmini";
+  const airKind = air.kind === "measured" ? "ölçüm" : air.kind === "backcast" ? "geri tahmin" : "tahmin";
+  const airPlace = analysis.reference.air?.province ?? "Türkiye ortalaması";
 
   return (
     <section className="panel p-5">
@@ -129,10 +139,21 @@ export default function ResilienceScorePanel({ analysis, scenario, time, loading
                 <span className="flex items-center gap-1.5 font-semibold text-slate-200">
                   <Icon className="h-4 w-4" style={{ color: ink(rm.color) }} />
                   {rm.label}
+                  {((k === "air" && air.kind !== "measured") || (k === "heat" && heat.kind !== "measured") || (k === "drought" && dr.kind !== "measured")) && (
+                    <span className="rounded border border-amber-400/40 px-1 text-[9px] font-semibold uppercase text-amber-300" title="Bu yıl için ölçüm verisi yok; tahmin kullanılıyor">
+                      tahmin
+                    </span>
+                  )}
                   <InfoTip label={`${rm.label} ayrıntısı`} align="left" width="w-64">
                     {k === "coastal"
                       ? `Rakım/maruziyet: ${r.baseline.toFixed(0)} · fırtına kabarması: +${r.live.toFixed(0)}`
-                      : `İklim normali: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · canlı sinyal: ${r.live.toFixed(0)} (×${LIVE_WEIGHT})`}
+                      : k === "heat"
+                        ? `${airPlace} · ${meta.year}: yıllık ort. sıcaklık ${heat.annualMean.toFixed(1)} °C (${heatKind}) · 2021–2025 düzeyine göre ${heat.dT >= 0 ? "+" : ""}${heat.dT.toFixed(1)} °C. İklim normali: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · canlı sinyal: ${r.live.toFixed(0)} (×${LIVE_WEIGHT}). 1980–2025 ERA5 il ortalaması gerçek veri; diğer yıllar tahmindir (2026 tamamlanmamış yıl, "bugün" kabul edilir).`
+                      : k === "drought"
+                        ? `${airPlace} · ${meta.year}: ${dr.months === null ? "senaryo parametresi (aşağıdaki ay sayısı kullanılmaz)" : `şiddetli kuraklık ${dr.months.toFixed(dr.months % 1 ? 1 : 0)} ay`} (${drKind}) · 2021–2025 ortalaması ${dr.base.toFixed(1)} ay. İklim normali: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · canlı sinyal: ${r.live.toFixed(0)} (×${LIVE_WEIGHT}). 1982–2025 CHIRPS SPI-12 il verisi gerçek; öncesi iklim normaline, sonrası senaryoya dayalı tahmindir.`
+                      : k === "air"
+                        ? `${airPlace} · ${meta.year}: yıllık PM2.5 ${air.annual.toFixed(1)} µg/m³ (${airKind}) · kış tepe ayı ${air.peak.toFixed(0)} µg/m³. Yıllık ortalama: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · tepe ay: ${r.live.toFixed(0)} (×${LIVE_WEIGHT}). DSÖ rehberi ${PM25_WHO}, AB sınırı ${PM25_EU} µg/m³. 2013–2026 gerçek ölçüm, diğer yıllar tahmindir.`
+                        : `İklim normali: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · canlı sinyal: ${r.live.toFixed(0)} (×${LIVE_WEIGHT})`}
                     <div className="mt-1 font-mono text-slate-400">
                       {r.value.toFixed(0)} × {RISK_WEIGHTS[k]} = −{result.contributions[k].toFixed(1)} puan
                     </div>

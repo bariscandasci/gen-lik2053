@@ -16,7 +16,10 @@ import MapSearch from "@/components/MapSearch";
 import MapFocusHud, { type DrawerKey } from "@/components/MapFocusHud";
 import ProvinceRanking from "@/components/ProvinceRanking";
 import LayerPicker from "@/components/LayerPicker";
-import { buildProvinceAnalyses, estimateAllProvinces, fetchProvinceInputs, isProvinceLayer, layerMetric, provinceScoresFor, type ProvinceInputs, type ProvinceLayer } from "@/lib/provinceScores";
+import Pm25Controls from "@/components/Pm25Controls";
+import Pm25Panel from "@/components/Pm25Panel";
+import { PM25_LAST_YEAR, PM25_PROVINCES, isPm25Year, pm25PeriodLabel, pm25Scores, provinceAt } from "@/lib/pm25";
+import { buildProvinceAnalyses, estimateAllProvinces, fetchProvinceInputs, isProvinceLayer, layerLegend, layerMetric, provinceScoresFor, type ProvinceInputs, type ProvinceLayer } from "@/lib/provinceScores";
 import { BilgeAdvisor, BilgeBadge } from "@/components/BilgeUi";
 import CostEstimate from "@/components/CostEstimate";
 import Link from "next/link";
@@ -101,6 +104,9 @@ export default function CommandCenter() {
   const [focusMode, setFocusMode] = useState(false);
   const [showProvinces, setShowProvinces] = useState(true);
   const [provinceLayer, setProvinceLayer] = useState<ProvinceLayer>("score");
+  const [pm25Year, setPm25Year] = useState(PM25_LAST_YEAR);
+  const [pm25Month, setPm25Month] = useState(0);
+  const [pm25Province, setPm25Province] = useState("İstanbul");
   const [copied, setCopied] = useState(false);
   const [urlReady, setUrlReady] = useState(false);
   const [provinceInputs, setProvinceInputs] = useState<ProvinceInputs | null>(null);
@@ -233,6 +239,8 @@ export default function CommandCenter() {
   const handleSelect = (id: string) => {
     setSelectedId(id);
     const a = analyses[id];
+    const prov = a ? (a.reference.air?.province ?? provinceAt(a.lat, a.lon)) : null;
+    if (prov) setPm25Province(prov);
     if (a) flyTo(a.lat, a.lon, 7, { dive: true, label: a.name });
     if (a && a.isPreset && (a.source === "fallback" || a.source === "cached") && !loading[id]) void refreshPreset(id);
   };
@@ -280,11 +288,20 @@ export default function CommandCenter() {
     [showNotice, flyTo],
   );
 
-  const handleMapClick = useCallback((lat: number, lon: number) => void analyzePoint(lat, lon), [analyzePoint]);
+  const handleMapClick = useCallback(
+    (lat: number, lon: number) => {
+      const prov = provinceAt(lat, lon);
+      if (prov) setPm25Province(prov);
+      void analyzePoint(lat, lon);
+    },
+    [analyzePoint],
+  );
 
   /** Arama çubuğundan il/ilçe seçimi: haritada oraya uç, merkez noktasını analiz et. */
   const handlePlacePick = useCallback(
     (place: { name: string; lat: number; lon: number; kind?: string }) => {
+      const prov = provinceAt(place.lat, place.lon);
+      if (prov) setPm25Province(prov);
       flyTo(place.lat, place.lon, place.kind === "district" ? 10 : 9);
       void analyzePoint(place.lat, place.lon, { label: place.name, dive: false });
     },
@@ -305,10 +322,13 @@ export default function CommandCenter() {
 
   const provinceAnalyses = useMemo(() => (provinceInputs ? buildProvinceAnalyses(provinceInputs) : null), [provinceInputs]);
   const provinceScores = useMemo(() => {
+    // PM2.5 katmanı gerçek ölçümdür; iklim analizinden bağımsızdır (ağ çağrısı beklemez).
+    if (provinceLayer === "pm25") return pm25Scores(pm25Year, pm25Month);
     if (!provinceAnalyses) return null;
     const overrides = Object.fromEntries(PRESET_CITIES.map((c) => [c.id, views[c.id].scenarios.year]));
     return provinceScoresFor(provinceAnalyses, year, path, overrides, provinceLayer);
-  }, [provinceAnalyses, views, year, path, provinceLayer]);
+  }, [provinceAnalyses, views, year, path, provinceLayer, pm25Year, pm25Month]);
+  const pm25Period = pm25PeriodLabel(pm25Year, pm25Month);
 
   const selected = views[selectedId] ?? views[DEFAULT_CITY_ID];
   const liveCount = PRESET_CITIES.filter((c) => analyses[c.id].source === "live" || analyses[c.id].source === "partial").length;
@@ -341,7 +361,7 @@ export default function CommandCenter() {
   );
 
   /* ---------- Paylaşılabilir URL ---------- */
-  // Açılışta: ?city= | ?pt=lat,lon&label= · year · path · budget · view=focus · sat=1 · prov=0 · layer=heat|flood|drought|coastal · tab=budget
+  // Açılışta: ?city= | ?pt=lat,lon&label= · year · path · budget · view=focus · sat=1 · prov=0 · layer=heat|flood|drought|coastal|air|pm25 · py=2013–2026 · pm=1–12 · pp=il · tab=budget
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const y = Number(q.get("year"));
@@ -354,6 +374,12 @@ export default function CommandCenter() {
     if (q.get("prov") === "0") setShowProvinces(false);
     const lyr = q.get("layer");
     if (isProvinceLayer(lyr)) setProvinceLayer(lyr);
+    const py = Number(q.get("py"));
+    if (q.get("py") && isPm25Year(py)) setPm25Year(py);
+    const pmo = Number(q.get("pm"));
+    if (q.get("pm") && Number.isInteger(pmo) && pmo >= 1 && pmo <= 12) setPm25Month(pmo);
+    const pp = q.get("pp");
+    if (pp && PM25_PROVINCES.includes(pp)) setPm25Province(pp);
     if (q.get("tab") === "budget") setTab("budget");
     if (q.get("view") === "focus") setFocusMode(true);
 
@@ -390,10 +416,15 @@ export default function CommandCenter() {
     if (satellite) q.set("sat", "1");
     if (!showProvinces) q.set("prov", "0");
     if (provinceLayer !== "score") q.set("layer", provinceLayer);
+    if (provinceLayer === "pm25") {
+      if (pm25Year !== PM25_LAST_YEAR) q.set("py", String(pm25Year));
+      if (pm25Month !== 0) q.set("pm", String(pm25Month));
+      if (pm25Province !== "İstanbul") q.set("pp", pm25Province);
+    }
     if (tab !== "plan") q.set("tab", tab);
     const qs = q.toString();
     window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
-  }, [urlReady, selectedId, analyses, year, path, budgetM, focusMode, satellite, showProvinces, provinceLayer, tab]);
+  }, [urlReady, selectedId, analyses, year, path, budgetM, focusMode, satellite, showProvinces, provinceLayer, pm25Year, pm25Month, pm25Province, tab]);
 
   const shareLink = useCallback(async () => {
     const url = window.location.href.replace(/([?&])demo=1&?/, "$1").replace(/[?&]$/, "");
@@ -409,7 +440,9 @@ export default function CommandCenter() {
   const renderDrawer = (key: DrawerKey) => {
     switch (key) {
       case "provinces":
-        return <ProvinceRanking scores={provinceScores} layer={provinceLayer} inputs={provinceInputs} onPick={handlePlacePick} />;
+        return <ProvinceRanking scores={provinceScores} layer={provinceLayer} inputs={provinceInputs} periodLabel={pm25Period} onPick={handlePlacePick} />;
+      case "pm25":
+        return <Pm25Panel province={pm25Province} year={pm25Year} month={pm25Month} onProvince={setPm25Province} />;
       case "xai":
         return (
           <div className="flex flex-col gap-4">
@@ -524,6 +557,7 @@ export default function CommandCenter() {
           <div className={`flex flex-wrap items-center gap-2 px-4 pb-3 text-[11px] text-slate-400 ${showProvinces ? "" : "hidden"}`}>
             <span className="font-semibold">Katman</span>
             <LayerPicker value={provinceLayer} onChange={setProvinceLayer} />
+            {provinceLayer === "pm25" && <Pm25Controls year={pm25Year} month={pm25Month} onYear={setPm25Year} onMonth={setPm25Month} />}
           </div>
 
           <div className="flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Şehir seçimi">
@@ -602,6 +636,7 @@ export default function CommandCenter() {
                 provinceLayer={provinceLayer}
                 onLayerChange={setProvinceLayer}
                 onToggleProvinces={() => setShowProvinces((v) => !v)}
+                pm25Controls={<Pm25Controls year={pm25Year} month={pm25Month} onYear={setPm25Year} onMonth={setPm25Month} compact />}
                 renderDrawer={renderDrawer}
               />
             )}
@@ -617,19 +652,8 @@ export default function CommandCenter() {
               )}
             </div>
             <div className={`pointer-events-none absolute bottom-3 left-3 z-[500] rounded-lg border border-slate-700/70 bg-slate-950/90 px-2.5 py-2 text-[10px] text-slate-300 shadow-sm ${focusMode ? "hidden" : ""}`}>
-              <div className="mb-1 font-semibold uppercase tracking-wider text-slate-400">Sur Kalkanı · {provinceLayer === "score" ? "il skoru" : `${layerMetric(provinceLayer)} (yüksek = kötü)`}</div>
-              {(provinceLayer === "score"
-                ? [
-                    { c: "#ef4444", l: "< 45 Kritik gedik" },
-                    { c: "#f59e0b", l: "45–70 Baskı altında" },
-                    { c: "#10b981", l: "> 70 Sur sağlam" },
-                  ]
-                : [
-                    { c: "#ef4444", l: "> 55 Yüksek risk" },
-                    { c: "#f59e0b", l: "30–55 Orta risk" },
-                    { c: "#10b981", l: "< 30 Düşük risk" },
-                  ]
-              ).map((x) => (
+              <div className="mb-1 font-semibold uppercase tracking-wider text-slate-400">Sur Kalkanı · {provinceLayer === "score" ? "il skoru" : provinceLayer === "pm25" ? `PM2.5 · ${pm25Period}` : `${layerMetric(provinceLayer)} (yüksek = kötü)`}</div>
+              {layerLegend(provinceLayer).map((x) => (
                 <div key={x.l} className="flex items-center gap-1.5">
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: x.c }} />
                   {x.l}
@@ -663,6 +687,12 @@ export default function CommandCenter() {
           </div>
         </div>
       </div>
+
+      {provinceLayer === "pm25" && !focusMode && (
+        <section className="panel p-4 sm:p-5">
+          <Pm25Panel province={pm25Province} year={pm25Year} month={pm25Month} onProvince={setPm25Province} />
+        </section>
+      )}
 
       {/* Alt bölüm: sekmeli çalışma alanı */}
       <section className={`panel transition-opacity duration-500 ${transitioning ? "opacity-40" : "opacity-100"}`} aria-hidden={transitioning}>

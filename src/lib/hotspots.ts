@@ -37,6 +37,14 @@ const GENERIC_TEMPLATES: Record<RiskKey, Omit<HotspotDef, "id" | "lat" | "lon">>
     exposed: "Kıyı yerleşimi ve liman altyapısı",
     intervention: "Yaşayan sahil şeridi (mangrov/tuzla), kumul restorasyonu, fırtına kabarması erken uyarısı",
   },
+  air: {
+    name: "Kış Hava Kirliliği Odağı",
+    risk: "air",
+    severity: 1.05,
+    area: "Yoğun ısınma ve trafik kaynaklı emisyon bölgesi",
+    exposed: "Çocuklar, yaşlılar ve solunum hastaları",
+    intervention: "Düşük emisyon bölgesi, ısı pompası dönüşümü, sanayi bacası sensörleri ve mahalle bazlı hava uyarısı",
+  },
 };
 
 const GENERIC_OFFSETS: Record<RiskKey, [number, number]> = {
@@ -44,6 +52,7 @@ const GENERIC_OFFSETS: Record<RiskKey, [number, number]> = {
   flood: [-0.035, 0.03],
   drought: [0.05, -0.04],
   coastal: [-0.02, -0.05],
+  air: [0.03, 0.04],
 };
 
 export function genericHotspots(lat: number, lon: number, risksByPriority: RiskKey[]): HotspotDef[] {

@@ -1,18 +1,20 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { PROVINCE_LAYERS, PROVINCE_SITES, layerBand, type ProvinceInputs, type ProvinceLayer } from "@/lib/provinceScores";
+import { PROVINCE_LAYERS, PROVINCE_SITES, layerBand, layerValueText, type ProvinceInputs, type ProvinceLayer } from "@/lib/provinceScores";
 import { useInk } from "@/lib/theme";
 
 interface Props {
   scores: Record<string, number> | null;
   layer: ProvinceLayer;
   inputs: ProvinceInputs | null;
+  /** PM2.5 katmanında dönem etiketi (ör. "2026 yıllık ortalama"). */
+  periodLabel?: string;
   onPick: (place: { name: string; lat: number; lon: number; kind: "province" }) => void;
 }
 
 /** 81 ilin dayanıklılık sıralaması (en kritik üstte). Satıra tıklayınca haritada ile uçar ve analiz edilir. */
-export default function ProvinceRanking({ scores, layer, inputs, onPick }: Props) {
+export default function ProvinceRanking({ scores, layer, inputs, periodLabel, onPick }: Props) {
   const ink = useInk();
   const [asc, setAsc] = useState(true);
   const rows = useMemo(() => {
@@ -31,7 +33,9 @@ export default function ProvinceRanking({ scores, layer, inputs, onPick }: Props
         </button>
       </div>
       <p className="mt-1 text-[11px] text-slate-400">
-        {live > 0 ? `${live}/81 il Open-Meteo canlı verisiyle` : "Tahmini (en yakın hazır şehre göre)"} hesaplandı. Hazır şehirlerde canlı analiz skoru kullanılır.
+        {layer === "pm25"
+          ? `${periodLabel ?? ""} · aylık PM2.5 veri setinden (µg/m³). DSÖ rehber değeri 5, AB sınırı 25.`
+          : `${live > 0 ? `${live}/81 il Open-Meteo canlı verisiyle` : "Tahmini (en yakın hazır şehre göre)"} hesaplandı. Hazır şehirlerde canlı analiz skoru kullanılır.`}
       </p>
       <ol className="mt-3 space-y-1">
         {rows.map((r, i) => {
@@ -49,11 +53,11 @@ export default function ProvinceRanking({ scores, layer, inputs, onPick }: Props
                 </span>
                 <span className="w-16 shrink-0">
                   <span className="block h-1.5 overflow-hidden rounded-full bg-slate-800">
-                    <span className="block h-full rounded-full" style={{ width: `${r.score}%`, background: band.color }} />
+                    <span className="block h-full rounded-full" style={{ width: `${layer === "pm25" ? Math.min(100, (r.score / 40) * 100) : r.score}%`, background: band.color }} />
                   </span>
                 </span>
-                <span className="w-7 shrink-0 text-right font-mono text-sm font-black" style={{ color: ink(band.color) }}>
-                  {r.score}
+                <span className={`${layer === "pm25" ? "w-10" : "w-7"} shrink-0 text-right font-mono text-sm font-black`} style={{ color: ink(band.color) }} title={layerValueText(layer, r.score)}>
+                  {layer === "pm25" ? r.score.toFixed(1) : r.score}
                 </span>
               </button>
             </li>
