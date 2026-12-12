@@ -368,6 +368,14 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
     map.setPaintProperty("tr-mask", "fill-color", MASK_PAINT[basemap].color);
     map.setPaintProperty("tr-mask", "fill-opacity", MASK_PAINT[basemap].opacity);
     map.setPaintProperty("tr-border", "line-color", BORDER_COLOR[basemap]);
+    // 3D arazi açıkken MapLibre, üstüne giydirilen katmanları (altlık, maske) önbellekli dokudan çizer;
+    // görünürlük/renk değişimi bir sonraki etkileşime kadar ekrana yansımaz. Arazi yeniden kurulup yeniden çizim tetiklenir.
+    const terrain = map.getTerrain();
+    if (terrain) {
+      map.setTerrain(null);
+      map.setTerrain(terrain);
+    }
+    map.triggerRepaint();
   }, [ready, basemap]);
 
   // 1c) Koroplet: skorlar ya da görünürlük değişince veri/katman güncellenir.
