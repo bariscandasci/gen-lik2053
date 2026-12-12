@@ -73,6 +73,8 @@ let geminiModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 let geminiModelResolved = false;
 const GEMINI_TIMEOUT_MS = 10_000; // model başına; takılan modelde hızlıca yedeğe geçilir
 const GEMINI_MAX_TOKENS = 400;
+const GEMINI_HEDGE_MS = 4_000;
+const noThinkingOff = new Set<string>();
 const geminiKey = () => process.env.GEMINI_API_KEY || "";
 
 /** Yerel Bilge-9B sunucusunun durumu (+ isteğe bağlı Gemini motorunun tanımlı olup olmadığı; anahtar asla döndürülmez). */
@@ -144,11 +146,49 @@ async function geminiCompletion(messages: ChatMessage[], payload: Record<string,
 
   try {
     let res: Response | null = null;
-    try {
-      res = await call(geminiModel, true);
-      if (res.status === 400) res = await call(geminiModel, false);
-    } catch (e) {
-      if (!(e instanceof Error && e.name === "TimeoutError")) throw e;
+    // Birincil model HEDGE_MS içinde yanıt vermezse yedek model paralel başlatılır; ilk başarılı yanıt kullanılır.
+    const attempt = async (m: string): Promise<Response | null> => {
+      try {
+        let r = await call(m, !noThinkingOff.has(m));
+        if (r.status === 400 && !noThinkingOff.has(m)) {
+          noThinkingOff.add(m); // bu model thinkingBudget:0'ı kabul etmiyor; bir daha deneme
+          r = await call(m, false);
+        }
+        return r;
+      } catch {
+        return null;
+      }
+    };
+    const primary = attempt(geminiModel);
+    const first = await Promise.race([primary, new Promise<"hedge">((r) => setTimeout(() => r("hedge"), GEMINI_HEDGE_MS))]);
+    if (first !== "hedge") {
+      res = first;
+    } else {
+      if (!geminiCandidates.length) geminiCandidates = await discoverGeminiModels(key);
+      const alt = geminiCandidates.find((m) => m !== geminiModel);
+      if (!alt) {
+        res = await primary;
+      } else {
+        const runs = [
+          primary.then((r) => ({ r, m: geminiModel })),
+          attempt(alt).then((r) => ({ r, m: alt })),
+        ];
+        try {
+          const w = await Promise.any(
+            runs.map((p) =>
+              p.then((x) => {
+                if (!x.r?.ok) throw x;
+                return x;
+              }),
+            ),
+          );
+          if (w.m !== geminiModel) console.warn(`[bilge] Gemini ${geminiModel} ${GEMINI_HEDGE_MS / 1000} sn içinde yanıt vermedi; ${w.m} kullanıldı`);
+          res = w.r;
+          geminiModel = w.m;
+        } catch {
+          res = (await Promise.all(runs)).find((x) => x.r)?.r ?? null;
+        }
+      }
     }
     if (res && res.status === 404 && !geminiModelResolved) {
       geminiModelResolved = true; // yalnızca bir kez keşfet
