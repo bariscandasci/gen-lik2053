@@ -62,7 +62,7 @@ export interface BilgeReply {
 export async function askBilge(
   key: string,
   messages: Msg[],
-  opts: { maxTokens?: number; temperature?: number; repetitionPenalty?: number; raw?: boolean; stop?: string[]; signal?: AbortSignal; clean?: (raw: string) => string } = {},
+  opts: { engine?: "gemini"; maxTokens?: number; temperature?: number; repetitionPenalty?: number; raw?: boolean; stop?: string[]; signal?: AbortSignal; clean?: (raw: string) => string } = {},
 ): Promise<BilgeReply> {
   const hit = readBilgeCache(key);
   if (hit) return { text: hit, cached: true, ms: 0 };
@@ -82,6 +82,7 @@ export async function askBilge(
         temperature: opts.temperature ?? 0.4,
         repetition_penalty: opts.repetitionPenalty ?? 1.15,
         ...(opts.raw ? { raw: true } : {}),
+        ...(opts.engine ? { engine: opts.engine } : {}),
         stop: opts.stop,
         timeout_ms: BILGE_TIMEOUT_MS,
         cache_key: key,
@@ -288,4 +289,15 @@ export function useBilgeJob(opts: {
       setNonce((n) => n + 1);
     },
   };
+}
+
+/** Sunucuda isteğe bağlı Gemini anahtarı tanımlı mı? (anahtarın kendisi tarayıcıya gelmez) */
+export async function fetchEngines(): Promise<{ gemini: boolean }> {
+  try {
+    const res = await fetch("/api/bilge", { cache: "no-store" });
+    const body = await res.json();
+    return { gemini: body?.gemini === true };
+  } catch {
+    return { gemini: false };
+  }
 }

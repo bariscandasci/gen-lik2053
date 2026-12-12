@@ -67,23 +67,76 @@ function parseMessages(input: unknown): ChatMessage[] | null {
 const clampNum = (v: unknown, min: number, max: number, fallback: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
 
-/** Yerel Bilge-9B sunucusunun durumu. */
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const GEMINI_TIMEOUT_MS = 20_000;
+const GEMINI_MAX_TOKENS = 400;
+const geminiKey = () => process.env.GEMINI_API_KEY || "";
+
+/** Yerel Bilge-9B sunucusunun durumu (+ isteğe bağlı Gemini motorunun tanımlı olup olmadığı; anahtar asla döndürülmez). */
 export async function GET() {
+  const gemini = Boolean(geminiKey());
   const cfg = config();
-  if (!cfg) return NextResponse.json({ configured: false, status: "not-configured" });
+  if (!cfg) return NextResponse.json({ configured: false, status: "not-configured", gemini });
   try {
     const res = await fetch(healthUrl(cfg.url), { cache: "no-store", signal: AbortSignal.timeout(3000) });
     const body = await res.json();
-    return NextResponse.json({ configured: true, model: cfg.model, ...body });
+    return NextResponse.json({ configured: true, model: cfg.model, ...body, gemini });
   } catch {
-    return NextResponse.json({ configured: true, model: cfg.model, status: "offline" }, { status: 503 });
+    return NextResponse.json({ configured: true, model: cfg.model, status: "offline", gemini }, { status: 503 });
+  }
+}
+
+/** Google Gemini (ücretsiz AI Studio API) ile hızlı yanıt. Anahtar yalnızca sunucuda, `x-goog-api-key` başlığında. */
+async function geminiCompletion(messages: ChatMessage[], payload: Record<string, unknown>) {
+  const key = geminiKey();
+  if (!key) return NextResponse.json({ error: "GEMINI_API_KEY tanımlı değil (.env.local)" }, { status: 503 });
+
+  const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
+  const contents = messages
+    .filter((m) => m.role !== "system")
+    .map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
+  const cacheKey = typeof payload.cache_key === "string" && payload.cache_key ? `gemini|${payload.cache_key}|${GEMINI_MODEL}` : null;
+  const cached = cacheKey ? cacheGet(cacheKey) : null;
+  if (cached) return NextResponse.json({ ...cached, cached: true });
+
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+        contents,
+        generationConfig: {
+          maxOutputTokens: Math.round(clampNum(payload.max_tokens, 1, GEMINI_MAX_TOKENS, 300)),
+          temperature: clampNum(payload.temperature, 0, 1.5, 0.5),
+          // Kısa yanıt için "düşünme" belirteçlerini kapat (2.5 serisinde varsayılan açık olabilir).
+          thinkingConfig: { thinkingBudget: 0 },
+        },
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data) {
+      const msg =
+        res.status === 429 ? "Gemini ücretsiz kotası doldu (biraz bekleyin)" : res.status === 400 || res.status === 403 ? "Gemini anahtarı geçersiz ya da izinli değil" : `Gemini ${res.status} döndürdü`;
+      return NextResponse.json({ error: msg }, { status: 502 });
+    }
+    const parts: { text?: string }[] = data.candidates?.[0]?.content?.parts ?? [];
+    const content = parts.map((p) => p.text ?? "").join("").trim();
+    if (!content) return NextResponse.json({ error: "Gemini boş yanıt döndürdü (içerik filtresi olabilir)" }, { status: 502 });
+    const result = { model: GEMINI_MODEL, engine: "gemini", content, finishReason: data.candidates?.[0]?.finishReason ?? null, usage: data.usageMetadata ?? null };
+    if (cacheKey) cacheSet(cacheKey, result);
+    return NextResponse.json({ ...result, cached: false });
+  } catch (e) {
+    const timeout = e instanceof Error && e.name === "TimeoutError";
+    return NextResponse.json({ error: timeout ? "Gemini yanıtı zaman aşımına uğradı" : "Gemini'ye ulaşılamadı" }, { status: timeout ? 504 : 503 });
   }
 }
 
 /** OpenAI uyumlu sohbet isteğini anahtarı tarayıcıya göstermeden yerel Bilge-9B'ye iletir (90 sn zaman aşımı, 120 belirteç sınırı, sunucu önbelleği). */
 export async function POST(req: Request) {
   const cfg = config();
-  if (!cfg) return NextResponse.json({ error: "BILGEM_AI_API_URL tanımlı değil (.env.local)" }, { status: 503 });
 
   let payload: Record<string, unknown>;
   try {
@@ -95,6 +148,9 @@ export async function POST(req: Request) {
   if (!messages) {
     return NextResponse.json({ error: `messages: 1–${MAX_MESSAGES} mesaj, rol system/user/assistant, toplam en fazla ${MAX_CHARS} karakter` }, { status: 400 });
   }
+
+  if (payload.engine === "gemini") return geminiCompletion(messages, payload);
+  if (!cfg) return NextResponse.json({ error: "BILGEM_AI_API_URL tanımlı değil (.env.local)" }, { status: 503 });
 
   const stop = Array.isArray(payload.stop) ? payload.stop.filter((x): x is string => typeof x === "string" && x.length > 0).slice(0, 8) : undefined;
   // raw: few-shot tamamlama istemi; sunucu rol etiketi (### Kullanıcı:) eklemeden metni olduğu gibi devam ettirir.

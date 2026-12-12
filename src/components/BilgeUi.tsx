@@ -2,21 +2,21 @@
 
 import { Bot, Cpu, Loader2, Send, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BILGE_STOP, QA_REPETITION_PENALTY, QA_STOP, QUICK_QUESTIONS, buildQaPrompt, buildStrategyPrompt, cleanAnswer, parseStrategy } from "@/lib/bilgePrompt";
+import { BILGE_STOP, QA_REPETITION_PENALTY, QA_STOP, QUICK_QUESTIONS, buildChatMessages, buildQaPrompt, buildStrategyPrompt, cleanAnswer, parseStrategy, tidyModelText } from "@/lib/bilgePrompt";
 import type { StrategyParts } from "@/lib/bilgePrompt";
-import { BILGE_ENGINE_LABEL, bilgeBackgroundBusy, bilgeKey, readBilgeCache, streamBilge, useBilgeJob } from "@/lib/bilgeClient";
+import { BILGE_ENGINE_LABEL, askBilge, bilgeBackgroundBusy, bilgeKey, fetchEngines, readBilgeCache, streamBilge, useBilgeJob } from "@/lib/bilgeClient";
 import { RISK_META } from "@/lib/climateEngine";
 import type { CityAnalysis, CityHistory } from "@/lib/types";
 
 const n = (v: number, d = 0) => v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-export function BilgeBadge({ className = "" }: { className?: string }) {
+export function BilgeBadge({ className = "", label = BILGE_ENGINE_LABEL, title }: { className?: string; label?: string; title?: string }) {
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full border border-sky-400/50 bg-sky-400/10 px-2 py-0.5 text-[10px] font-bold text-sky-200 ${className}`}
-      title="Tüm YZ önerileri yerel GPU'daki Bilge-9B modelinden gelir; sunucu kapalıysa kural tabanlı motor devreye girer"
+      title={title ?? "Tüm YZ önerileri yerel GPU'daki Bilge-9B modelinden gelir; sunucu kapalıysa kural tabanlı motor devreye girer"}
     >
-      <Cpu className="h-3 w-3" /> {BILGE_ENGINE_LABEL}
+      <Cpu className="h-3 w-3" /> {label}
     </span>
   );
 }
@@ -130,7 +130,7 @@ interface QA {
   city: string;
   q: string;
   a: string;
-  source: "bilge" | "fallback" | "error";
+  source: "bilge" | "gemini" | "fallback" | "error";
   cached: boolean;
   ms: number;
   /** Bilge'nin neden yanıt vermediği (fallback/error). */
@@ -144,6 +144,11 @@ export function BilgeAdvisor({ analysis, history, offline }: { analysis: CityAna
   const seq = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
+  /** Sunucuda GEMINI_API_KEY tanımlıysa danışman önce hızlı Gemini'yi dener; olmazsa yerel Bilge-9B'ye düşer. */
+  const [gemini, setGemini] = useState(false);
+  useEffect(() => {
+    void fetchEngines().then((e) => setGemini(e.gemini));
+  }, []);
 
   const [live, setLive] = useState<{ q: string; text: string; queued?: boolean } | null>(null);
 
@@ -158,8 +163,27 @@ export function BilgeAdvisor({ analysis, history, offline }: { analysis: CityAna
     const id = ++seq.current;
     const city = analysis.name;
     const key = bilgeKey("qa2", analysis, q);
+    const gKey = bilgeKey("qa-gemini", analysis, q);
     let item: QA;
+    let geminiNote = "";
     try {
+      if (gemini && (!offline || readBilgeCache(gKey))) {
+        try {
+          const g = await askBilge(gKey, buildChatMessages(analysis, q), {
+            engine: "gemini",
+            maxTokens: 300,
+            temperature: 0.5,
+            signal: ctrl.signal,
+            clean: tidyModelText,
+          });
+          item = { id, city, q, a: g.text, source: "gemini", cached: g.cached, ms: g.ms };
+          setItems((prev) => [item, ...prev].slice(0, 6));
+          return;
+        } catch (ge) {
+          if (ctrl.signal.aborted) return;
+          geminiNote = ge instanceof Error ? `Gemini: ${ge.message} → ` : "Gemini kullanılamadı → ";
+        }
+      }
       // Demo Modu: yalnızca önbellekteki yanıt kullanılır, ağ çağrısı yapılmaz.
       if (offline && !readBilgeCache(key)) throw new Error("Demo Modu açık: Bilge-9B çağrılmadı");
       const r = await streamBilge(key, buildQaPrompt(analysis, history, q), {
@@ -175,7 +199,7 @@ export function BilgeAdvisor({ analysis, history, offline }: { analysis: CityAna
       item = { id, city, q, a: r.text, source: "bilge", cached: r.cached, ms: r.ms };
     } catch (e) {
       if (ctrl.signal.aborted) return;
-      const reason = e instanceof Error ? e.message : "Bilge-9B'ye ulaşılamadı";
+      const reason = geminiNote + (e instanceof Error ? e.message : "Bilge-9B'ye ulaşılamadı");
       const rule = ruleAnswer(analysis, q);
       item = rule
         ? { id, city, q, a: rule, source: "fallback", cached: false, ms: 0, reason }
@@ -193,10 +217,14 @@ export function BilgeAdvisor({ analysis, history, offline }: { analysis: CityAna
         <h2 className="panel-title">
           <Bot className="h-4 w-4" /> TÜBİTAK BİLGEM AI — Canlı Strateji Danışmanı
         </h2>
-        <BilgeBadge />
+        {gemini ? (
+          <BilgeBadge label="Motor: Google Gemini (bulut) · yedek: Bilge-9B (yerel)" title="Hızlı yanıt için Gemini kullanılır; ulaşılamazsa yerel Bilge-9B devreye girer" />
+        ) : (
+          <BilgeBadge />
+        )}
       </div>
       <p className="mt-1 text-[11px] text-slate-400">
-        {analysis.name} · {analysis.finance.budgetM} M$ bağlamında veya genel konularda istediğin her soruyu sor; yanıtı yerel Bilge-9B üretir.
+        {analysis.name} · {analysis.finance.budgetM} M$ bağlamında veya genel konularda istediğin her soruyu sor; yanıtı {gemini ? "Google Gemini (yedek: yerel Bilge-9B)" : "yerel Bilge-9B"} üretir.
       </p>
 
       <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -254,9 +282,9 @@ export function BilgeAdvisor({ analysis, history, offline }: { analysis: CityAna
               {it.city} · {it.q}
             </div>
             <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-200">{it.a}</p>
-            <div className={`mt-1.5 text-[10px] ${it.source === "bilge" ? "text-sky-300/80" : "text-amber-300/80"}`}>
-              {it.source === "bilge"
-                ? `Bilge-9B · ${it.cached ? "önbellekten (anında)" : `${(it.ms / 1000).toFixed(1)} sn`}`
+            <div className={`mt-1.5 text-[10px] ${it.source === "bilge" || it.source === "gemini" ? "text-sky-300/80" : "text-amber-300/80"}`}>
+              {it.source === "bilge" || it.source === "gemini"
+                ? `${it.source === "gemini" ? "Google Gemini" : "Bilge-9B"} · ${it.cached ? "önbellekten (anında)" : `${(it.ms / 1000).toFixed(1)} sn`}`
                 : `${it.source === "fallback" ? "Kural tabanlı yedek motor" : "Yanıt yok"} · ${it.reason ?? "Bilge-9B kullanılamadı"}`}
             </div>
           </article>
