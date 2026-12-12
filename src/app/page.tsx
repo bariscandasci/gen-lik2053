@@ -2,13 +2,14 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Crosshair, Globe2, Loader2, MapPin, MousePointerClick, RefreshCw, Target } from "lucide-react";
+import { Crosshair, Globe2, Loader2, MapPin, MousePointerClick, RefreshCw, Target, Wifi, WifiOff } from "lucide-react";
 import Header from "@/components/Header";
 import ResilienceScorePanel from "@/components/ResilienceScorePanel";
 import DefensePlanCard from "@/components/DefensePlanCard";
 import ComparisonArena from "@/components/ComparisonArena";
 import type { MapFocus } from "@/components/DefenseMap";
 import { DEFAULT_CITY_ID, DEFAULT_COMPARE, PRESET_BY_ID, PRESET_CITIES } from "@/data/presetCities";
+import { loadCachedAnalyses, saveCachedAnalyses } from "@/lib/cache";
 import { analyzeLocation, analyzePresetOffline, scoreBand } from "@/lib/climateEngine";
 import type { CityAnalysis, ScenarioKey } from "@/lib/types";
 
@@ -57,32 +58,73 @@ export default function CommandCenter() {
   const [analysisCount, setAnalysisCount] = useState(0);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [pendingPoint, setPendingPoint] = useState<{ lat: number; lon: number } | null>(null);
+  const [mapNotice, setMapNotice] = useState<string | null>(null);
+  const [demoMode, setDemoMode] = useState(false);
+  const demoRef = useRef(false);
   const bootstrapped = useRef(false);
   const focusKey = useRef(0);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout>>();
+  /** Her kimlik için son istek numarası: geç dönen eski yanıtlar yenisinin üstüne yazamaz. */
+  const requestSeq = useRef<Record<string, number>>({});
+  const beginRequest = (id: string) => (requestSeq.current[id] = (requestSeq.current[id] ?? 0) + 1);
+  const isLatest = (id: string, seq: number) => requestSeq.current[id] === seq;
 
   const flyTo = useCallback((lat: number, lon: number, zoom: number) => {
     focusKey.current += 1;
     setFocus({ lat, lon, zoom, key: focusKey.current });
   }, []);
 
+  const showNotice = useCallback((text: string) => {
+    setMapNotice(text);
+    clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setMapNotice(null), 4500);
+  }, []);
+
   const refreshPreset = useCallback(async (id: string) => {
     const preset = PRESET_BY_ID[id];
-    if (!preset) return;
+    if (!preset || demoRef.current) return;
+    const seq = beginRequest(id);
     setLoading((l) => ({ ...l, [id]: true }));
     try {
       const result = await analyzeLocation({ lat: preset.lat, lon: preset.lon, preset });
-      setAnalyses((prev) => ({ ...prev, [id]: result }));
-      setAnalysisCount((n) => n + 1);
+      if (!isLatest(id, seq)) return;
+      setAnalyses((prev) => {
+        const old = prev[id];
+        // Ağ başarısızsa elimizdeki son iyi canlı veriyi "önbellek" olarak koru; sabit yedeğe düşme.
+        if (result.source === "fallback" && old && old.source !== "fallback") {
+          return old.source === "cached" ? prev : { ...prev, [id]: { ...old, source: "cached", sourceNote: "Önbellek · API erişilemedi, son canlı veri" } };
+        }
+        return { ...prev, [id]: result };
+      });
     } finally {
-      setLoading((l) => ({ ...l, [id]: false }));
+      if (isLatest(id, seq)) setLoading((l) => ({ ...l, [id]: false }));
     }
   }, []);
 
   useEffect(() => {
     if (bootstrapped.current) return;
     bootstrapped.current = true;
+    const cached = loadCachedAnalyses();
+    if (Object.keys(cached).length) setAnalyses((prev) => ({ ...prev, ...cached }));
+    // ?demo=1 ile açılırsa hiç ağ çağrısı yapmadan önbellek/yedek veriyle başlar.
+    if (new URLSearchParams(window.location.search).get("demo") === "1") {
+      demoRef.current = true;
+      setDemoMode(true);
+      return;
+    }
     PRESET_CITIES.forEach((c) => void refreshPreset(c.id));
   }, [refreshPreset]);
+
+  useEffect(() => {
+    saveCachedAnalyses(analyses);
+  }, [analyses]);
+
+  const toggleDemoMode = () => {
+    const next = !demoRef.current;
+    demoRef.current = next;
+    setDemoMode(next);
+    if (!next) PRESET_CITIES.forEach((c) => void refreshPreset(c.id));
+  };
 
   const handleScenario = (s: ScenarioKey) => {
     if (s === scenario) return;
@@ -94,24 +136,32 @@ export default function CommandCenter() {
     setSelectedId(id);
     const a = analyses[id];
     if (a) flyTo(a.lat, a.lon, 7);
-    if (a && a.isPreset && a.source === "fallback" && !loading[id]) void refreshPreset(id);
+    if (a && a.isPreset && (a.source === "fallback" || a.source === "cached") && !loading[id]) void refreshPreset(id);
   };
 
   const handleMapClick = useCallback(
     async (lat: number, lon: number) => {
+      const seq = beginRequest(CUSTOM_ID);
       setPendingPoint({ lat, lon });
       setLoading((l) => ({ ...l, [CUSTOM_ID]: true }));
       try {
-        const result = await analyzeLocation({ lat, lon });
+        const result = await analyzeLocation({ lat, lon, offline: demoRef.current });
+        if (!isLatest(CUSTOM_ID, seq)) return;
+        if (result.openWater) {
+          showNotice("Bu nokta açık deniz görünüyor. Kara üzerinde bir nokta seçin.");
+          return;
+        }
         setAnalyses((prev) => ({ ...prev, [CUSTOM_ID]: result }));
         setSelectedId(CUSTOM_ID);
         setAnalysisCount((n) => n + 1);
       } finally {
-        setPendingPoint(null);
-        setLoading((l) => ({ ...l, [CUSTOM_ID]: false }));
+        if (isLatest(CUSTOM_ID, seq)) {
+          setPendingPoint(null);
+          setLoading((l) => ({ ...l, [CUSTOM_ID]: false }));
+        }
       }
     },
-    [],
+    [showNotice],
   );
 
   const cityList = useMemo(() => {
@@ -121,7 +171,7 @@ export default function CommandCenter() {
   }, [analyses]);
 
   const selected = analyses[selectedId] ?? analyses[DEFAULT_CITY_ID];
-  const liveCount = PRESET_CITIES.filter((c) => analyses[c.id].source !== "fallback").length;
+  const liveCount = PRESET_CITIES.filter((c) => analyses[c.id].source === "live" || analyses[c.id].source === "partial").length;
   const anyLoading = Object.values(loading).some(Boolean);
 
   return (
@@ -141,8 +191,19 @@ export default function CommandCenter() {
                   {liveCount}/{PRESET_CITIES.length} şehir canlı
                 </span>
                 <button
+                  onClick={toggleDemoMode}
+                  aria-pressed={demoMode}
+                  className={`flex items-center gap-1 rounded-md border px-2 py-1 ${
+                    demoMode ? "border-amber-400/70 bg-amber-400/10 text-amber-200" : "border-slate-700 hover:border-emerald-400/50 hover:text-emerald-200"
+                  }`}
+                  title="Demo Modu: ağ çağrısı yapmaz; önbellek ve yedek veriyle çalışır (sunumda internet sorununa karşı)"
+                >
+                  {demoMode ? <WifiOff className="h-3 w-3" /> : <Wifi className="h-3 w-3" />} Demo Modu {demoMode ? "açık" : "kapalı"}
+                </button>
+                <button
                   onClick={() => PRESET_CITIES.forEach((c) => void refreshPreset(c.id))}
-                  className="flex items-center gap-1 rounded-md border border-slate-700 px-2 py-1 hover:border-emerald-400/50 hover:text-emerald-200"
+                  disabled={demoMode}
+                  className="flex items-center gap-1 rounded-md border border-slate-700 px-2 py-1 hover:border-emerald-400/50 hover:text-emerald-200 disabled:cursor-not-allowed disabled:opacity-40"
                   title="Open-Meteo verisini yenile"
                 >
                   <RefreshCw className="h-3 w-3" /> Yenile
@@ -213,6 +274,14 @@ export default function CommandCenter() {
                   </div>
                 ))}
               </div>
+              {mapNotice && (
+                <div
+                  role="status"
+                  className="pointer-events-none absolute bottom-3 right-3 z-[500] max-w-[260px] rounded-lg border border-red-400/40 bg-slate-950/90 px-3 py-2 text-[11px] text-red-200"
+                >
+                  {mapNotice}
+                </div>
+              )}
               {selected.id === CUSTOM_ID && (
                 <div className="pointer-events-none absolute right-3 top-3 z-[500] flex items-center gap-1 rounded-lg border border-slate-700/70 bg-slate-950/85 px-2.5 py-1.5 font-mono text-[10px] text-slate-300">
                   <MapPin className="h-3 w-3 text-amber-300" />
