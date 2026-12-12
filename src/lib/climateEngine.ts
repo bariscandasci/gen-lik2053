@@ -1,5 +1,6 @@
 import { PRESET_BY_ID, PRESET_CITIES } from "@/data/presetCities";
 import { genericHotspots, rankHotspots } from "@/lib/hotspots";
+import { droughtBase, droughtMonthsOrClimate, droughtStressDelta, isDroughtYear } from "@/lib/drought";
 import { TEMP_FIRST_YEAR, TEMP_LAST_YEAR, earlyDecadeDt, isTempYear, observedDt, tempBase } from "@/lib/temperature";
 import { airProvinceFor, estimatePm25, pm25PeakToRisk, pm25ToRisk, type Pm25Estimate } from "@/lib/pm25";
 import type {
@@ -172,7 +173,8 @@ function historicalModifiers(year: number, province: string | null = null): Scen
   return {
     dT,
     precipFactor: 1 + 0.08 * dT, // ~%8/°C: Clausius-Clapeyron'a yakın aşırı yağış duyarlılığı
-    waterStressDelta: -2.5 * lessPeople,
+    // nüfus etkisi + gözlenen şiddetli kuraklık ayı sapması (CHIRPS SPI-12, 1982–2025; öncesi iklim normali)
+    waterStressDelta: -2.5 * lessPeople + droughtStressDelta(province, year),
     slrM: interp(SEA_LEVEL_M, year),
     years: Math.max(year - TODAY_YEAR, -SUBSIDENCE_ONSET_YEARS),
     urbanDelta: -0.6 * lessPeople,
@@ -982,6 +984,16 @@ export function heatEstimate(ref: CityReference, year: number, path: PathKey): {
   const m = modifiersForYear(year, path, province);
   const kind: HeatKind = isTempYear(year) ? "measured" : year < TEMP_FIRST_YEAR ? "backcast" : year <= TODAY_YEAR ? "now" : "projected";
   return { annualMean: tempBase(province) + m.dT, dT: m.dT, kind };
+}
+
+export type DroughtKind = "measured" | "backcast" | "now" | "projected";
+
+/** Seçili yıl için ilin şiddetli kuraklık ayı sayısı (SPI-12), "bugün" (2021–2025) ortalaması ve verinin türü. */
+export function droughtEstimate(ref: CityReference, year: number): { months: number | null; base: number; kind: DroughtKind } {
+  const province = ref.air?.province ?? null;
+  const kind: DroughtKind = isDroughtYear(year) ? "measured" : year < 1982 ? "backcast" : year <= TODAY_YEAR ? "now" : "projected";
+  const months = droughtMonthsOrClimate(province, year);
+  return { months: months === undefined ? null : months, base: droughtBase(province), kind };
 }
 
 export const airEstimate = (ref: CityReference, year: number, path: PathKey): Pm25Estimate => airEstimateFor(ref.air?.province ?? null, year, path);

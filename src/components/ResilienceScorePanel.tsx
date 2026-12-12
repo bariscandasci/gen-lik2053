@@ -4,7 +4,7 @@ import { Activity, Droplets, Flame, Gauge, Mountain, Waves, Wifi, WifiOff, Wind 
 import AnimatedNumber from "@/components/AnimatedNumber";
 import InfoTip from "@/components/InfoTip";
 import { useInk } from "@/lib/theme";
-import { BASELINE_WEIGHT, LIVE_WEIGHT, RISK_KEYS, RISK_META, RISK_WEIGHTS, airEstimate, heatEstimate, scenarioMeta, scoreBand } from "@/lib/climateEngine";
+import { BASELINE_WEIGHT, LIVE_WEIGHT, RISK_KEYS, RISK_META, RISK_WEIGHTS, airEstimate, droughtEstimate, heatEstimate, scenarioMeta, scoreBand } from "@/lib/climateEngine";
 import { PM25_EU, PM25_WHO } from "@/lib/pm25";
 import type { CityAnalysis, RiskKey, ScenarioKey, TimeState } from "@/lib/types";
 
@@ -71,6 +71,8 @@ export default function ResilienceScorePanel({ analysis, scenario, time, loading
   const air = airEstimate(analysis.reference, meta.year, airPath);
   const heat = heatEstimate(analysis.reference, meta.year, airPath);
   const heatKind = heat.kind === "measured" ? "ERA5 ölçümü" : heat.kind === "backcast" ? "geri tahmin" : heat.kind === "now" ? "güncel düzey" : "senaryo tahmini";
+  const dr = droughtEstimate(analysis.reference, meta.year);
+  const drKind = dr.kind === "measured" ? "CHIRPS ölçümü" : dr.kind === "backcast" ? "iklim normali (tahmin)" : dr.kind === "now" ? "güncel düzey" : "senaryo tahmini";
   const airKind = air.kind === "measured" ? "ölçüm" : air.kind === "backcast" ? "geri tahmin" : "tahmin";
   const airPlace = analysis.reference.air?.province ?? "Türkiye ortalaması";
 
@@ -137,7 +139,7 @@ export default function ResilienceScorePanel({ analysis, scenario, time, loading
                 <span className="flex items-center gap-1.5 font-semibold text-slate-200">
                   <Icon className="h-4 w-4" style={{ color: ink(rm.color) }} />
                   {rm.label}
-                  {((k === "air" && air.kind !== "measured") || (k === "heat" && heat.kind !== "measured")) && (
+                  {((k === "air" && air.kind !== "measured") || (k === "heat" && heat.kind !== "measured") || (k === "drought" && dr.kind !== "measured")) && (
                     <span className="rounded border border-amber-400/40 px-1 text-[9px] font-semibold uppercase text-amber-300" title="Bu yıl için ölçüm verisi yok; tahmin kullanılıyor">
                       tahmin
                     </span>
@@ -147,6 +149,8 @@ export default function ResilienceScorePanel({ analysis, scenario, time, loading
                       ? `Rakım/maruziyet: ${r.baseline.toFixed(0)} · fırtına kabarması: +${r.live.toFixed(0)}`
                       : k === "heat"
                         ? `${airPlace} · ${meta.year}: yıllık ort. sıcaklık ${heat.annualMean.toFixed(1)} °C (${heatKind}) · 2021–2025 düzeyine göre ${heat.dT >= 0 ? "+" : ""}${heat.dT.toFixed(1)} °C. İklim normali: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · canlı sinyal: ${r.live.toFixed(0)} (×${LIVE_WEIGHT}). 1980–2025 ERA5 il ortalaması gerçek veri; diğer yıllar tahmindir (2026 tamamlanmamış yıl, "bugün" kabul edilir).`
+                      : k === "drought"
+                        ? `${airPlace} · ${meta.year}: ${dr.months === null ? "senaryo parametresi (aşağıdaki ay sayısı kullanılmaz)" : `şiddetli kuraklık ${dr.months.toFixed(dr.months % 1 ? 1 : 0)} ay`} (${drKind}) · 2021–2025 ortalaması ${dr.base.toFixed(1)} ay. İklim normali: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · canlı sinyal: ${r.live.toFixed(0)} (×${LIVE_WEIGHT}). 1982–2025 CHIRPS SPI-12 il verisi gerçek; öncesi iklim normaline, sonrası senaryoya dayalı tahmindir.`
                       : k === "air"
                         ? `${airPlace} · ${meta.year}: yıllık PM2.5 ${air.annual.toFixed(1)} µg/m³ (${airKind}) · kış tepe ayı ${air.peak.toFixed(0)} µg/m³. Yıllık ortalama: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · tepe ay: ${r.live.toFixed(0)} (×${LIVE_WEIGHT}). DSÖ rehberi ${PM25_WHO}, AB sınırı ${PM25_EU} µg/m³. 2013–2026 gerçek ölçüm, diğer yıllar tahmindir.`
                         : `İklim normali: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · canlı sinyal: ${r.live.toFixed(0)} (×${LIVE_WEIGHT})`}
