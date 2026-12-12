@@ -15,7 +15,8 @@ import ProposalModal from "@/components/ProposalModal";
 import MapSearch from "@/components/MapSearch";
 import MapFocusHud, { type DrawerKey } from "@/components/MapFocusHud";
 import ProvinceRanking from "@/components/ProvinceRanking";
-import { buildProvinceAnalyses, estimateAllProvinces, fetchProvinceInputs, provinceScoresFor, type ProvinceInputs } from "@/lib/provinceScores";
+import LayerPicker from "@/components/LayerPicker";
+import { buildProvinceAnalyses, estimateAllProvinces, fetchProvinceInputs, isProvinceLayer, layerMetric, provinceScoresFor, type ProvinceInputs, type ProvinceLayer } from "@/lib/provinceScores";
 import { BilgeAdvisor, BilgeBadge } from "@/components/BilgeUi";
 import CostEstimate from "@/components/CostEstimate";
 import Link from "next/link";
@@ -99,6 +100,7 @@ export default function CommandCenter() {
   const [satellite, setSatellite] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [showProvinces, setShowProvinces] = useState(true);
+  const [provinceLayer, setProvinceLayer] = useState<ProvinceLayer>("score");
   const [copied, setCopied] = useState(false);
   const [urlReady, setUrlReady] = useState(false);
   const [provinceInputs, setProvinceInputs] = useState<ProvinceInputs | null>(null);
@@ -304,9 +306,9 @@ export default function CommandCenter() {
   const provinceAnalyses = useMemo(() => (provinceInputs ? buildProvinceAnalyses(provinceInputs) : null), [provinceInputs]);
   const provinceScores = useMemo(() => {
     if (!provinceAnalyses) return null;
-    const overrides = Object.fromEntries(PRESET_CITIES.map((c) => [c.id, views[c.id].scenarios.year.score]));
-    return provinceScoresFor(provinceAnalyses, year, path, overrides);
-  }, [provinceAnalyses, views, year, path]);
+    const overrides = Object.fromEntries(PRESET_CITIES.map((c) => [c.id, views[c.id].scenarios.year]));
+    return provinceScoresFor(provinceAnalyses, year, path, overrides, provinceLayer);
+  }, [provinceAnalyses, views, year, path, provinceLayer]);
 
   const selected = views[selectedId] ?? views[DEFAULT_CITY_ID];
   const liveCount = PRESET_CITIES.filter((c) => analyses[c.id].source === "live" || analyses[c.id].source === "partial").length;
@@ -339,7 +341,7 @@ export default function CommandCenter() {
   );
 
   /* ---------- Paylaşılabilir URL ---------- */
-  // Açılışta: ?city= | ?pt=lat,lon&label= · year · path · budget · view=focus · sat=1 · prov=0 · tab=budget
+  // Açılışta: ?city= | ?pt=lat,lon&label= · year · path · budget · view=focus · sat=1 · prov=0 · layer=heat|flood|drought|coastal · tab=budget
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const y = Number(q.get("year"));
@@ -350,6 +352,8 @@ export default function CommandCenter() {
     if (q.get("budget") && Number.isFinite(b) && b >= BUDGET_MIN_M && b <= BUDGET_MAX_M) setBudgetM(Math.round(b));
     if (q.get("sat") === "1") setSatellite(true);
     if (q.get("prov") === "0") setShowProvinces(false);
+    const lyr = q.get("layer");
+    if (isProvinceLayer(lyr)) setProvinceLayer(lyr);
     if (q.get("tab") === "budget") setTab("budget");
     if (q.get("view") === "focus") setFocusMode(true);
 
@@ -385,10 +389,11 @@ export default function CommandCenter() {
     if (focusMode) q.set("view", "focus");
     if (satellite) q.set("sat", "1");
     if (!showProvinces) q.set("prov", "0");
+    if (provinceLayer !== "score") q.set("layer", provinceLayer);
     if (tab !== "plan") q.set("tab", tab);
     const qs = q.toString();
     window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
-  }, [urlReady, selectedId, analyses, year, path, budgetM, focusMode, satellite, showProvinces, tab]);
+  }, [urlReady, selectedId, analyses, year, path, budgetM, focusMode, satellite, showProvinces, provinceLayer, tab]);
 
   const shareLink = useCallback(async () => {
     const url = window.location.href.replace(/([?&])demo=1&?/, "$1").replace(/[?&]$/, "");
@@ -404,7 +409,7 @@ export default function CommandCenter() {
   const renderDrawer = (key: DrawerKey) => {
     switch (key) {
       case "provinces":
-        return <ProvinceRanking scores={provinceScores} inputs={provinceInputs} onPick={handlePlacePick} />;
+        return <ProvinceRanking scores={provinceScores} layer={provinceLayer} inputs={provinceInputs} onPick={handlePlacePick} />;
       case "xai":
         return (
           <div className="flex flex-col gap-4">
@@ -516,6 +521,10 @@ export default function CommandCenter() {
               </button>
             </div>
           </div>
+          <div className={`flex flex-wrap items-center gap-2 px-4 pb-3 text-[11px] text-slate-400 ${showProvinces ? "" : "hidden"}`}>
+            <span className="font-semibold">Katman</span>
+            <LayerPicker value={provinceLayer} onChange={setProvinceLayer} />
+          </div>
 
           <div className="flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Şehir seçimi">
             {cityList.map((c) => {
@@ -562,6 +571,7 @@ export default function CommandCenter() {
               isDark={isDark}
               satellite={satellite}
               provinceScores={provinceScores}
+              provinceLayer={provinceLayer}
               showProvinces={showProvinces}
             />
             <MapSearch
@@ -589,6 +599,8 @@ export default function CommandCenter() {
                 onShare={shareLink}
                 shared={copied}
                 showProvinces={showProvinces}
+                provinceLayer={provinceLayer}
+                onLayerChange={setProvinceLayer}
                 onToggleProvinces={() => setShowProvinces((v) => !v)}
                 renderDrawer={renderDrawer}
               />
@@ -605,12 +617,19 @@ export default function CommandCenter() {
               )}
             </div>
             <div className={`pointer-events-none absolute bottom-3 left-3 z-[500] rounded-lg border border-slate-700/70 bg-slate-950/90 px-2.5 py-2 text-[10px] text-slate-300 shadow-sm ${focusMode ? "hidden" : ""}`}>
-              <div className="mb-1 font-semibold uppercase tracking-wider text-slate-400">Sur Kalkanı · il skoru</div>
-              {[
-                { c: "#ef4444", l: "< 45 Kritik gedik" },
-                { c: "#f59e0b", l: "45–70 Baskı altında" },
-                { c: "#10b981", l: "> 70 Sur sağlam" },
-              ].map((x) => (
+              <div className="mb-1 font-semibold uppercase tracking-wider text-slate-400">Sur Kalkanı · {provinceLayer === "score" ? "il skoru" : `${layerMetric(provinceLayer)} (yüksek = kötü)`}</div>
+              {(provinceLayer === "score"
+                ? [
+                    { c: "#ef4444", l: "< 45 Kritik gedik" },
+                    { c: "#f59e0b", l: "45–70 Baskı altında" },
+                    { c: "#10b981", l: "> 70 Sur sağlam" },
+                  ]
+                : [
+                    { c: "#ef4444", l: "> 55 Yüksek risk" },
+                    { c: "#f59e0b", l: "30–55 Orta risk" },
+                    { c: "#10b981", l: "< 30 Düşük risk" },
+                  ]
+              ).map((x) => (
                 <div key={x.l} className="flex items-center gap-1.5">
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: x.c }} />
                   {x.l}

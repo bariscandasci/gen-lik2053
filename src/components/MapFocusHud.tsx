@@ -2,7 +2,9 @@
 
 import { Activity, Check, FileText, Gauge, GitCompareArrows, Hourglass, Landmark, Layers, ListOrdered, Minimize2, Crosshair, Pause, Play, Share2, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import LayerPicker from "@/components/LayerPicker";
 import ThemeToggle from "@/components/ThemeToggle";
+import type { ProvinceLayer } from "@/lib/provinceScores";
 import { useYearPlayer } from "@/lib/useYearPlayer";
 import { TODAY_YEAR, YEAR_MAX, YEAR_MIN, eraOf, scoreBand } from "@/lib/climateEngine";
 import type { CityAnalysis, PathKey, ScenarioKey } from "@/lib/types";
@@ -26,6 +28,8 @@ interface Props {
   onShare: () => void;
   shared: boolean;
   showProvinces: boolean;
+  provinceLayer: ProvinceLayer;
+  onLayerChange: (l: ProvinceLayer) => void;
   onToggleProvinces: () => void;
   renderDrawer: (key: DrawerKey) => ReactNode;
 }
@@ -188,13 +192,23 @@ export default function MapFocusHud(p: Props) {
               ))}
             </div>
           </div>
+          <div className={`mt-2 ${p.showProvinces ? "" : "hidden"}`}>
+            <LayerPicker value={p.provinceLayer} onChange={p.onLayerChange} compact />
+          </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
             <Activity className="h-3 w-3" />
-            {[
-              { c: "#ef4444", l: "< 45 kritik" },
-              { c: "#f59e0b", l: "45–70 baskı" },
-              { c: "#10b981", l: "> 70 sağlam" },
-            ].map((x) => (
+            {(p.provinceLayer === "score"
+              ? [
+                  { c: "#ef4444", l: "< 45 kritik" },
+                  { c: "#f59e0b", l: "45–70 baskı" },
+                  { c: "#10b981", l: "> 70 sağlam" },
+                ]
+              : [
+                  { c: "#ef4444", l: "> 55 yüksek risk" },
+                  { c: "#f59e0b", l: "30–55 orta" },
+                  { c: "#10b981", l: "< 30 düşük" },
+                ]
+            ).map((x) => (
               <span key={x.l} className="flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full" style={{ background: x.c }} />
                 {x.l}

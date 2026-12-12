@@ -8,6 +8,7 @@ import { TURKEY_BORDER } from "@/data/turkeyBorder";
 import { TURKEY_PROVINCES } from "@/data/turkeyProvinces";
 import { runSkyZoom, type CameraPhase } from "@/lib/cameraSequence";
 import { RISK_META, scoreBand } from "@/lib/climateEngine";
+import { layerBand, layerMetric, type ProvinceLayer } from "@/lib/provinceScores";
 import { sfxTick, sfxWhoosh } from "@/lib/sfx";
 import type { CityAnalysis, HotspotTarget, ScenarioKey } from "@/lib/types";
 
@@ -41,6 +42,7 @@ interface Props {
   provinceScores?: Record<string, number> | null;
   /** Koroplet katmanı görünür mü. */
   showProvinces?: boolean;
+  provinceLayer?: ProvinceLayer;
 }
 
 /* ------------------------------------------------------------------ */
@@ -167,12 +169,12 @@ function zoneData(lat: number, lon: number, color: string): GeoJSON.FeatureColle
 }
 
 /** Skorlara göre renklendirilmiş il poligonları (koroplet). Skoru olmayan il şeffaf kalır. */
-function provinceData(scores: Record<string, number> | null | undefined): GeoJSON.FeatureCollection {
+function provinceData(scores: Record<string, number> | null | undefined, layer: ProvinceLayer): GeoJSON.FeatureCollection {
   return {
     type: "FeatureCollection",
     features: TURKEY_PROVINCES.features.map((f) => {
       const score = scores?.[f.properties.name];
-      const band = score === undefined ? null : scoreBand(score);
+      const band = score === undefined ? null : layerBand(layer, score);
       return { ...f, properties: { name: f.properties.name, score: score ?? -1, label: band?.label ?? "", color: band?.color ?? "#94a3b8" } };
     }),
   };
@@ -224,7 +226,7 @@ function hotspotElement(h: HotspotTarget) {
 /*  Bileşen                                                            */
 /* ------------------------------------------------------------------ */
 
-export default function DefenseMap({ cities, selectedId, scenario, focus, pendingPoint, hotspots, onSelect, onMapClick, onPhase, isDark, satellite, provinceScores, showProvinces = true }: Props) {
+export default function DefenseMap({ cities, selectedId, scenario, focus, pendingPoint, hotspots, onSelect, onMapClick, onPhase, isDark, satellite, provinceScores, showProvinces = true, provinceLayer = "score" }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<GLMap | null>(null);
   const [ready, setReady] = useState(false);
@@ -251,6 +253,8 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
   const basemapRef = useRef(basemap);
   const scoresRef = useRef(provinceScores);
   const showRef = useRef(showProvinces);
+  const layerRef = useRef(provinceLayer);
+  layerRef.current = provinceLayer;
   scoresRef.current = provinceScores;
   showRef.current = showProvinces;
   basemapRef.current = basemap;
@@ -288,7 +292,7 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
       map.addSource("tr-mask", { type: "geojson", data: MASK_DATA });
       map.addSource("tr-border", { type: "geojson", data: { type: "Feature", properties: {}, geometry: TURKEY_BORDER } });
       map.addLayer({ id: "tr-mask", type: "fill", source: "tr-mask", paint: { "fill-color": m.color, "fill-opacity": m.opacity } });
-      map.addSource("provinces", { type: "geojson", data: provinceData(scoresRef.current) });
+      map.addSource("provinces", { type: "geojson", data: provinceData(scoresRef.current, layerRef.current) });
       map.addLayer({
         id: "prov-fill",
         type: "fill",
@@ -370,8 +374,8 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    map.getSource<GeoJSONSource>("provinces")?.setData(provinceData(provinceScores));
-  }, [ready, provinceScores]);
+    map.getSource<GeoJSONSource>("provinces")?.setData(provinceData(provinceScores, provinceLayer));
+  }, [ready, provinceScores, provinceLayer]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -392,7 +396,7 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
       popup
         .setLngLat(e.lngLat)
         .setHTML(
-          `<div class="text-xs"><div class="font-bold">${escapeHtml(String(f.properties?.name))}</div><div style="color:color-mix(in srgb, ${color} var(--pop-mix), #000)">Dayanıklılık ${score}/100 · ${escapeHtml(String(f.properties?.label))}</div></div>`,
+          `<div class="text-xs"><div class="font-bold">${escapeHtml(String(f.properties?.name))}</div><div style="color:color-mix(in srgb, ${color} var(--pop-mix), #000)">${escapeHtml(layerMetric(layerRef.current))} ${score}/100 · ${escapeHtml(String(f.properties?.label))}</div></div>`,
         )
         .addTo(map);
     };
