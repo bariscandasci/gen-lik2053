@@ -45,7 +45,8 @@ const ESRI_IMAGERY = "https://server.arcgisonline.com/ArcGIS/rest/services/World
 const ESRI_LABELS = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
 const TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 
-const CARTO = (variant: "light_all" | "dark_all") => ["a", "b", "c", "d"].map((n) => `https://${n}.basemaps.cartocdn.com/${variant}/{z}/{x}/{y}@2x.png`);
+// Anahtarsız CARTO altlıkları (alt alan adı yok; MapLibre'de {r} yerine @2x).
+const CARTO = (variant: "light_all" | "dark_all") => [`https://basemaps.cartocdn.com/${variant}/{z}/{x}/{y}@2x.png`];
 const CARTO_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a> · Veri: <a href="https://open-meteo.com">Open-Meteo</a>';
 
 /** Hangi katmanın görüneceği: uydu seçiliyse uydu, değilse temaya uygun (açık/koyu) temiz harita. */
