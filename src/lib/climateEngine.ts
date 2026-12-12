@@ -399,6 +399,34 @@ export function parseClimatology(data: ForecastResponse): Climatology {
   };
 }
 
+/**
+ * Son tam takvim yılının günlük arşivinden göstergeler. Anlık hava ve 37 günlük pencere yerine yılın tamamı
+ * kullanıldığından sonuç, aynı takvim yılında herkes ve her saat için aynıdır (il koroplet haritası bunu kullanır).
+ */
+export function parseAnnualIndicators(data: ForecastResponse): { indicators: Omit<ClimateIndicators, "elevation">; modelElevation?: number } {
+  const tmax = nums(data.daily?.temperature_2m_max);
+  const precip = nums(data.daily?.precipitation_sum);
+  const et0 = nums(data.daily?.et0_fao_evapotranspiration);
+  if (tmax.length < 300) throw new Error("Arşiv verisi eksik");
+  return {
+    modelElevation: data.elevation,
+    indicators: {
+      currentTemp: round1(mean(tmax)),
+      currentHumidity: 60,
+      currentWind: 0,
+      meanTmax: round1(mean(tmax)),
+      peakTmax: round1(Math.max(...tmax)),
+      hotDays: tmax.filter((t) => t >= 30).length,
+      windowDays: tmax.length,
+      totalPrecip: round1(sum(precip)),
+      maxDailyPrecip: round1(precip.length ? Math.max(...precip) : 0),
+      heavyRainDays: precip.filter((p) => p >= 20).length,
+      et0Total: round1(sum(et0)),
+      maxWind: 0,
+    },
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /*  Alt risk formülleri (0–100, yüksek = kötü)                         */
 /* ------------------------------------------------------------------ */
