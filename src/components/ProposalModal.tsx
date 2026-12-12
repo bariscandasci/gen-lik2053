@@ -1,8 +1,9 @@
 "use client";
 
-import { Check, Copy, FileText, Printer, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Check, Copy, FileText, Loader2, Printer, Sparkles, Square, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { buildExecutiveSummaryPrompt, tidyModelText } from "@/lib/bilgePrompt";
 import { RISK_META, scoreBand } from "@/lib/climateEngine";
 import type { CityAnalysis, CityHistory, GreenAIStats, TimelineSummary } from "@/lib/types";
 
@@ -24,7 +25,18 @@ function referenceNo(a: CityAnalysis) {
   return `SH2053-${code}-${a.finance.budgetM}M`;
 }
 
-function buildPlainText(a: CityAnalysis, history: CityHistory, s: TimelineSummary, green: GreenAIStats, per: GreenAIStats, date: string) {
+type BilgeStatus = "checking" | "ready" | "loading" | "offline" | "not-configured";
+type BilgePhase = "idle" | "writing" | "done" | "error";
+
+function buildPlainText(
+  a: CityAnalysis,
+  history: CityHistory,
+  s: TimelineSummary,
+  green: GreenAIStats,
+  per: GreenAIStats,
+  date: string,
+  aiSummary?: string,
+) {
   const f = a.finance;
   const s0 = a.scenarios["2026"].score;
   const sc = a.scenarios["2053-crisis"].score;
@@ -37,6 +49,7 @@ function buildPlainText(a: CityAnalysis, history: CityHistory, s: TimelineSummar
     `Talep edilen fon: ${f.budgetM} milyon $`,
     "",
     "1. YÖNETİCİ ÖZETİ",
+    ...(aiSummary ? [aiSummary, "(Bilge-9B · TÜBİTAK BİLGEM, yerelde üretilmiş YZ taslağı)", ""] : []),
     `${a.name} için 2026 Dayanıklılık Skoru ${s0}/100 (${scoreBand(s0).label}). Önlem alınmazsa 2053 skoru ${sc}; ${f.budgetM} M$'lık COP31 uyum paketi ve Net Sıfır yolu ile ${sr}. Önlenen hasar ${n(f.avoidedDamageM)} M$ (1$ = ${n(f.roi, 1)}$ koruma).`,
     "",
     "2. MEVCUT RİSK PROFİLİ (2026)",
@@ -94,6 +107,95 @@ export default function ProposalModal({ analysis: a, history, summary, green, pe
   const sc = a.scenarios["2053-crisis"].score;
   const sr = a.scenarios["2053-resilient"].score;
 
+  const [bilgeStatus, setBilgeStatus] = useState<BilgeStatus>("checking");
+  const [bilgePhase, setBilgePhase] = useState<BilgePhase>("idle");
+  const [bilgeText, setBilgeText] = useState("");
+  const [bilgeError, setBilgeError] = useState("");
+  const [elapsed, setElapsed] = useState(0);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const check = async () => {
+      let next: BilgeStatus = "offline";
+      try {
+        const res = await fetch("/api/bilge", { cache: "no-store" });
+        const body = await res.json();
+        next = body.status === "ready" ? "ready" : body.status === "loading" ? "loading" : body.status === "not-configured" ? "not-configured" : "offline";
+      } catch {
+        next = "offline";
+      }
+      if (cancelled) return;
+      setBilgeStatus(next);
+      if (next === "offline" || next === "loading") timer = setTimeout(check, 15_000);
+    };
+    check();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, []);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  useEffect(() => {
+    if (bilgePhase !== "writing") return;
+    const t0 = Date.now();
+    setElapsed(0);
+    const id = setInterval(() => setElapsed(Math.round((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [bilgePhase]);
+
+  const writeWithBilge = useCallback(async () => {
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setBilgeText("");
+    setBilgeError("");
+    setBilgePhase("writing");
+    try {
+      const res = await fetch("/api/bilge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: buildExecutiveSummaryPrompt(a, history, summary),
+          max_tokens: 320,
+          temperature: 0.4,
+          repetition_penalty: 1.15,
+          stream: true,
+        }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok || !res.body) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error ?? `Bilge ${res.status} döndürdü`);
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let raw = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        raw += decoder.decode(value, { stream: true });
+        setBilgeText(tidyModelText(raw));
+      }
+      if (!tidyModelText(raw)) throw new Error("Bilge boş yanıt döndürdü");
+      setBilgePhase("done");
+    } catch (e) {
+      if (ctrl.signal.aborted) {
+        setBilgePhase((p) => (p === "writing" ? "idle" : p));
+        return;
+      }
+      setBilgeError(e instanceof Error ? e.message : "Bilge'ye ulaşılamadı");
+      setBilgePhase("error");
+    } finally {
+      if (abortRef.current === ctrl) abortRef.current = null;
+    }
+  }, [a, history, summary]);
+
+  const stopBilge = () => abortRef.current?.abort();
+
   useEffect(() => {
     setMounted(true);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -107,7 +209,7 @@ export default function ProposalModal({ analysis: a, history, summary, green, pe
   }, [onClose]);
 
   const copy = async () => {
-    const text = buildPlainText(a, history, summary, green, perAnalysis, date);
+    const text = buildPlainText(a, history, summary, green, perAnalysis, date, bilgePhase === "done" || bilgePhase === "idle" ? bilgeText || undefined : undefined);
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -185,6 +287,17 @@ export default function ProposalModal({ analysis: a, history, summary, green, pe
 
         <div className="mt-4 space-y-4 text-sm text-slate-300">
           <Section no={1} title="Yönetici Özeti">
+            {bilgeStatus !== "not-configured" && (
+              <BilgePanel
+                status={bilgeStatus}
+                phase={bilgePhase}
+                text={bilgeText}
+                error={bilgeError}
+                elapsed={elapsed}
+                onWrite={writeWithBilge}
+                onStop={stopBilge}
+              />
+            )}
             <p className="leading-relaxed">
               {a.name} bugün <b className="text-white">{s0}/100</b> dayanıklılık skoruyla &quot;{scoreBand(s0).label}&quot; bandındadır. Önlem alınmazsa (SSP5-8.5) skor
               2053&apos;te <b className="text-red-300">{sc}</b> seviyesine düşer. Talep edilen <b className="text-white">{f.budgetM} milyon $</b>&apos;lık COP31 uyum paketi Net Sıfır
@@ -325,5 +438,92 @@ export default function ProposalModal({ analysis: a, history, summary, green, pe
       </article>
     </div>,
     document.body,
+  );
+}
+
+function BilgePanel({
+  status,
+  phase,
+  text,
+  error,
+  elapsed,
+  onWrite,
+  onStop,
+}: {
+  status: BilgeStatus;
+  phase: BilgePhase;
+  text: string;
+  error: string;
+  elapsed: number;
+  onWrite: () => void;
+  onStop: () => void;
+}) {
+  const writing = phase === "writing";
+  const statusLabel: Record<BilgeStatus, string> = {
+    checking: "kontrol ediliyor",
+    ready: "hazır",
+    loading: "model yükleniyor",
+    offline: "çevrimdışı",
+    "not-configured": "",
+  };
+  const dot = status === "ready" ? "bg-emerald-400" : status === "offline" ? "bg-red-400" : "bg-amber-400";
+
+  return (
+    <div className={`mb-3 ${text ? "" : "no-print"}`}>
+      <div className="no-print flex flex-wrap items-center gap-2">
+        {writing ? (
+          <button
+            onClick={onStop}
+            className="flex items-center gap-1.5 rounded-lg border border-red-400/50 bg-red-400/10 px-3 py-1.5 text-xs font-semibold text-red-200 hover:bg-red-400/20"
+          >
+            <Square className="h-3 w-3 fill-current" /> Durdur
+          </button>
+        ) : (
+          <button
+            onClick={onWrite}
+            disabled={status !== "ready"}
+            title={status === "offline" ? "Bilgisayarınızda python server.py çalışmıyor" : undefined}
+            className="flex items-center gap-1.5 rounded-lg border border-sky-400/50 bg-sky-400/10 px-3 py-1.5 text-xs font-semibold text-sky-100 hover:bg-sky-400/20 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {status === "offline" ? "Bilge çevrimdışı" : text && phase !== "error" ? "Bilge ile yeniden yaz" : "Bilge ile Yönetici Özeti Yaz"}
+          </button>
+        )}
+        <span className="flex items-center gap-1.5 text-[11px] text-slate-400">
+          <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+          Bilge-9B (TÜBİTAK BİLGEM, yerel) · {statusLabel[status]}
+        </span>
+        {writing && (
+          <span className="flex items-center gap-1 font-mono text-[11px] text-sky-200">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            {text ? "yazıyor" : "düşünüyor"} · {elapsed} sn
+          </span>
+        )}
+      </div>
+      {writing && !text && (
+        <p className="no-print mt-1.5 text-[11px] text-slate-500">
+          Model kısmen CPU&apos;da çalıştığı için ilk kelimeler bir-iki dakika sürebilir; metin geldikçe burada belirecek.
+        </p>
+      )}
+      {phase === "error" && <p className="no-print mt-1.5 text-xs text-red-300">{error}</p>}
+      {text && (
+        <div className="mt-2 rounded-xl border border-sky-400/40 bg-sky-400/5 px-4 py-3">
+          <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+            <Sparkles className="h-3 w-3" /> Bilge-9B yönetici özeti · yerelde üretildi
+          </div>
+          <div className="space-y-2 leading-relaxed text-slate-100" aria-live="polite">
+            {text.split(/\n{2,}/).map((para, i, all) => (
+              <p key={i}>
+                {para}
+                {writing && i === all.length - 1 && <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-sky-300 align-middle" />}
+              </p>
+            ))}
+          </div>
+          <p className="mt-2 text-[10px] text-slate-500">
+            {phase === "idle" ? "Yarıda durduruldu. " : ""}YZ taslağıdır; rakamları aşağıdaki motor çıktılarıyla karşılaştırarak kullanın.
+          </p>
+        </div>
+      )}
+    </div>
   );
 }

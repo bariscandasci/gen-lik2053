@@ -114,7 +114,11 @@ C:\Users\<kullanıcı>\Desktop\Bilge-9B-base\.venv\Scripts\python.exe C:\Users\<
 Next.js tarafında `/api/bilge` rotası anahtarı tarayıcıya göstermeden yerel sunucuya bağlanır:
 
 - `GET /api/bilge`: sunucu durumu (`ready`, `offline`, `not-configured`).
-- `POST /api/bilge`: `{"messages":[{"role":"user","content":"..."}],"max_tokens":400}` gövdesiyle sohbet isteği. Yanıt `{content, finishReason, usage}` biçimindedir.
+- `POST /api/bilge`: `{"messages":[{"role":"user","content":"..."}],"max_tokens":400}` gövdesiyle sohbet isteği. Yanıt `{content, finishReason, usage}` biçimindedir. Gövdeye `"stream": true` eklenirse yanıt, model ürettikçe gelen düz metin akışıdır (`text/plain`). Tarayıcı isteği iptal ederse sunucu üretimi durdurur.
+
+**Uygulamada kullanımı:** COP31 Uyum Fonu Teklif Özeti penceresinde, Bilge çalışıyorsa **"Bilge ile Yönetici Özeti Yaz"** düğmesi görünür. Motorun hesapladığı rakamlar (skorlar, en yüksek riskler, bütçe kalemleri, ROI, mikro bölgeler, 600 yıllık trend) hazır bir istemle Bilge'ye verilir (`src/lib/bilgePrompt.ts`). Bilge bunlardan iki paragraflık resmî bir Türkçe yönetici özeti yazar. Metin geldikçe ekranda belirir, istenirse durdurulabilir; tamamlanan metin panoya kopyalanan ve yazdırılan teklife eklenir. Bilge kapalıysa düğme "Bilge çevrimdışı" olarak pasifleşir. `BILGEM_AI_API_URL` tanımlı değilse (ör. Vercel) bölüm hiç görünmez.
+
+`server.py` güncellendiğinde yeni sürümü model klasörüne kopyalamak için kurulumu atlayarak betiği yeniden çalıştırın: `powershell -ExecutionPolicy Bypass -File .\local-ai\bilge-9b\setup-windows.ps1 -SkipInstall`.
 
 `.env.local` değiştiğinde `npm run dev` yeniden başlatılmalıdır.
 
