@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Crosshair, FileText, Globe2, Landmark, Layers, Loader2, Maximize2, MapPin, MousePointerClick, RefreshCw, Satellite, ShieldCheck, Target, Wifi, WifiOff } from "lucide-react";
+import { Crosshair, FileText, Globe2, Landmark, Check, Layers, Loader2, Maximize2, MapPin, MousePointerClick, RefreshCw, Satellite, Share2, ShieldCheck, Target, Wifi, WifiOff } from "lucide-react";
 import Header from "@/components/Header";
 import ResilienceScorePanel from "@/components/ResilienceScorePanel";
 import DefensePlanCard from "@/components/DefensePlanCard";
@@ -25,9 +25,12 @@ import type { CameraPhase } from "@/lib/cameraSequence";
 import { DEFAULT_CITY_ID, DEFAULT_COMPARE, PRESET_BY_ID, PRESET_CITIES } from "@/data/presetCities";
 import { loadCachedAnalyses, saveCachedAnalyses } from "@/lib/cache";
 import {
+  BUDGET_MAX_M,
+  BUDGET_MIN_M,
   DEFAULT_BUDGET_M,
   TODAY_YEAR,
   YEAR_MAX,
+  YEAR_MIN,
   analyzeLocation,
   analyzePresetOffline,
   greenAISavings,
@@ -96,6 +99,8 @@ export default function CommandCenter() {
   const [satellite, setSatellite] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [showProvinces, setShowProvinces] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const [urlReady, setUrlReady] = useState(false);
   const [provinceInputs, setProvinceInputs] = useState<ProvinceInputs | null>(null);
   const [tab, setTab] = useState<"plan" | "budget">("plan");
   const { isDark } = useTheme();
@@ -333,6 +338,69 @@ export default function CommandCenter() {
     [selected, history, observedSeries],
   );
 
+  /* ---------- Paylaşılabilir URL ---------- */
+  // Açılışta: ?city= | ?pt=lat,lon&label= · year · path · budget · view=focus · sat=1 · prov=0 · tab=budget
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const y = Number(q.get("year"));
+    if (q.get("year") && Number.isFinite(y) && y >= YEAR_MIN && y <= YEAR_MAX) setYear(Math.round(y));
+    const pth = q.get("path");
+    if (pth === "crisis" || pth === "resilient") setPath(pth);
+    const b = Number(q.get("budget"));
+    if (q.get("budget") && Number.isFinite(b) && b >= BUDGET_MIN_M && b <= BUDGET_MAX_M) setBudgetM(Math.round(b));
+    if (q.get("sat") === "1") setSatellite(true);
+    if (q.get("prov") === "0") setShowProvinces(false);
+    if (q.get("tab") === "budget") setTab("budget");
+    if (q.get("view") === "focus") setFocusMode(true);
+
+    const city = q.get("city");
+    const pt = q.get("pt")?.split(",").map(Number);
+    if (city && PRESET_BY_ID[city]) {
+      setSelectedId(city);
+      const c = PRESET_BY_ID[city];
+      flyTo(c.lat, c.lon, 7, { dive: false });
+    } else if (pt && pt.length === 2 && pt.every(Number.isFinite) && Math.abs(pt[0]) <= 90 && Math.abs(pt[1]) <= 180) {
+      flyTo(pt[0], pt[1], 10, { dive: false });
+      void analyzePoint(pt[0], pt[1], { label: q.get("label") ?? undefined, dive: false });
+    }
+    // Durum güncellemeleri uygulandıktan sonraki render'da yazmaya başlanır (aksi hâlde varsayılanlar adresi ezer).
+    setUrlReady(true);
+    // Yalnızca ilk açılışta çalışır.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Durum değişince adres çubuğunu günceller (geçmişe yeni kayıt eklemez).
+  useEffect(() => {
+    if (!urlReady) return;
+    const q = new URLSearchParams();
+    if (new URLSearchParams(window.location.search).get("demo") === "1") q.set("demo", "1");
+    if (selectedId === CUSTOM_ID && analyses[CUSTOM_ID]) {
+      const c = analyses[CUSTOM_ID];
+      q.set("pt", `${c.lat.toFixed(4)},${c.lon.toFixed(4)}`);
+      if (c.label) q.set("label", c.label);
+    } else if (selectedId !== DEFAULT_CITY_ID && PRESET_BY_ID[selectedId]) q.set("city", selectedId);
+    if (year !== TODAY_YEAR) q.set("year", String(year));
+    if (path !== "crisis") q.set("path", path);
+    if (budgetM !== DEFAULT_BUDGET_M) q.set("budget", String(budgetM));
+    if (focusMode) q.set("view", "focus");
+    if (satellite) q.set("sat", "1");
+    if (!showProvinces) q.set("prov", "0");
+    if (tab !== "plan") q.set("tab", tab);
+    const qs = q.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+  }, [urlReady, selectedId, analyses, year, path, budgetM, focusMode, satellite, showProvinces, tab]);
+
+  const shareLink = useCallback(async () => {
+    const url = window.location.href.replace(/([?&])demo=1&?/, "$1").replace(/[?&]$/, "");
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      window.prompt("Bağlantıyı kopyalayın:", url);
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }, []);
+
   const renderDrawer = (key: DrawerKey) => {
     switch (key) {
       case "provinces":
@@ -393,6 +461,13 @@ export default function CommandCenter() {
                 title="Haritaya odaklan: tam ekran harita, üstünde şeffaf kontrol paneli"
               >
                 <Maximize2 className="h-3 w-3" /> Odak
+              </button>
+              <button
+                onClick={shareLink}
+                className="flex items-center gap-1 rounded-md border border-slate-800 px-2 py-1 transition hover:border-slate-600 hover:text-white"
+                title="Seçili şehir, yıl, senaryo ve bütçeyi içeren bağlantıyı kopyala"
+              >
+                {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Share2 className="h-3 w-3" />} {copied ? "Kopyalandı" : "Paylaş"}
               </button>
               <button
                 onClick={() => setShowProvinces((v) => !v)}
@@ -494,7 +569,7 @@ export default function CommandCenter() {
               busy={Boolean(loading[CUSTOM_ID])}
               onPickCity={handleSelect}
               onPickPlace={handlePlacePick}
-              className={focusMode ? "right-[7.5rem] top-3" : "right-3 top-3"}
+              className={focusMode ? "right-[14.5rem] top-3" : "right-3 top-3"}
             />
             {focusMode && (
               <MapFocusHud
@@ -511,6 +586,8 @@ export default function CommandCenter() {
                 onSelect={handleSelect}
                 onProposal={() => setShowProposal(true)}
                 onExit={() => setFocusMode(false)}
+                onShare={shareLink}
+                shared={copied}
                 showProvinces={showProvinces}
                 onToggleProvinces={() => setShowProvinces((v) => !v)}
                 renderDrawer={renderDrawer}
