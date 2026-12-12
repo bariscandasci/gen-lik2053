@@ -496,6 +496,8 @@ FMO değerleri, uyum yatırımları için literatürdeki aralıklarla (erken uya
 
 Plandaki **Tahmini hesap özeti** ayrı bir hesaptır. Kartta görünen COP31 fon payı, kaydırıcıdaki fonun eyleme düşen dilimidir; şehrin fiziksel ihtiyacını fiyatlamaz. Tahmini tutar = kapsam × birim fiyat × maliyet endeksi. Kapsam, mikro bölge kaydındaki km², km, m³, ağaç sayısı veya şehir nüfusundan okunur. Kayıtta sayı yoksa geçirimsizlik, ekstrem yağış, ısı adası, su stresi ve kıyı maruziyeti, İstanbul'daki kayıtlı örneklere (Ayamama 40 km², Tarihi Yarımada 12 bin ağaç, Haliç yaklaşık 7 km) oranlanır. Birim fiyatlar `src/lib/costModel.ts` içindedir.
 
+Her kartın altında **keşif dökümü** vardır. COP31 fon payı iş kalemlerine bölünür ve her kalem miktar × birim fiyat olarak yazılır. Toplam, fon payına eşittir. Sünger şehirde miktarlar 22 M$/km² referansının altı işe ayrılmasından gelir. Diğer önlemlerde paylar ekip varsayımıdır. Bütçe kaydırıcısı değişince adetler de değişir.
+
 **Canlı çıktılar:**
 
 - **2053'e kadar önlenen hasar** ve **ROI** (`1$ = önlenen_hasar / bütçe $`)

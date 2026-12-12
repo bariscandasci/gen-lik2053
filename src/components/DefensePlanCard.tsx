@@ -3,7 +3,7 @@
 import { BellRing, Calculator, Castle, CheckCircle2, Download, Droplets, Globe2, Landmark, Leaf, Sparkles, Sprout, Waves, Zap } from "lucide-react";
 import { useMemo } from "react";
 import { GREEN_AI, RISK_META, greenAISavings } from "@/lib/climateEngine";
-import { estimateCosts } from "@/lib/costModel";
+import { estimateCosts, workBreakdown } from "@/lib/costModel";
 import type { CostLine } from "@/lib/costModel";
 import { downloadPlanJson } from "@/lib/planExport";
 import { PRESET_BY_ID } from "@/data/presetCities";
@@ -34,8 +34,51 @@ const ACTION_ICONS: Record<string, typeof Sprout> = {
 };
 
 const money = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: v < 10 ? 1 : 0 });
+const fmtM = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: v < 10 ? 2 : 1 });
+const fmtQty = (v: number, unit: string) => {
+  const digits = unit === "km" || unit.endsWith("-yıl") ? (v < 10 ? 2 : 1) : v >= 100 ? 0 : 1;
+  return v.toLocaleString("tr-TR", { maximumFractionDigits: digits });
+};
+const fmtUsd = (v: number) => `${v.toLocaleString("tr-TR", { maximumFractionDigits: v >= 100 ? 0 : 2 })} $`;
 
-function ActionItem({ action, index, applied, cost }: { action: DefenseAction; index: number; applied: boolean; cost?: CostLine }) {
+function WorkList({ actionId, amountM, costIndex }: { actionId: string; amountM: number; costIndex: number }) {
+  const bill = workBreakdown(actionId, amountM, costIndex);
+  if (!bill) return null;
+  return (
+    <div className="mt-2 rounded-lg border border-slate-700/70 bg-slate-950/40 px-2.5 py-2">
+      <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Keşif dökümü · fonun karşılığı</div>
+      <ul className="mt-1.5 space-y-2">
+        {bill.lines.map((l) => (
+          <li key={l.name}>
+            <div className="flex items-baseline justify-between gap-2 text-[11px]">
+              <span className="font-semibold text-slate-100">{l.name}</span>
+              <span className="shrink-0 font-mono text-amber-200">{fmtM(l.amountM)} M$</span>
+            </div>
+            <p className="text-[10px] leading-snug text-slate-400">{l.spec}</p>
+            <p className="font-mono text-[10px] text-slate-500">
+              {fmtQty(l.quantity, l.unit)} {l.unit} × {fmtUsd(l.unitUsd)}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1.5 text-[10px] leading-snug text-slate-500">{bill.basis}</p>
+    </div>
+  );
+}
+
+function ActionItem({
+  action,
+  index,
+  applied,
+  cost,
+  costIndex,
+}: {
+  action: DefenseAction;
+  index: number;
+  applied: boolean;
+  cost?: CostLine;
+  costIndex: number;
+}) {
   const Icon = ACTION_ICONS[action.id] ?? Sparkles;
   return (
     <li
@@ -83,6 +126,7 @@ function ActionItem({ action, index, applied, cost }: { action: DefenseAction; i
             </div>
           )}
           <p className="mt-1.5 text-xs leading-relaxed text-slate-300">{action.description}</p>
+          <WorkList actionId={action.id} amountM={action.amountM} costIndex={costIndex} />
           <p className="mt-1.5 flex items-start gap-1 text-[11px] italic text-amber-200/70">
             <Landmark className="mt-0.5 h-3 w-3 shrink-0" />
             Tarihsel ilham: {action.historicInspiration}
@@ -167,7 +211,7 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
 
       <ol className="mt-3 space-y-2.5">
         {plan.actions.map((a, i) => (
-          <ActionItem key={a.id} action={a} index={i} applied={applied} cost={byAction[a.id]} />
+          <ActionItem key={a.id} action={a} index={i} applied={applied} cost={byAction[a.id]} costIndex={analysis.costIndex} />
         ))}
       </ol>
 
