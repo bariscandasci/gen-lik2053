@@ -137,16 +137,50 @@ export const QUICK_QUESTIONS = [
   "COP31 jürisini ikna edecek en güçlü üç argüman nedir?",
 ];
 
-/** Serbest soru-cevap: şehir verisi + soru, "CEVAP:" ile açılan tamamlama şablonu. */
+/** Base model üretimi bu dizilerden birini görünce durur (kendi kendine yeni soru üretmesin). */
+export const QA_STOP = ["\nSoru:", "\nSORU:", "\nKullanıcı:", "###"];
+export const QA_REPETITION_PENALTY = 1.18;
+
+const QA_FEWSHOT =
+  "Aşağıda Bilge adlı Türkçe yapay zekâ asistanı ile kullanıcı arasındaki soru-cevap kayıtları yer alır. " +
+  "Bilge her soruya doğrudan, net ve kısa (2–4 cümle) yanıt verir; soruyu tekrar etmez, yeni soru üretmez.\n\n" +
+  "Soru: Fotosentez nedir?\n" +
+  "Cevap: Fotosentez, bitkilerin güneş ışığı, su ve karbondioksiti kullanarak besin (glikoz) ve oksijen üretmesidir. " +
+  "Bu süreç hem bitkilerin enerji kaynağıdır hem de atmosferdeki oksijenin ana kaynağıdır.\n\n" +
+  "Soru: Kıyı kenti için sel ve deniz seviyesi artışına karşı ilk adım ne olmalı?\n" +
+  "Cevap: Önce en riskli mahalleleri belirleyen bir taşkın ve kıyı risk haritası çıkarılmalı. Ardından düşük maliyetli doğa temelli " +
+  "önlemlere (geçirgen yüzeyler, sulak alan ve kıyı bitki kuşağı) öncelik verilmeli, erken uyarı sistemi bunlarla birlikte kurulmalı.\n\n";
+
+/**
+ * Serbest soru-cevap: base model için "few-shot" tamamlama şablonu.
+ * İki örnek + yardımcı şehir bağlamı + `Soru: …\nCevap:`. Tek mesajdır; sunucuya `raw` ile gider (rol etiketi eklenmez).
+ */
 export function buildQaPrompt(a: CityAnalysis, history: CityHistory, question: string) {
-  const user =
-    "Aşağıdaki şehir verilerine dayanarak soruyu 3–5 cümleyle, somut ve resmî bir Türkçe ile yanıtla. Veride olmayan rakam uydurma.\n\n" +
-    `=== VERİLER ===\n${cityFacts(a, history).map((x) => `- ${x}`).join("\n")}\n\n` +
-    `=== STRATEJİ DANIŞMANLIĞI ===\nSORU: ${question.trim()}\nCEVAP:`;
-  return [
-    { role: "system" as const, content: BILGE_SYSTEM },
-    { role: "user" as const, content: user },
-  ];
+  const facts = cityFacts(a, history).filter((x) => !x.startsWith("Tarihsel"));
+  const q = question.trim().replace(/\s+/g, " ");
+  const content =
+    QA_FEWSHOT +
+    `[Yardımcı bağlam — yalnızca soru ${a.name} ya da iklim stratejisiyle ilgiliyse kullan; genel sorularda yok say]\n` +
+    `${facts.map((x) => `- ${x}`).join("\n")}\n\n` +
+    `Soru: ${q}\nCevap:`;
+  return [{ role: "user" as const, content }];
+}
+
+/** Base model çıktısını sohbet cevabına çevirir: yeni soru/rol etiketinde keser, soru yankısını ve tekrar eden cümleleri atar. */
+export function cleanAnswer(raw: string, question = "") {
+  let text = raw.split(/\n\s*(?:Soru|SORU|Kullanıcı|Asistan)\s*:|###|\[SON\]/)[0];
+  text = tidyModelText(text);
+  const q = question.trim().replace(/\s+/g, " ");
+  if (q && text.toLowerCase().startsWith(q.toLowerCase())) text = text.slice(q.length).replace(/^[\s?:.\-–]+/, "");
+  const seen = new Set<string>();
+  const sentences = text.match(/[^.!?\n]+[.!?]*\s*/g) ?? [text];
+  text = sentences.filter((s) => {
+    const k = s.trim().toLowerCase();
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  }).join("").trim();
+  return text;
 }
 
 // ───────────────────────── Maliyet gerekçesi ─────────────────────────

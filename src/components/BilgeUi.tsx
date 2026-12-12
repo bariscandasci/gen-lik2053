@@ -2,7 +2,7 @@
 
 import { Bot, Cpu, Loader2, Send, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BILGE_STOP, QUICK_QUESTIONS, buildQaPrompt, buildStrategyPrompt, parseStrategy, tidyModelText } from "@/lib/bilgePrompt";
+import { BILGE_STOP, QA_REPETITION_PENALTY, QA_STOP, QUICK_QUESTIONS, buildQaPrompt, buildStrategyPrompt, cleanAnswer, parseStrategy } from "@/lib/bilgePrompt";
 import type { StrategyParts } from "@/lib/bilgePrompt";
 import { BILGE_ENGINE_LABEL, askBilge, bilgeKey, readBilgeCache, useBilgeJob } from "@/lib/bilgeClient";
 import { RISK_META } from "@/lib/climateEngine";
@@ -105,6 +105,8 @@ export function BilgeStatusLine({ view }: { view: StrategyView }) {
 
 /** Bilge-9B yoksa devreye giren kural tabanlı yanıt: yalnızca motorun kendi rakamlarını kullanır. */
 function ruleAnswer(a: CityAnalysis, q: string): string {
+  const onTopic = new RegExp(`iklim|risk|bütçe|plan|sel|sıcak|kuraklık|kıyı|maliyet|cop|skor|2053|eylem|jüri|argüman|tehdit|su|${a.name.toLowerCase()}`).test(q.toLowerCase());
+  if (!onTopic) return "Bilge-9B şu an yanıt veremiyor; kural tabanlı yedek motor yalnızca şehir ve iklim stratejisi sorularını yanıtlayabilir. Yerel Bilge sunucusunu kontrol edip tekrar deneyin.";
   const f = a.finance;
   const now = a.scenarios["2026"];
   const crisis = a.scenarios["2053-crisis"].score;
@@ -153,13 +155,15 @@ export function BilgeAdvisor({ analysis, history, offline }: { analysis: CityAna
     let item: QA;
     try {
       // Demo Modu: yalnızca önbellekteki yanıt kullanılır, ağ çağrısı yapılmaz.
-      if (offline && !readBilgeCache(bilgeKey("qa", analysis, q))) throw new Error("demo");
-      const r = await askBilge(bilgeKey("qa", analysis, q), buildQaPrompt(analysis, history, q), {
+      if (offline && !readBilgeCache(bilgeKey("qa2", analysis, q))) throw new Error("demo");
+      const r = await askBilge(bilgeKey("qa2", analysis, q), buildQaPrompt(analysis, history, q), {
         maxTokens: 300,
         temperature: 0.5,
-        stop: ["SORU:", "\n###", "\n=== "],
+        stop: QA_STOP,
+        repetitionPenalty: QA_REPETITION_PENALTY,
+        raw: true,
         signal: ctrl.signal,
-        clean: tidyModelText,
+        clean: (raw) => cleanAnswer(raw, q),
       });
       item = { id, city, q, a: r.text, source: "bilge", cached: r.cached, ms: r.ms };
     } catch {
@@ -180,7 +184,7 @@ export function BilgeAdvisor({ analysis, history, offline }: { analysis: CityAna
         <BilgeBadge />
       </div>
       <p className="mt-1 text-[11px] text-slate-400">
-        {analysis.name} · {analysis.finance.budgetM} M$ bağlamında soru sor; yanıtı yerel Bilge-9B üretir.
+        {analysis.name} · {analysis.finance.budgetM} M$ bağlamında veya genel konularda istediğin her soruyu sor; yanıtı yerel Bilge-9B üretir.
       </p>
 
       <div className="mt-2.5 flex flex-wrap gap-1.5">

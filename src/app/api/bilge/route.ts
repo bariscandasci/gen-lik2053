@@ -94,14 +94,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `messages: 1–${MAX_MESSAGES} mesaj, rol system/user/assistant, toplam en fazla ${MAX_CHARS} karakter` }, { status: 400 });
   }
 
-  const stop = Array.isArray(payload.stop) ? payload.stop.filter((x): x is string => typeof x === "string").slice(0, 4) : undefined;
+  const stop = Array.isArray(payload.stop) ? payload.stop.filter((x): x is string => typeof x === "string" && x.length > 0).slice(0, 8) : undefined;
+  // raw: few-shot tamamlama istemi; sunucu rol etiketi (### Kullanıcı:) eklemeden metni olduğu gibi devam ettirir.
+  const raw = payload.raw === true;
   const upstreamBody = {
     model: cfg.model,
     messages,
     ...(stop?.length ? { stop } : {}),
+    ...(raw ? { raw: true } : {}),
     max_tokens: Math.round(clampNum(payload.max_tokens, 1, 1024, 400)),
     temperature: clampNum(payload.temperature, 0, 1.5, 0.6),
-    ...(typeof payload.repetition_penalty === "number" ? { repetition_penalty: clampNum(payload.repetition_penalty, 1, 2, 1.1) } : {}),
+    ...(typeof payload.repetition_penalty === "number" ? { repetition_penalty: clampNum(payload.repetition_penalty, 1, 2, 1.18) } : {}),
   };
   const headers = { "Content-Type": "application/json", ...(cfg.key ? { Authorization: `Bearer ${cfg.key}` } : {}) };
 
@@ -125,10 +128,20 @@ export async function POST(req: Request) {
     if (!res.ok || !data) {
       return NextResponse.json({ error: data?.detail ?? `Bilge-9B sunucusu ${res.status} döndürdü` }, { status: 502 });
     }
+    // Sunucu eski sürümse durdurma dizilerini uygulamamış olabilir: yanıtı burada da kırp.
+    let content: string = data.choices?.[0]?.message?.content ?? "";
+    let finishReason: string | null = data.choices?.[0]?.finish_reason ?? null;
+    for (const s of stop ?? []) {
+      const i = content.indexOf(s);
+      if (i !== -1) {
+        content = content.slice(0, i);
+        finishReason = "stop";
+      }
+    }
     const result = {
       model: cfg.model,
-      content: data.choices?.[0]?.message?.content ?? "",
-      finishReason: data.choices?.[0]?.finish_reason ?? null,
+      content,
+      finishReason,
       usage: data.usage ?? null,
     };
     if (cacheKey && result.content.trim()) cacheSet(cacheKey, result);

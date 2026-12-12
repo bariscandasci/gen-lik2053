@@ -56,6 +56,8 @@ OFFLOAD_DIR = BASE_DIR / "offload"
 # Base (talimat ayarı yapılmamış) model için sohbet şablonu yoksa kullanılan biçim.
 ROLE_LABELS = {"system": "Sistem", "user": "Kullanıcı", "assistant": "Asistan"}
 TURN_STOP = "\n### Kullanıcı:"
+# `raw` (few-shot tamamlama) kipinde base modelin kendi kendine yeni soru üretmesini engelleyen varsayılan durdurma dizileri.
+RAW_STOPS = ["\nSoru:", "\nSORU:", "\nKullanıcı:", "###"]
 
 state: dict = {"model": None, "tokenizer": None, "device": None, "loaded_at": None, "load_seconds": None}
 generate_lock = threading.Lock()
@@ -224,9 +226,11 @@ class ChatRequest(BaseModel):
     temperature: float = Field(default=0.7, ge=0.0, le=2.0)
     top_p: float = Field(default=0.9, gt=0.0, le=1.0)
     # Base modeller kendini tekrar etmeye eğilimli; 1,0 = ceza yok.
-    repetition_penalty: float = Field(default=1.1, ge=1.0, le=2.0)
+    repetition_penalty: float = Field(default=1.18, ge=1.0, le=2.0)
     stop: Optional[Union[str, List[str]]] = None
     stream: bool = False
+    # True: mesajlar rol etiketi eklenmeden art arda birleştirilir; istem "Soru: …\nCevap:" ile biten few-shot metindir.
+    raw: bool = False
 
 
 def require_key(authorization: Optional[str] = Header(default=None)) -> None:
@@ -236,8 +240,10 @@ def require_key(authorization: Optional[str] = Header(default=None)) -> None:
         raise HTTPException(status_code=401, detail="Geçersiz veya eksik API anahtarı")
 
 
-def build_prompt(messages: List[ChatMessage]) -> tuple[str, List[str]]:
+def build_prompt(messages: List[ChatMessage], raw: bool = False) -> tuple[str, List[str]]:
     tokenizer = state["tokenizer"]
+    if raw:
+        return "\n\n".join(m.content.strip() for m in messages), list(RAW_STOPS)
     plain = [{"role": m.role, "content": m.content} for m in messages]
     if getattr(tokenizer, "chat_template", None):
         return tokenizer.apply_chat_template(plain, tokenize=False, add_generation_prompt=True), []
@@ -256,7 +262,7 @@ class _StopFlag(StoppingCriteria):
 
 def prepare(req: ChatRequest):
     model, tokenizer = state["model"], state["tokenizer"]
-    prompt, default_stops = build_prompt(req.messages)
+    prompt, default_stops = build_prompt(req.messages, req.raw)
     stops = default_stops + ([req.stop] if isinstance(req.stop, str) else (req.stop or []))
     inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
     gen_kwargs = {
