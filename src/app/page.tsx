@@ -7,11 +7,12 @@ import Header from "@/components/Header";
 import ResilienceScorePanel from "@/components/ResilienceScorePanel";
 import DefensePlanCard from "@/components/DefensePlanCard";
 import ComparisonArena from "@/components/ComparisonArena";
+import TimeMachine from "@/components/TimeMachine";
 import type { MapFocus } from "@/components/DefenseMap";
 import { DEFAULT_CITY_ID, DEFAULT_COMPARE, PRESET_BY_ID, PRESET_CITIES } from "@/data/presetCities";
 import { loadCachedAnalyses, saveCachedAnalyses } from "@/lib/cache";
-import { analyzeLocation, analyzePresetOffline, scoreBand } from "@/lib/climateEngine";
-import type { CityAnalysis, ScenarioKey } from "@/lib/types";
+import { TODAY_YEAR, YEAR_MAX, analyzeLocation, analyzePresetOffline, scoreBand, scoreForYear } from "@/lib/climateEngine";
+import type { CityAnalysis, PathKey, ScenarioKey, TimeState } from "@/lib/types";
 
 const DefenseMap = dynamic(() => import("@/components/DefenseMap"), {
   ssr: false,
@@ -48,7 +49,8 @@ const MISSION_CARDS = [
 ];
 
 export default function CommandCenter() {
-  const [scenario, setScenario] = useState<ScenarioKey>("2026");
+  const [year, setYear] = useState(TODAY_YEAR);
+  const [path, setPath] = useState<PathKey>("crisis");
   const [analyses, setAnalyses] = useState<Record<string, CityAnalysis>>(() =>
     Object.fromEntries(PRESET_CITIES.map((c) => [c.id, analyzePresetOffline(c)])),
   );
@@ -126,11 +128,21 @@ export default function CommandCenter() {
     if (!next) PRESET_CITIES.forEach((c) => void refreshPreset(c.id));
   };
 
+  const time: TimeState = useMemo(() => ({ year, path }), [year, path]);
+  // Hazır senaryo kısayolları yalnızca belirli (yıl, yol) çiftleridir; diğer yıllar serbest "year" senaryosudur.
+  const scenario: ScenarioKey =
+    year === TODAY_YEAR ? "2026" : year === YEAR_MAX ? (path === "crisis" ? "2053-crisis" : "2053-resilient") : "year";
+
   const handleScenario = (s: ScenarioKey) => {
-    if (s === scenario) return;
-    setScenario(s);
+    if (s === scenario || s === "year") return;
+    if (s === "2026") setYear(TODAY_YEAR);
+    else {
+      setYear(YEAR_MAX);
+      setPath(s === "2053-crisis" ? "crisis" : "resilient");
+    }
     setAnalysisCount((n) => n + 1);
   };
+  const countYearAnalysis = useCallback(() => setAnalysisCount((n) => n + 1), []);
 
   const handleSelect = (id: string) => {
     setSelectedId(id);
@@ -164,19 +176,27 @@ export default function CommandCenter() {
     [showNotice],
   );
 
-  const cityList = useMemo(() => {
-    const list = PRESET_CITIES.map((c) => analyses[c.id]);
-    if (analyses[CUSTOM_ID]) list.push(analyses[CUSTOM_ID]);
-    return list;
-  }, [analyses]);
+  /** Her şehir için seçilen yılın sonucu `scenarios.year` içine konur; bileşenler bunu `scenario === "year"` ile okur. */
+  const views = useMemo(
+    () => Object.fromEntries(Object.entries(analyses).map(([id, a]) => [id, { ...a, scenarios: { ...a.scenarios, year: scoreForYear(a, year, path) } }])) as Record<string, CityAnalysis>,
+    [analyses, year, path],
+  );
 
-  const selected = analyses[selectedId] ?? analyses[DEFAULT_CITY_ID];
+  const cityList = useMemo(() => {
+    const list = PRESET_CITIES.map((c) => views[c.id]);
+    if (views[CUSTOM_ID]) list.push(views[CUSTOM_ID]);
+    return list;
+  }, [views]);
+
+  const selected = views[selectedId] ?? views[DEFAULT_CITY_ID];
   const liveCount = PRESET_CITIES.filter((c) => analyses[c.id].source === "live" || analyses[c.id].source === "partial").length;
   const anyLoading = Object.values(loading).some(Boolean);
 
   return (
     <main className="mx-auto flex max-w-[1680px] flex-col gap-4 p-3 sm:p-4">
       <Header scenario={scenario} onScenarioChange={handleScenario} analysisCount={analysisCount} />
+
+      <TimeMachine analysis={selected} time={time} onYearChange={setYear} onYearCommit={countYearAnalysis} onPathChange={setPath} />
 
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="flex flex-col gap-4 lg:col-span-7 lg:sticky lg:top-4 lg:self-start">
@@ -303,12 +323,12 @@ export default function CommandCenter() {
         </div>
 
         <div className="flex flex-col gap-4 lg:col-span-5">
-          <ResilienceScorePanel analysis={selected} scenario={scenario} loading={Boolean(loading[selected.id])} />
-          <DefensePlanCard analysis={selected} scenario={scenario} onActivatePlan={() => handleScenario("2053-resilient")} />
+          <ResilienceScorePanel analysis={selected} scenario={scenario} time={time} loading={Boolean(loading[selected.id])} />
+          <DefensePlanCard analysis={selected} scenario={scenario} time={time} onActivatePlan={() => handleScenario("2053-resilient")} />
         </div>
       </div>
 
-      <ComparisonArena options={cityList} pair={pair} onPairChange={setPair} scenario={scenario} />
+      <ComparisonArena options={cityList} pair={pair} onPairChange={setPair} scenario={scenario} time={time} />
 
       <footer className="pb-2 text-center text-[11px] text-slate-500">
         SurHattı 2053 · Hava ve rakım verisi:{" "}

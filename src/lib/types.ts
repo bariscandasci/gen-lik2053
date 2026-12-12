@@ -1,6 +1,15 @@
 export type RiskKey = "heat" | "flood" | "drought" | "coastal";
 
-export type ScenarioKey = "2026" | "2053-crisis" | "2053-resilient";
+/** "year": Zaman Makinesi ile seçilen serbest yıl (1453–2053). Diğerleri hazır senaryo kısayollarıdır. */
+export type ScenarioKey = "2026" | "2053-crisis" | "2053-resilient" | "year";
+
+/** 2026 sonrası gelecek yolu: önlem alınmazsa kriz ya da SurHattı planıyla dirençli. */
+export type PathKey = "crisis" | "resilient";
+
+export interface TimeState {
+  year: number;
+  path: PathKey;
+}
 
 export type DataSource = "live" | "partial" | "cached" | "fallback";
 
