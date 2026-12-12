@@ -8,6 +8,8 @@ import type { CostLine, WorkLine } from "@/lib/costModel";
 import { downloadPlanJson } from "@/lib/planExport";
 import { PRESET_BY_ID } from "@/data/presetCities";
 import CarbonCard from "@/components/CarbonCard";
+import { LongTermCostCard, PlanChecksCard, SustainabilityRow, WaterLine } from "@/components/SustainabilityParts";
+import { planChecks } from "@/lib/planChecks";
 import { ACTION_CARBON_SOURCES, actionCarbon, parsePopulation } from "@/data/carbon";
 import { SOURCE_BY_ID } from "@/data/sources";
 import { ActionAsk, BilgeBadge, BilgeStatusLine, useBilgeStrategy } from "@/components/BilgeUi";
@@ -215,6 +217,8 @@ function ActionItem({
             ))}
           </div>
           <CarbonLine lines={bill?.lines ?? []} />
+          <WaterLine lines={bill?.lines ?? []} />
+          <SustainabilityRow actionId={action.id} />
           <ActionAsk analysis={analysis} ctx={askCtx} offline={offline} />
         </div>
       </div>
@@ -229,6 +233,7 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
   const applied = time.year > 2026 && time.path === "resilient";
   const preset = PRESET_BY_ID[analysis.id];
   const plan = analysis.plan;
+  const checks = useMemo(() => planChecks(analysis, costs), [analysis, costs]);
   const planCarbon = useMemo(() => {
     let lowT = 0;
     let highT = 0;
@@ -299,7 +304,11 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
         ))}
       </ol>
 
+      <PlanChecksCard checks={checks} />
+
       <CarbonCard cityName={analysis.name} people={parsePopulation(PRESET_BY_ID[analysis.id]?.population)} planLowT={planCarbon.lowT} planHighT={planCarbon.highT} />
+
+      <LongTermCostCard costs={costs} />
 
       <CostSummary lines={costs.lines} fundM={costs.fundM} totalLowM={costs.totalLowM} totalBaseM={costs.totalBaseM} totalHighM={costs.totalHighM} totalOpexM={costs.totalOpexM} costIndex={analysis.costIndex} />
 
