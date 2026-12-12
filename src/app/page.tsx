@@ -701,7 +701,7 @@ export default function CommandCenter() {
             {(
               [
                 { key: "plan", label: "İklim Savunma Planı", Icon: ShieldCheck },
-                { key: "budget", label: "COP31 Uyum Bütçesi", Icon: Landmark },
+                { key: "budget", label: "Proje Bütçesi", Icon: Landmark },
               ] as const
             ).map(({ key, label, Icon }) => (
               <button

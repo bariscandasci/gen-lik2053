@@ -30,7 +30,7 @@ export default function BudgetOptimizer({ analysis, budgetM, onBudgetChange }: P
     <section className="panel p-4">
       <div className="flex items-start justify-between gap-2">
         <h2 className="panel-title">
-          <Landmark className="h-4 w-4" /> COP31 İklim Uyum Bütçesi
+          <Landmark className="h-4 w-4" /> İklim Uyum Proje Bütçesi
         </h2>
         <span className="chip border-amber-400/40 text-amber-200" title="Marjinal getiri eşitleme ile optimum dağıtım">
           ROI Motoru
@@ -39,7 +39,7 @@ export default function BudgetOptimizer({ analysis, budgetM, onBudgetChange }: P
 
       <div className="mt-3 flex items-end justify-between">
         <div>
-          <div className="text-[10px] uppercase tracking-wider text-slate-400">{analysis.shortName} için ayrılan fon</div>
+          <div className="text-[10px] uppercase tracking-wider text-slate-400">{analysis.shortName} için ayrılan bütçe</div>
           <div className="font-mono text-3xl font-black text-white">
             $<AnimatedNumber value={budgetM} duration={300} />
             <span className="text-lg text-slate-400"> M</span>
@@ -58,7 +58,7 @@ export default function BudgetOptimizer({ analysis, budgetM, onBudgetChange }: P
         onChange={(e) => onBudgetChange(Number(e.target.value))}
         className="budget-range mt-2"
         style={{ ["--fill" as string]: `${fill}%` }}
-        aria-label="COP31 iklim uyum bütçesi (milyon dolar)"
+        aria-label="İklim uyum proje bütçesi (milyon dolar)"
       />
 
       <div className="mt-4 text-[10px] font-semibold uppercase tracking-wider text-slate-400">YZ optimum dağıtımı</div>

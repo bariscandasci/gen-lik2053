@@ -92,7 +92,7 @@ function cityFacts(a: CityAnalysis, history: CityHistory) {
     `2026 dayanıklılık skoru: ${now.score}/100 (${scoreBand(now.score).label})`,
     `Riskler: ${risks.map((r) => `${r.label} ${n(r.value)}/100`).join(", ")}`,
     `Önlem alınmazsa 2053 skoru: ${a.scenarios["2053-crisis"].score}/100; plan ve Net Sıfır ile: ${a.scenarios["2053-resilient"].score}/100`,
-    `Seçilen COP31 uyum bütçesi: ${f.budgetM} milyon dolar (önlenen hasar ${n(f.avoidedDamageM)} milyon dolar, getiri ${n(f.roi, 1)} kat)`,
+    `Seçilen proje bütçesi: ${f.budgetM} milyon dolar (önlenen hasar ${n(f.avoidedDamageM)} milyon dolar, getiri ${n(f.roi, 1)} kat)`,
     `Bütçe kalemleri: ${alloc.map((x) => `${x.title} ${n(x.amountM, 1)} M$`).join("; ")}`,
     `Mikro bölgeler (öncelik sırasıyla): ${a.hotspots.map((h) => `${h.rank}. ${h.name} [${RISK_META[h.risk].label}, öncelik ${h.priority}, ${n(h.budgetM, 1)} M$, ${h.exposed}]`).join("; ")}`,
     `Tarihsel iklim profili: ${history.profile}`,

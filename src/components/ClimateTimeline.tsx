@@ -126,7 +126,7 @@ export default function ClimateTimeline({ analysis, history, timeline, loadingOb
             <Hourglass className="h-4 w-4" /> 600 Yıllık İklim & Dayanıklılık Eğrisi (1453–2053)
             <InfoTip label="Yöntem notu" align="left" width="w-96">
               1453–1940: PAGES 2k / Mann vd. Kuzey Yarımküre yeniden yapılandırması × bölgesel katsayı ({history.regionalFactor}). 1940–2025: ERA5 yıllık ortalama ve Rx1day,
-        9 yıllık hareketli ortalama. 2026–2053: SSP5-8.5 ve Net Sıfır parametreleri, yeşil skor eğrisi seçilen COP31 bütçesine göre. Tarihsel dayanıklılık
+        9 yıllık hareketli ortalama. 2026–2053: SSP5-8.5 ve Net Sıfır parametreleri, yeşil skor eğrisi seçilen proje bütçesine göre. Tarihsel dayanıklılık
         endeksi, olay kayıtlarına dayanan anlatı tabanlı bir modeldir ve 2026&apos;da canlı skora sabitlenir.
             </InfoTip>
           </h2>

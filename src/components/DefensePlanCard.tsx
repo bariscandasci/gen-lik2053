@@ -59,7 +59,7 @@ function ActionItem({ action, index, applied }: { action: DefenseAction; index: 
             </div>
           </div>
           <div className="mt-1 font-mono text-[11px] text-amber-200">
-            COP31 fonu: {action.amountM.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} M$
+            Ayrılan bütçe: {action.amountM.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} M$
             {action.amountM === 0 && <span className="text-slate-500"> · bu bütçede öncelik dışı</span>}
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-slate-300">{action.description}</p>
