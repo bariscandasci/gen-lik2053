@@ -1,7 +1,7 @@
 /**
  * İl bazlı yıllık 10 m rüzgar hızı (m/s), 1980–2026, 81 il. Dizi indeksi = yıl - 1980.
  * WIND_MEAN: 12 aylık ortalama rüzgar hızının yıllık ortalaması. WIND_PEAK: yıl içindeki en yüksek aylık maksimum rüzgar hızı.
- * Kaynak: kullanıcının sağladığı ruzgar_il_aylik_uzun.csv (ws10_mean_ms, ws10_max_ms). 2026 verisi 7 Aralık'a kadardır.
+ * Kaynak: ERA5 (ECMWF / Copernicus), ekibin sağladığı ruzgar_il_aylik_uzun.csv (ws10_mean_ms, ws10_max_ms). 2026 verisi 7 Aralık'a kadardır.
  * Uç değerler (ör. Trabzon 1997-04: 71,6 m/s) olduğu gibi korunur; risk hesabı üst sınırla doyar.
  */
 export const WIND_FIRST_YEAR = 1980;
