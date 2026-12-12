@@ -108,6 +108,19 @@ Harita **MapLibre GL JS** ile çizilir; kendi `style` objesini (`DefenseMap.tsx`
 
 **Katmanlar:** `Skor`, `Sıcak`, `Sel`, `Kuraklık`, `Rüzgâr`, `Hava` (hava kirliliği riski, yıl ve yola göre; 2013–2026 ölçüm, diğer yıllar tahmin) ve `PM2.5` (yalnızca 2013–2026 gerçek ölçüm: yıl ve ay seçici, µg/m³; ≤10 yeşil · 10–20 turuncu · >20 kırmızı). `PM2.5` katmanı seçilince harita altında il seçimli **Hava Kalitesi** paneli açılır: aylık seri, Türkiye ortalaması, DSÖ/AB eşikleri ve 2013–2053 yıllık ölçüm + tahmin grafiği.
 
+### Sekmeli arayüz
+
+Üst çubukta (sabit) solda logo ve aktif il/skor, ortada dört sekme, sağda il/ilçe araması, Yeşil YZ rozeti, **Bilge AI** düğmesi ve tema anahtarı bulunur. Dar ekranlarda sekmeler alt gezinti çubuğuna dönüşür. Zaman Makinesi tüm sekmelerde ortak (kompakt) şerittir; *İklim Analizi*'nde tam hâliyle görünür.
+
+| Sekme | İçerik |
+| --- | --- |
+| **Harita** | Türkiye haritası, katman seçici, şehir hapları, Odak modu; üstte daraltılabilir özet kart (skor + en kritik 4 risk). Harita sekme değişince kapatılmaz, yalnızca gizlenir: kamera, katman ve uydu durumu korunur |
+| **İklim Analizi** | XAI skor motoru (5 risk), PM2.5 paneli, 600 yıllık eğri ve tarihsel olaylar |
+| **Savunma Planları** | SKH 11 / SKH 13 / Yeşil YZ kartları; akordeon: *İklim Savunma Planı*, *Proje Bütçesi* (bütçe + mikro bölgeler), *Maliyet ve Fayda*; proje teklif özeti |
+| **Karşılaştırma** | 2–3 şehir: radar, 2026 → 2053 projeksiyonu ve yan yana tablo (skor, 5 risk, 2053 önlem yok / plan, plan kazancı) |
+
+**Bilge AI** sağdan açılan çekmecedir (`BilgeDrawer.tsx`); her sekmede açılıp kapanır (`Esc`), seçili şehir, yıl, yol ve sekmeyi bağlam olarak gösterir ve sekmeye göre hızlı sorular önerir. Bilge istemi ve motor mantığı değişmedi.
+
 ### Odak modu
 
 Harita başlığındaki **Odak** düğmesi aynı harita örneğini tam ekrana alır (yeniden yükleme yok; `ResizeObserver` tuvali yeniden ölçer). `MapFocusHud.tsx` şeffaf kontrol katmanını çizer: şehir seçici, zaman paneli (yıl, hızlı yıllar, yol seçimi, renk anahtarı), dock ve sağ çekmece. `Esc` önce çekmeceyi, sonra odak modunu kapatır.
@@ -128,7 +141,10 @@ Durum `history.replaceState` ile adrese yazılır ve açılışta okunur; yalnı
 | `year`, `path` | Zaman Makinesi yılı (1453–2053) ve `crisis` / `resilient` yolu |
 | `budget` | Proje bütçesi (10–150 M$) |
 | `layer`, `py`, `pm`, `pp` | Harita katmanı (`heat`, `flood`, `drought`, `wind`, `air`, `pm25`); PM2.5 için yıl (2013–2026), ay (1–12; yoksa yıllık ortalama) ve il |
-| `view=focus`, `sat=1`, `prov=0`, `tab=budget` | Odak modu · uydu · il renkleri kapalı · bütçe sekmesi |
+| `section` | Açık sekme: `climate`, `plans`, `compare` (yoksa harita) |
+| `cmp` | Karşılaştırma şehirleri: `cmp=istanbul,ankara,antalya` (2–3 hazır şehir) |
+| `tab` | Savunma Planları akordeonunda açık bölüm: `plan` (varsayılan), `budget`, `cost`, `none` |
+| `view=focus`, `sat=1`, `prov=0` | Odak modu · uydu · il renkleri kapalı |
 
 Örnek: `/?city=izmir&year=2053&path=resilient&budget=90&view=focus`. **Paylaş** düğmesi bağlantıyı panoya kopyalar; `demo=1` paylaşılan bağlantıdan çıkarılır.
 
@@ -187,7 +203,9 @@ src/
 │   ├── globals.css             # Açık/koyu tema değişkenleri, MapLibre stilleri, Sur Kalkanı ve HUD animasyonları
 │   └── page.tsx                # Komuta Merkezi: tüm modülleri birleştirir, durum yönetimi
 ├── components/
-│   ├── Header.tsx              # Logo, dönem seçici, Yeşil YZ rozeti (popover), tema düğmesi
+│   ├── Header.tsx              # Sabit üst çubuk: logo + aktif il, sekmeler, arama, Yeşil YZ, Bilge, tema
+│   ├── BilgeDrawer.tsx         # Sağdan açılan Bilge AI çekmecesi (bağlam çipleri, sekmeye göre sorular)
+│   ├── MapSummaryCard.tsx      # Harita üstü daraltılabilir özet kart
 │   ├── ThemeToggle.tsx         # Güneş/Ay düğmesi
 │   ├── InfoTip.tsx             # (i) tooltip bileşeni
 │   ├── MapFocusHud.tsx         # Odak modu: şehirler, zaman paneli, dock, yan çekmece

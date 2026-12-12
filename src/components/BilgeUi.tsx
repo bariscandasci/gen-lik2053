@@ -137,7 +137,21 @@ interface QA {
   reason?: string;
 }
 
-export function BilgeAdvisor({ analysis, history, offline }: { analysis: CityAnalysis; history: CityHistory; offline: boolean }) {
+export function BilgeAdvisor({
+  analysis,
+  history,
+  offline,
+  questions = QUICK_QUESTIONS,
+  bare = false,
+}: {
+  analysis: CityAnalysis;
+  history: CityHistory;
+  offline: boolean;
+  /** Hızlı soru önerileri; varsayılan 3 hazır strateji sorusu (kural tabanlı yedek yalnızca bunlar için vardır). */
+  questions?: readonly string[];
+  /** Çekmece içinde kart çerçevesi olmadan göster. */
+  bare?: boolean;
+}) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [items, setItems] = useState<QA[]>([]);
@@ -212,7 +226,7 @@ export function BilgeAdvisor({ analysis, history, offline }: { analysis: CityAna
   };
 
   return (
-    <section className="panel p-4" aria-label="TÜBİTAK BİLGEM AI Canlı Strateji Danışmanı">
+    <section className={bare ? "p-1" : "panel p-4"} aria-label="TÜBİTAK BİLGEM AI Canlı Strateji Danışmanı">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="panel-title">
           <Bot className="h-4 w-4" /> TÜBİTAK BİLGEM AI — Canlı Strateji Danışmanı
@@ -228,7 +242,7 @@ export function BilgeAdvisor({ analysis, history, offline }: { analysis: CityAna
       </p>
 
       <div className="mt-2.5 flex flex-wrap gap-1.5">
-        {QUICK_QUESTIONS.map((q) => (
+        {questions.map((q) => (
           <button
             key={q}
             disabled={busy}
