@@ -13,6 +13,7 @@ import HotspotTargets from "@/components/HotspotTargets";
 import ClimateTimeline from "@/components/ClimateTimeline";
 import ProposalModal from "@/components/ProposalModal";
 import type { MapFocus } from "@/components/DefenseMap";
+import type { CameraPhase } from "@/lib/cameraSequence";
 import { DEFAULT_CITY_ID, DEFAULT_COMPARE, PRESET_BY_ID, PRESET_CITIES } from "@/data/presetCities";
 import { loadCachedAnalyses, saveCachedAnalyses } from "@/lib/cache";
 import {
@@ -80,6 +81,9 @@ export default function CommandCenter() {
   const [observedLoading, setObservedLoading] = useState<Record<string, boolean>>({});
   const [showProposal, setShowProposal] = useState(false);
   const [mapNotice, setMapNotice] = useState<string | null>(null);
+  /** Kamera sekansı sürerken analiz paneli geçici gizlenir; kamera şehre kilitlenince geri gelir. */
+  const [transitioning, setTransitioning] = useState(false);
+  const handlePhase = useCallback((p: CameraPhase) => setTransitioning(p !== "idle"), []);
   const [demoMode, setDemoMode] = useState(false);
   const demoRef = useRef(false);
   const bootstrapped = useRef(false);
@@ -109,9 +113,10 @@ export default function CommandCenter() {
     setBudgetM(v);
   };
 
-  const flyTo = useCallback((lat: number, lon: number, zoom: number) => {
+  /** dive: true → Sky-Zoom sekansı (şehir geçişleri); false → düz uçuş (küresel görünüm, mikro bölge). */
+  const flyTo = useCallback((lat: number, lon: number, zoom: number, opts?: { dive?: boolean; label?: string }) => {
     focusKey.current += 1;
-    setFocus({ lat, lon, zoom, key: focusKey.current });
+    setFocus({ lat, lon, zoom, key: focusKey.current, dive: opts?.dive, label: opts?.label });
   }, []);
 
   const showNotice = useCallback((text: string) => {
@@ -185,7 +190,7 @@ export default function CommandCenter() {
   const handleSelect = (id: string) => {
     setSelectedId(id);
     const a = analyses[id];
-    if (a) flyTo(a.lat, a.lon, 7);
+    if (a) flyTo(a.lat, a.lon, 7, { dive: true, label: a.name });
     if (a && a.isPreset && (a.source === "fallback" || a.source === "cached") && !loading[id]) void refreshPreset(id);
   };
 
@@ -204,6 +209,8 @@ export default function CommandCenter() {
         setAnalyses((prev) => ({ ...prev, [CUSTOM_ID]: result }));
         setSelectedId(CUSTOM_ID);
         setAnalysisCount((n) => n + 1);
+        // Uzaktan seçilen noktaya sekansla in; kamera zaten yakındaysa harita tek yumuşak geçiş yapar.
+        flyTo(lat, lon, 14, { dive: true, label: `${lat.toFixed(2)}°, ${lon.toFixed(2)}°` });
       } finally {
         if (isLatest(CUSTOM_ID, seq)) {
           setPendingPoint(null);
@@ -211,7 +218,7 @@ export default function CommandCenter() {
         }
       }
     },
-    [showNotice],
+    [showNotice, flyTo],
   );
 
   /** Her şehir için seçilen yılın sonucu `scenarios.year` içine konur; bileşenler bunu `scenario === "year"` ile okur. */
@@ -343,6 +350,7 @@ export default function CommandCenter() {
                 hotspots={selected.hotspots}
                 onSelect={handleSelect}
                 onMapClick={handleMapClick}
+                onPhase={handlePhase}
               />
               <div className="pointer-events-none absolute left-3 top-3 z-[500] flex items-center gap-1.5 rounded-lg border border-amber-300/30 bg-slate-950/85 px-2.5 py-1.5 text-[11px] text-amber-100">
                 {loading[CUSTOM_ID] ? (
@@ -396,7 +404,12 @@ export default function CommandCenter() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-4 lg:col-span-5">
+        <div
+          className={`flex flex-col gap-4 transition-all duration-500 lg:col-span-5 ${
+            transitioning ? "pointer-events-none translate-x-4 opacity-0" : "translate-x-0 opacity-100"
+          }`}
+          aria-hidden={transitioning}
+        >
           <ResilienceScorePanel analysis={selected} scenario={scenario} time={time} loading={Boolean(loading[selected.id])} />
           <BudgetOptimizer analysis={selected} budgetM={budgetM} onBudgetChange={handleBudget} />
           <HotspotTargets analysis={selected} onFocus={(lat, lon) => flyTo(lat, lon, 12)} />
@@ -419,7 +432,7 @@ export default function CommandCenter() {
         <a className="text-emerald-400 hover:underline" href="https://open-meteo.com" target="_blank" rel="noreferrer">
           Open-Meteo
         </a>{" "}
-        · Geçmiş iklim: ERA5 (Open-Meteo Historical) · Harita: CARTO Dark Matter (anahtar ile) / Esri Dark Gray · BM SKH 11 & 13 · COP31 Antalya
+        · Geçmiş iklim: ERA5 (Open-Meteo Historical) · Harita: Esri World Imagery · Arazi: AWS / Mapzen · BM SKH 11 & 13 · COP31 Antalya
       </footer>
 
       {showProposal && (
