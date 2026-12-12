@@ -227,6 +227,9 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
     }
     mapRef.current = map;
     map.getCanvas().style.cursor = "crosshair";
+    // Kapsayıcı boyutu değişince (odak modu tam ekran geçişi) tuval yeniden ölçülür.
+    const ro = new ResizeObserver(() => map.resize());
+    ro.observe(containerRef.current);
 
     map.on("load", () => {
       map.addSource("zone", { type: "geojson", data: EMPTY });
@@ -265,6 +268,7 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
     });
 
     return () => {
+      ro.disconnect();
       seqRef.current += 1;
       map.remove();
       mapRef.current = null;
