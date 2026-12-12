@@ -635,7 +635,7 @@ function bandOf(value: number): PlanIntensity | null {
   return value >= RISK_SEVERE ? "yuksek" : "orta";
 }
 
-function chooseIdeas(values: Record<RiskKey, number>): IdeaChoice[] {
+function chooseIdeas(values: Record<RiskKey, number>, cap = 3): IdeaChoice[] {
   const choices: IdeaChoice[] = [];
   const flood = bandOf(values.flood);
   const drought = bandOf(values.drought);
@@ -663,7 +663,7 @@ function chooseIdeas(values: Record<RiskKey, number>): IdeaChoice[] {
 
   const synergy = choices.find((c) => c.id === "flood-harvest");
   const rest = choices.filter((c) => c.id !== "flood-harvest").sort((a, b) => b.priority - a.priority);
-  const picked = [...(synergy ? [synergy] : []), ...rest].slice(0, 3);
+  const picked = [...(synergy ? [synergy] : []), ...rest].slice(0, cap);
   picked.sort((a, b) => b.priority - a.priority);
   return picked;
 }
@@ -998,6 +998,102 @@ export function estimateReference(
     urbanHeatIsland: 0.5,
     imperviousness: 0.5,
   };
+}
+
+export interface ScoreBudgetStep {
+  id: "min" | "mid" | "max";
+  title: string;
+  /** Hedeflenen 2053 plan skoru. */
+  target: number;
+  /** Hedefe varan en küçük fon (M$). Plan bu skora çıkamıyorsa null. */
+  budgetM: number | null;
+  /** Bu fonda ulaşılan skor. */
+  score: number;
+  reachable: boolean;
+  note: string;
+}
+
+export interface ScoreBudgetLadder {
+  /** Önlem alınmazsa 2053 skoru. */
+  crisis: number;
+  /** Net Sıfır yolu, yerel fon sıfır. */
+  netZero: number;
+  /** Seçilen önlemler doygunken ulaşılan tavan. */
+  ceiling: number;
+  steps: ScoreBudgetStep[];
+}
+
+const LADDER_CAP_M = 1000;
+
+/**
+ * İlin risklerine göre, 2053 plan skorunu bir hedefe çıkaran en küçük fon.
+ * Skor, Net Sıfır yolunun üstüne seçilen önlemlerin doygunluğu eklenerek hesaplanır.
+ * Arama 0,5 M$ ızgarasındadır. YZ rakam üretmez.
+ */
+export function scoreBudgetLadder(a: CityAnalysis): ScoreBudgetLadder {
+  const crisisRisks = computeRisks(a.reference, a.indicators, MODIFIERS.crisis);
+  const nzRisks = computeRisks(a.reference, a.indicators, MODIFIERS.netZero);
+  const values = Object.fromEntries(RISK_KEYS.map((k) => [k, crisisRisks[k].value])) as Record<RiskKey, number>;
+  const picked = chooseIdeas(values, RISK_KEYS.length);
+  const active = RISK_KEYS.filter((k) => values[k] >= RISK_QUIET);
+  const chosen = picked.flatMap((p) => {
+    const template = makeTemplate(p.id, p.intensity, active);
+    return template ? [template] : [];
+  });
+  const warning = chosen.length ? makeTemplate("early-warning", "yuksek", active) : null;
+  const templates = warning ? [...chosen, warning] : [];
+  const scoreAt = (budgetM: number) => {
+    if (!templates.length) return Math.round(rawScore(nzRisks));
+    let current = nzRisks;
+    for (const o of optimizeBudget(templates, crisisRisks, budgetM, a.costIndex)) {
+      current = applyReductions(current, o.template.maxReductions, o.saturation);
+    }
+    return Math.round(rawScore(current));
+  };
+  const crisis = Math.round(rawScore(crisisRisks));
+  const netZero = scoreAt(0);
+  const ceiling = scoreAt(LADDER_CAP_M);
+  const cheapest = (target: number) => {
+    if (netZero >= target) return 0;
+    if (ceiling < target) return null;
+    let lo = 0;
+    let hi = LADDER_CAP_M;
+    for (let n = 0; n < 24 && hi - lo > 0.5; n += 1) {
+      const mid = Math.round(((lo + hi) / 2) * 2) / 2;
+      if (scoreAt(mid) >= target) hi = mid;
+      else lo = mid;
+    }
+    return Math.round(hi * 2) / 2;
+  };
+  const along = (share: number) => {
+    const gain = ceiling - netZero;
+    return Math.max(netZero, Math.min(ceiling, Math.round(netZero + gain * share)));
+  };
+  const minTarget = ceiling >= 80 ? 80 : along(0.5);
+  const maxTarget = Math.max(minTarget, along(0.95));
+  const midCandidate = ceiling >= 90 ? 90 : along(0.8);
+  const midBetween = Math.round((minTarget + maxTarget) / 2);
+  const midTarget = midCandidate > minTarget && midCandidate < maxTarget ? midCandidate : midBetween;
+  const step = (id: ScoreBudgetStep["id"], title: string, target: number, note: string): ScoreBudgetStep => {
+    const budgetM = cheapest(target);
+    return { id, title, target, budgetM, score: budgetM === null ? ceiling : scoreAt(budgetM), reachable: budgetM !== null, note };
+  };
+  const minNote = ceiling >= 80 ? "Skor 80" : `80 bu ilde yok. Verimli eşik ${minTarget}.`;
+  const midNote = midTarget === 90 ? "Skor 90" : `90 bu ilde yok. Ara eşik ${midTarget}.`;
+  const maxNote = `100'e en yakın ulaşılabilen skor ${maxTarget}. Tavan ${ceiling}.`;
+  const drafted = [
+    step("min", "Minimum", minTarget, minNote),
+    step("mid", "Ortalama", midTarget, midNote),
+    step("max", "Maksimum", maxTarget, maxNote),
+  ];
+  const steps = drafted.filter((s, i) => drafted.findIndex((x) => x.target === s.target) === i);
+  if (steps.length === 1) {
+    steps[0] = {
+      ...steps[0],
+      note: `${steps[0].note}. Tavan ${ceiling}; ara basamak yok.`,
+    };
+  }
+  return { crisis, netZero, ceiling, steps };
 }
 
 export interface AnalyzeTarget {

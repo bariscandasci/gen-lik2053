@@ -1,8 +1,10 @@
 "use client";
 
+import { useMemo } from "react";
 import { AlertTriangle, BadgeDollarSign, Droplets, Landmark, ShieldCheck, Trees } from "lucide-react";
 import AnimatedNumber from "@/components/AnimatedNumber";
-import { BUDGET_MAX_M, BUDGET_MIN_M } from "@/lib/climateEngine";
+import { BUDGET_MAX_M, BUDGET_MIN_M, scoreBudgetLadder } from "@/lib/climateEngine";
+import type { ScoreBudgetStep } from "@/lib/climateEngine";
 import type { CityAnalysis } from "@/lib/types";
 
 interface Props {
@@ -14,17 +16,49 @@ interface Props {
 const ALLOC_COLORS: Record<string, string> = {
   "sponge-city": "#38bdf8",
   "digital-cistern": "#f5c451",
+  "flood-harvest": "#22d3ee",
   "cool-corridors": "#34d399",
   "golden-horn-chain": "#a78bfa",
+  "wind-shield": "#c4b5fd",
+  "clean-air-ring": "#94a3b8",
   "early-warning": "#f97316",
 };
 
 const fmt = (v: number, d = 0) => v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
 
+const money = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: v % 1 === 0 ? 0 : 1 });
+
+function LadderCard({ step, onPick }: { step: ScoreBudgetStep; onPick: (budgetM: number) => void }) {
+  const inRange = step.budgetM !== null && step.budgetM >= BUDGET_MIN_M && step.budgetM <= BUDGET_MAX_M;
+  const above = step.budgetM !== null && step.budgetM > BUDGET_MAX_M;
+  return (
+    <div className="rounded-xl border border-slate-700/70 bg-slate-950/40 p-2">
+      <div className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">{step.title}</div>
+      <div className="mt-1 font-mono text-lg font-black leading-none text-white">
+        {step.budgetM === null ? "—" : step.budgetM === 0 ? "0" : money(step.budgetM)}
+        {step.budgetM !== null && <span className="text-[11px] font-semibold text-slate-400"> M$</span>}
+      </div>
+      <div className="mt-1 text-[10px] leading-snug text-slate-400">{step.note}</div>
+      {step.budgetM === 0 && <div className="mt-1 text-[10px] text-emerald-300">Ek fon gerekmez</div>}
+      {inRange && step.budgetM !== null && step.budgetM > 0 && (
+        <button
+          type="button"
+          onClick={() => onPick(Math.min(BUDGET_MAX_M, Math.max(BUDGET_MIN_M, Math.round((step.budgetM ?? 0) / 5) * 5)))}
+          className="mt-1.5 text-[10px] font-semibold text-amber-200 underline-offset-2 hover:underline"
+        >
+          Kaydırıcıya al
+        </button>
+      )}
+      {above && <div className="mt-1 text-[10px] leading-snug text-slate-500">Kaydırıcı {BUDGET_MAX_M} M$’da biter</div>}
+    </div>
+  );
+}
+
 export default function BudgetOptimizer({ analysis, budgetM, onBudgetChange }: Props) {
   const f = analysis.finance;
   const fill = ((budgetM - BUDGET_MIN_M) / (BUDGET_MAX_M - BUDGET_MIN_M)) * 100;
   const saturated = f.marginalRoi < 1.5;
+  const ladder = useMemo(() => scoreBudgetLadder(analysis), [analysis]);
 
   return (
     <section className="panel p-4">
@@ -60,6 +94,21 @@ export default function BudgetOptimizer({ analysis, budgetM, onBudgetChange }: P
         style={{ ["--fill" as string]: `${fill}%` }}
         aria-label="İklim uyum proje bütçesi (milyon dolar)"
       />
+
+      <div className="mt-4">
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Skora göre gereken fon</div>
+        <p className="mt-1 text-[11px] leading-snug text-slate-400">
+          Önlem alınmazsa {ladder.crisis}. Net Sıfır yolu {ladder.netZero}. Bu ilin seçilen önlemleri en çok {ladder.ceiling} puana çıkar.
+        </p>
+        <div className={`mt-2 grid gap-2 ${ladder.steps.length === 1 ? "grid-cols-1" : ladder.steps.length === 2 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1 sm:grid-cols-3"}`}>
+          {ladder.steps.map((step) => (
+            <LadderCard key={step.id} step={step} onPick={onBudgetChange} />
+          ))}
+        </div>
+        <p className="mt-1.5 text-[10px] leading-snug text-slate-500">
+          Minimum skor 80’dir; il oraya çıkamıyorsa kazancın verimli ilk dilimi yazılır. Ortalama 90 ya da ara eşiktir. Maksimum, 100’e en yakın ulaşılabilen skordur. Tutar, 25’in üstündeki her riskin önlemine göre bulunur.
+        </p>
+      </div>
 
       <div className="mt-4 text-[10px] font-semibold uppercase tracking-wider text-slate-400">YZ optimum dağıtımı</div>
       <div className="mt-1.5 flex h-3 overflow-hidden rounded-full bg-slate-800">

@@ -504,6 +504,8 @@ risk_çarpanı = Σ (azaltımₖ · kriz_riskiₖ) / Σ azaltımₖ / 60
 
 **Hangi kart açılır.** 2053 kriz riski 0–100'dür. 25'in altı plana girmez: %10'luk bir rüzgar için türbin kartı açılmaz. 25–54 orta banttır (sokak ağacı, mevcut bacaya filtre, çatı tipi küçük türbin, sade sarnıç veya yalnızca geçirgen kaplama). 55 ve üzeri yüksek banttır (kent ormanı, filtre ile birlikte YZ tesis yer seçimi, türbin ve fırtına kalkanı, tam sünger şehir veya gri su). Sel ve kuraklık birlikte 25'in üstündeyse iki ayrı kart açılmaz; taşkın suyu çökeltmeden sonra kuraklık deposuna bağlanır ve bu kart üçlüye her zaman girer. Kalan yerlere en yüksek riskler gelir. En fazla üç önlem ve bir erken uyarı vardır. Uyarı yalnızca eşiği geçen başlıklara bakılır.
 
+**Skora göre fon.** Kaydırıcı bir tutarı sorunlara böler. Bunun yanında ilin riskleri tersine okunur: Net Sıfır yolunun üstüne eklenen en küçük fon, 2053 plan skorunu 80’e çıkarır (il 80’e çıkamıyorsa kazancın yarısına). Ortalama 90’dır; 90 yoksa iki uç arasındaki ara skordur. Maksimum, kazancın yüzde 95’idir. Aynı skora düşen basamaklar tek kartta birleşir. Bu hesap plandaki üç kartla sınırlı değildir; 25’in üstündeki her riskin önlemi fona girer. Tavan 100 olmak zorunda değildir; önlemlerin azaltım sınırı ve 25’in altında bırakılan riskler kalır. Arama 0,5 M$ adımlıdır, `scoreBudgetLadder`. YZ bu tutarları üretmez.
+
 | Eylem | Maliyet ölçeği (M$) | FMO | Su (m³/yıl, M$ başına) | CO₂ (t/yıl, M$ başına) |
 | --- | --- | --- | --- | --- |
 | Serin Sur Koridorları | 35 | 3,2 | 6.000 | 140 |
