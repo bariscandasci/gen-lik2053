@@ -17,6 +17,14 @@ const ALLOC_COLORS: Record<string, string> = {
   "cool-corridors": "#34d399",
   "golden-horn-chain": "#a78bfa",
   "early-warning": "#f97316",
+  "flood-harvest": "#22d3ee",
+  "clean-heating": "#fb7185",
+  "clean-air-ring": "#94a3b8",
+  "farm-irrigation": "#a3e635",
+  "flood-plain": "#60a5fa",
+  "wind-screen": "#c084fc",
+  "wind-shield": "#c084fc",
+  "port-shield": "#2dd4bf",
 };
 
 const fmt = (v: number, d = 0) => v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });

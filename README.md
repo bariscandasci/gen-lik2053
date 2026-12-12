@@ -201,7 +201,7 @@ Notlar:
 ## Test ve CI
 
 ```bash
-npm test          # vitest run (113 birim test, ~1 sn)
+npm test          # vitest run (135 birim test, ~1 sn)
 npm run test:watch
 ```
 
@@ -215,6 +215,7 @@ npm run test:watch
 | `remoteData.test.ts` | Supabase yük doğrulaması: eksik il, yanlış uzunluk, sayı olmayan değer reddedilir (statik yedeğe düşme güvencesi), yedek dosyanın geçerliliği, veri depolarının pakete gömülmemesi ve veri yüklenince türetilmiş değerlerin tazelenmesi |
 | `provinceScores.test.ts` | İl katmanları, 81 il tahmini ve koroplet verisi tutarlılığı (yalnızca arşiv, yeniden deneme, eksik sonuç önbelleğe yazılmaz) |
 | `inTurkey.test.ts` | Türkiye sınırı denetimi: iç ve dış noktalar (komşu ülkeler, deniz), tüm hazır şehirler ve yer adları içeride, yüksek çözünürlüklü sınır yüklüyken de aynı sonuç |
+| `planProfile.test.ts` | 81 il profil bütünlüğü (28 kıyı ili, sektör payları), seçim kuralları (baca/ısınma, damla sulama/sarnıç, türbin/perde, sünger/dere yatağı, liman) ve İstanbul'a özgü atıfların başka ilde çıkmaması |
 | `reportUrl.test.ts` | `/rapor` adresinin parametreleri (hazır şehir, özel nokta, `print`, `demo`) |
 
 ### Veri yükleme ve paket boyutu
@@ -524,21 +525,47 @@ Aşağıdaki **600 Yıllık İklim & Dayanıklılık Eğrisi** paneli farklı bi
 
 ## YZ Savunma Planı üreteci
 
-Plan üreteci `climateEngine.ts` içindeki `buildScenarios` fonksiyonu ve `ACTION_LIBRARY` eylem kütüphanesidir:
+Plan üreteci `climateEngine.ts` içindeki `buildScenarios` ve `chooseIdeas` fonksiyonlarıdır. Plan yalnızca risk puanlarından değil, **seçili ilin konum profilinden** de beslenir, böylece her şehre aynı kartlar verilmez.
 
-1. 2053 kriz senaryosunda **en yüksek iki alt risk** belirlenir.
-2. Her biri için eylem kütüphanesinden ilgili savunma seçilir. Üçüncü madde her zaman **YZ Erken Uyarı Sistemi**dir.
-3. Proje bütçesi bu üç eyleme [bütçe optimizatörüyle](#iklim-uyum-proje-bütçesi-ve-roi-motoru) dağıtılır. Her eylem, aldığı fonun doygunluk oranı kadar risk azaltır.
-4. Eylemler Net Sıfır risklerine sırayla uygulanır. Her eylemin **puan katkısı** bir önceki adıma göre skor farkıdır, bu yüzden katkılar toplamı tam olarak dirençli skoru verir.
-5. Açıklamalar şehrin kendi verisiyle doldurulur (ör. 2053 yaz maksimumu, Rx1gün, etkin rakım, su stresi).
+1. 2053 kriz senaryosunda eşiği (25) aşan riskler belirlenir; en yüksek **üçü** kart alır, dördüncü madde her zaman **YZ Erken Uyarı Sistemi**dir.
+2. Her risk için eylem, ilin profiline göre **varyantlar** arasından seçilir (aşağıdaki kurallar). Haritadan seçilen nokta, bulunduğu ilin profilini alır.
+3. Proje bütçesi eylemlere [bütçe optimizatörüyle](#iklim-uyum-proje-bütçesi-ve-roi-motoru) dağıtılır; her eylem aldığı fonun doygunluk oranı kadar risk azaltır.
+4. Eylemler Net Sıfır risklerine sırayla uygulanır; **puan katkısı** bir önceki adıma göre skor farkıdır, katkılar toplamı dirençli skoru verir.
+5. Açıklamalar ilin kendi verisiyle doldurulur: nüfus, sektör payı, liman yükü, rakım, deniz, 2053 yaz maksimumu, Rx1gün.
 
-| Risk | Eylem | Tarihsel ilham | Tam doygunlukta risk azaltımı |
-| --- | --- | --- | --- |
-| Aşırı Sıcak | **Serin Sur Koridorları & Kent Ormanı** (Yeşil Altyapı) | Osmanlı külliye bahçeleri, Safranbolu avluları | Isı −%60, sel −%10 |
-| Sel & Taşkın | **Sünger Şehir Kalkanı** (Yeşil Altyapı) | Bozdoğan Su Kemeri, dere taşkın yatakları | Sel −%65, ısı −%12 |
-| Kuraklık | **Dijital Sarnıç Ağı** (Akıllı Su Yönetimi) | Yerebatan ve Binbirdirek sarnıçları | Kuraklık −%65, ısı −%5 |
-| Rüzgar Hızı | **Rüzgâr Kalkanı: Rüzgâr Perdesi ve Fırtına Erken Uyarısı** | Anadolu köy ve konaklarının rüzgâr perdesi ağaç sıraları | Rüzgâr −%35 |
-| Her şehir | **Sur Gözcüleri: YZ Erken Uyarı Ağı** | Galata ve Beyazıt yangın kuleleri | Isı −%20, sel −%22, kuraklık −%10, kıyı −%15 |
+### Konum profili (81 il)
+
+`src/data/provinceProfile.ts` dosyası `scripts/build_profile.py` ile üretilir. Elle yazılmış değer yoktur; tek elle girilen tablo liman başkanlığından ile eşlemedir.
+
+| Alan | Kaynak |
+| --- | --- |
+| Alan (km²), kıyı uzunluğu, deniz | geoBoundaries il poligonları (alan Lambert eş-alan izdüşümüyle), Natural Earth ile komşu ülke sınırı ayrımı; deniz adı `planProfile.ts` içindeki `SEAS_OF` |
+| Nüfus ve yoğunluk | TÜİK ADNKS il nüfus yoğunluğu (2025) × il alanı. Resmî nüfusa göre toplamda yaklaşık %1 yukarıdadır (göller alana dahil) |
+| Sektör payları (tarım, sanayi, imalat, inşaat, ticaret-ulaştırma-konaklama) | TÜİK bölgesel GSYH, İBBS-3, 2023–2025 ortalama katma değer payları |
+| Liman yükü (Mt) | Denizcilik GM liman başkanlığı bazında yük elleçleme (2025), merkez ile yazılır |
+| Rakım (ortalama, medyan, P90, >1500 m payı, <200 m payı) | AWS Terrain Tiles, z8 örnekleme (yaklaşık 4 km ızgara) |
+
+### Seçim kuralları
+
+Eşikler `planProfile.ts` içindedir ve testlerle kilitlidir.
+
+| Risk | Koşul | Eylem |
+| --- | --- | --- |
+| Sel | Yoğun il (≥150 kişi/km² ya da ≥1 M nüfus) | **Sünger Şehir Kalkanı** |
+| Sel | Yoğun değil | **Dere Yatağı ve Taşkın Ovası Rehabilitasyonu** |
+| Sel + kuraklık | İkisi de eşikte | **Taşkın Suyu Hasadı** (sinerji, sabit) |
+| Kuraklık | Tarım payı ≥%12 | **Damla Sulama ve Kayıp-Kaçak** |
+| Kuraklık | Tarım payı <%12 | **Dijital Sarnıç Ağı** |
+| Aşırı sıcak | Her il | **Serin Sur Koridorları** (açıklama il nüfusu ve yoğunluğuna göre) |
+| Hava | Sanayi payı ≥%30 ya da imalat ≥%25 | **Baca Filtresi ve YZ Yer Seçimi** |
+| Hava | Sanayi değil | **Temiz Isınma ve Düşük Emisyon Bölgesi** (yalıtım ve ısıtma dönüşümü) |
+| Rüzgar | 10 m ortalama ≥4,3 m/s (≈6 m/s göbek yüksekliği) | **Rüzgâr Kalkanı ve Türbin** |
+| Rüzgar | Eşiğin altı | **Rüzgâr Perdesi ve Çatı Sabitleme** (türbin önerilmez) |
+| Liman | Yıllık yük ≥5 Mt ve sel ya da rüzgar eşikte | **Liman ve Lojistik Hattı Dayanıklılığı** |
+
+Tarihî ilham yalnızca ilgili ilde yazılır (ör. Yerebatan ve Galata yalnızca İstanbul, Safranbolu avluları yalnızca Karabük); diğer illerde genel Anadolu referansları kullanılır. Yeni eylemlerin birim fiyatları **ekip varsayımıdır** ve maliyet bölümünde böyle etiketlenir; kapsam, yerel envanter olmadığı için bütçe payından geri hesaplanır.
+
+**Sınırlamalar:** Enerji dosyaları ulusal toplamdır, il bazlı jeotermal, güneş ve rüzgar kapasitesi plan kurallarına bağlı **değildir** (il bazlı EPDK/TEİAŞ/TÜREB tablosu gelince eklenebilir). Turizm verisi yoktur; ticaret, ulaştırma ve konaklama payı vekil olarak okunur. Kıyı uzunluğu çözünürlüğe bağlıdır, yalnızca eşik olarak kullanılır.
 
 ---
 
