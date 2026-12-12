@@ -3,8 +3,10 @@
 import { useRemoteData } from "@/lib/remoteData";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Crosshair, FileText, Globe2, Landmark, Check, Layers, Loader2, Maximize2, MapPin, MousePointerClick, RefreshCw, Satellite, Share2, ShieldCheck, Target, Wifi, WifiOff } from "lucide-react";
-import Header from "@/components/Header";
+import { ChevronDown, Crosshair, FileText, Globe2, Landmark, Check, Layers, Loader2, Maximize2, MousePointerClick, RefreshCw, Satellite, Share2, ShieldCheck, Target, Wallet, Wifi, WifiOff, type LucideIcon } from "lucide-react";
+import Header, { SECTIONS, type Section } from "@/components/Header";
+import BilgeDrawer from "@/components/BilgeDrawer";
+import MapSummaryCard from "@/components/MapSummaryCard";
 import ResilienceScorePanel from "@/components/ResilienceScorePanel";
 import DefensePlanCard from "@/components/DefensePlanCard";
 import ComparisonArena from "@/components/ComparisonArena";
@@ -59,6 +61,9 @@ const DefenseMap = dynamic(() => import("@/components/DefenseMap"), {
 
 const CUSTOM_ID = "custom";
 
+type PlanKey = "plan" | "budget" | "cost";
+const PLAN_KEYS: PlanKey[] = ["plan", "budget", "cost"];
+
 const MISSION_CARDS = [
   {
     tag: "SKH 11",
@@ -88,7 +93,10 @@ function CommandCenter() {
   );
   const [selectedId, setSelectedId] = useState(DEFAULT_CITY_ID);
   const [loading, setLoading] = useState<Record<string, boolean>>({});
-  const [pair, setPair] = useState<[string, string]>(DEFAULT_COMPARE);
+  const [cmp, setCmp] = useState<string[]>(DEFAULT_COMPARE);
+  const [section, setSection] = useState<Section>("map");
+  const [bilgeOpen, setBilgeOpen] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(true);
   const [analysisCount, setAnalysisCount] = useState(0);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [pendingPoint, setPendingPoint] = useState<{ lat: number; lon: number } | null>(null);
@@ -111,7 +119,8 @@ function CommandCenter() {
   const [copied, setCopied] = useState(false);
   const [urlReady, setUrlReady] = useState(false);
   const [provinceInputs, setProvinceInputs] = useState<ProvinceInputs | null>(null);
-  const [tab, setTab] = useState<"plan" | "budget">("plan");
+  /** Savunma Planları akordeonunda açık bölüm (null: hepsi kapalı). */
+  const [tab, setTab] = useState<PlanKey | null>("plan");
   const { isDark } = useTheme();
   const demoRef = useRef(false);
   const bootstrapped = useRef(false);
@@ -362,7 +371,7 @@ function CommandCenter() {
   );
 
   /* ---------- Paylaşılabilir URL ---------- */
-  // Açılışta: ?city= | ?pt=lat,lon&label= · year · path · budget · view=focus · sat=1 · prov=0 · layer=heat|flood|drought|wind|air|pm25 · py=2013–2026 · pm=1–12 · pp=il · tab=budget
+  // Açılışta: ?section=climate|plans|compare · ?city= | ?pt=lat,lon&label= · cmp=id,id[,id] · year · path · budget · view=focus · sat=1 · prov=0 · layer=heat|flood|drought|wind|air|pm25 · py=2013–2026 · pm=1–12 · pp=il · tab=plan|budget|cost|none
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const y = Number(q.get("year"));
@@ -381,8 +390,17 @@ function CommandCenter() {
     if (q.get("pm") && Number.isInteger(pmo) && pmo >= 1 && pmo <= 12) setPm25Month(pmo);
     const pp = q.get("pp");
     if (pp && PM25_PROVINCES.includes(pp)) setPm25Province(pp);
-    if (q.get("tab") === "budget") setTab("budget");
-    if (q.get("view") === "focus") setFocusMode(true);
+    const tb = q.get("tab");
+    if (tb === "none") setTab(null);
+    else if (tb && (PLAN_KEYS as string[]).includes(tb)) setTab(tb as PlanKey);
+    const sec = SECTIONS.find((x) => x.key === q.get("section"));
+    if (sec) setSection(sec.key);
+    const cm = Array.from(new Set((q.get("cmp") ?? "").split(",").filter((id) => PRESET_BY_ID[id])));
+    if (cm.length >= 2 && cm.length <= 3) setCmp(cm);
+    if (q.get("view") === "focus") {
+      setFocusMode(true);
+      setSection("map");
+    }
 
     const city = q.get("city");
     const pt = q.get("pt")?.split(",").map(Number);
@@ -422,10 +440,12 @@ function CommandCenter() {
       if (pm25Month !== 0) q.set("pm", String(pm25Month));
       if (pm25Province !== "İstanbul") q.set("pp", pm25Province);
     }
-    if (tab !== "plan") q.set("tab", tab);
+    if (tab !== "plan") q.set("tab", tab ?? "none");
+    if (section !== "map") q.set("section", section);
+    if (cmp.join() !== DEFAULT_COMPARE.join()) q.set("cmp", cmp.join(","));
     const qs = q.toString();
     window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
-  }, [urlReady, selectedId, analyses, year, path, budgetM, focusMode, satellite, showProvinces, provinceLayer, pm25Year, pm25Month, pm25Province, tab]);
+  }, [urlReady, selectedId, analyses, year, path, budgetM, focusMode, satellite, showProvinces, provinceLayer, pm25Year, pm25Month, pm25Province, tab, section, cmp]);
 
   const shareLink = useCallback(async () => {
     const url = window.location.href.replace(/([?&])demo=1&?/, "$1").replace(/[?&]$/, "");
@@ -465,25 +485,81 @@ function CommandCenter() {
       case "timeline":
         return <ClimateTimeline analysis={selected} history={history} timeline={timeline} loadingObserved={!observedSeries && !demoMode} selectedYear={year} />;
       case "compare":
-        return <ComparisonArena options={cityList} pair={pair} onPairChange={setPair} scenario={scenario} time={time} />;
+        return <ComparisonArena options={cityList} ids={cmp} onIdsChange={setCmp} scenario={scenario} time={time} />;
     }
   };
 
+  const goSection = useCallback((next: Section) => {
+    setSection(next);
+    setFocusMode(false);
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const plans: { key: PlanKey; label: string; hint: string; Icon: LucideIcon; body: React.ReactNode }[] = [
+    {
+      key: "plan",
+      label: "İklim Savunma Planı",
+      hint: "Önceliklendirilmiş eylemler, SKH 11/13 ve COP31 uyumu, uygulama yol haritası",
+      Icon: ShieldCheck,
+      body: <DefensePlanCard analysis={selected} history={history} offline={demoMode} scenario={scenario} time={time} onActivatePlan={() => handleScenario("2053-resilient")} />,
+    },
+    {
+      key: "budget",
+      label: "COP31 Uyum Bütçesi",
+      hint: "Bütçe ayarı ve mikro bölge hedefleri",
+      Icon: Landmark,
+      body: (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <BudgetOptimizer analysis={selected} budgetM={budgetM} onBudgetChange={handleBudget} />
+          <HotspotTargets
+            analysis={selected}
+            history={history}
+            offline={demoMode}
+            onFocus={(lat, lon) => {
+              goSection("map");
+              flyTo(lat, lon, 12);
+            }}
+          />
+        </div>
+      ),
+    },
+    {
+      key: "cost",
+      label: "Maliyet ve Fayda",
+      hint: "Eylem bazlı maliyet tahmini ve fayda-maliyet oranı",
+      Icon: Wallet,
+      body: <CostEstimate analysis={selected} offline={demoMode} />,
+    },
+  ];
+
+  const panelCls = (key: Section) => (section === key ? "flex flex-col gap-4" : "hidden");
+
   return (
-    <main className="mx-auto flex max-w-[1680px] flex-col gap-4 p-3 sm:p-4">
+    <main className="mx-auto flex max-w-[1680px] flex-col gap-4 p-3 pb-24 sm:p-4 md:pb-4">
       <Header
-        year={year}
-        onYearPick={(y) => {
-          setYear(y);
-          countYearAnalysis();
-        }}
         analysisCount={analysisCount}
+        section={section}
+        onSection={goSection}
+        selected={selected}
+        score={selected.scenarios[scenario].score}
+        cities={cityList}
+        searchBusy={Boolean(loading[CUSTOM_ID])}
+        onPickCity={(id) => {
+          handleSelect(id);
+        }}
+        onPickPlace={(place) => {
+          setSection("map");
+          handlePlacePick(place);
+        }}
+        bilgeOpen={bilgeOpen}
+        onToggleBilge={() => setBilgeOpen((v) => !v)}
       />
 
-      <TimeMachine analysis={selected} time={time} onYearChange={setYear} onYearCommit={countYearAnalysis} onPathChange={setPath} />
+      <TimeMachine analysis={selected} time={time} onYearChange={setYear} onYearCommit={countYearAnalysis} onPathChange={setPath} compact={section !== "climate"} />
 
-      <div className="grid gap-4 lg:grid-cols-5">
-        <section className="panel overflow-hidden lg:col-span-3">
+      {/* Sekme 1 · Harita (her zaman bağlı kalır; gizlenince kamera, katman ve uydu durumu korunur) */}
+      <div id="section-map" role="tabpanel" aria-labelledby="section-tab-map" className={panelCls("map")}>
+        <section className="panel overflow-hidden">
           <div className="flex flex-col gap-3 p-4 pb-3 md:flex-row md:items-center md:justify-between">
             <h2 className="panel-title">
               <Target className="h-4 w-4" /> Türkiye İklim Savunma Haritası
@@ -590,7 +666,7 @@ function CommandCenter() {
             className={
               focusMode
                 ? "fixed inset-0 z-[1000] overflow-hidden bg-slate-950"
-                : "relative m-4 h-[58vh] min-h-[420px] overflow-hidden rounded-xl border border-slate-800"
+                : "relative isolate m-4 h-[calc(100vh-19rem)] min-h-[460px] overflow-hidden rounded-xl border border-slate-800"
             }
           >
             <DefenseMap
@@ -609,37 +685,52 @@ function CommandCenter() {
               provinceLayer={provinceLayer}
               showProvinces={showProvinces}
             />
-            <MapSearch
-              cities={cityList}
-              busy={Boolean(loading[CUSTOM_ID])}
-              onPickCity={handleSelect}
-              onPickPlace={handlePlacePick}
-              className={focusMode ? "right-[14.5rem] top-3" : "right-3 top-3"}
-            />
             {focusMode && (
-              <MapFocusHud
-                cities={cityList}
-                selectedId={selected.id}
-                scenario={scenario}
-                loading={loading}
-                customId={CUSTOM_ID}
-                year={year}
-                path={path}
-                onYearChange={setYear}
-                onYearCommit={countYearAnalysis}
-                onPathChange={setPath}
-                onSelect={handleSelect}
-                onProposal={() => setShowProposal(true)}
-                onExit={() => setFocusMode(false)}
-                onShare={shareLink}
-                shared={copied}
-                showProvinces={showProvinces}
-                provinceLayer={provinceLayer}
-                onLayerChange={setProvinceLayer}
-                onToggleProvinces={() => setShowProvinces((v) => !v)}
-                pm25Controls={<Pm25Controls year={pm25Year} month={pm25Month} onYear={setPm25Year} onMonth={setPm25Month} compact />}
-                renderDrawer={renderDrawer}
-              />
+              <>
+                <MapSearch
+                  cities={cityList}
+                  busy={Boolean(loading[CUSTOM_ID])}
+                  onPickCity={handleSelect}
+                  onPickPlace={handlePlacePick}
+                  className="right-[14.5rem] top-3"
+                />
+                <MapFocusHud
+                  cities={cityList}
+                  selectedId={selected.id}
+                  scenario={scenario}
+                  loading={loading}
+                  customId={CUSTOM_ID}
+                  year={year}
+                  path={path}
+                  onYearChange={setYear}
+                  onYearCommit={countYearAnalysis}
+                  onPathChange={setPath}
+                  onSelect={handleSelect}
+                  onProposal={() => setShowProposal(true)}
+                  onExit={() => setFocusMode(false)}
+                  onShare={shareLink}
+                  shared={copied}
+                  showProvinces={showProvinces}
+                  provinceLayer={provinceLayer}
+                  onLayerChange={setProvinceLayer}
+                  onToggleProvinces={() => setShowProvinces((v) => !v)}
+                  pm25Controls={<Pm25Controls year={pm25Year} month={pm25Month} onYear={setPm25Year} onMonth={setPm25Month} compact />}
+                  renderDrawer={renderDrawer}
+                />
+              </>
+            )}
+            {!focusMode && (
+              <div className={`pointer-events-none absolute inset-0 z-[600] transition-opacity duration-500 ${transitioning ? "invisible opacity-0" : "opacity-100"}`} aria-hidden={transitioning}>
+                <MapSummaryCard
+                  analysis={selected}
+                  scenario={scenario}
+                  time={time}
+                  loading={Boolean(loading[selected.id])}
+                  open={summaryOpen}
+                  onToggle={() => setSummaryOpen((v) => !v)}
+                  onDetail={() => goSection("climate")}
+                />
+              </div>
             )}
             <div className={`pointer-events-none absolute left-3 top-3 z-[500] items-center gap-1.5 rounded-lg border border-slate-700/70 bg-slate-950/90 px-2.5 py-1.5 text-[11px] text-slate-200 shadow-sm ${focusMode ? "hidden" : "flex"}`}>
               {loading[CUSTOM_ID] ? (
@@ -669,92 +760,85 @@ function CommandCenter() {
                 {mapNotice}
               </div>
             )}
-            {selected.id === CUSTOM_ID && (
-              <div className="pointer-events-none absolute right-3 top-[54px] z-[500] flex items-center gap-1 rounded-lg border border-slate-700/70 bg-slate-950/90 px-2.5 py-1.5 font-mono text-[10px] text-slate-300">
-                <MapPin className="h-3 w-3 text-amber-300" />
-                {selected.lat.toFixed(3)}, {selected.lon.toFixed(3)}
-              </div>
-            )}
           </div>
         </section>
-
-        <div
-          className={`transition-all duration-500 lg:col-span-2 ${transitioning ? "pointer-events-none translate-x-4 opacity-0" : "translate-x-0 opacity-100"}`}
-          aria-hidden={transitioning}
-        >
-          <div className="flex flex-col gap-4">
-            <ResilienceScorePanel analysis={selected} scenario={scenario} time={time} loading={Boolean(loading[selected.id])} />
-            <BilgeAdvisor analysis={selected} history={history} offline={demoMode} />
-          </div>
-        </div>
       </div>
 
-      {provinceLayer === "pm25" && !focusMode && (
-        <section className="panel p-4 sm:p-5">
-          <Pm25Panel province={pm25Province} year={pm25Year} month={pm25Month} onProvince={setPm25Province} />
-        </section>
+      {/* Sekme 2 · İklim Analizi & Tarihsel Simülasyon */}
+      {section === "climate" && (
+        <div id="section-climate" role="tabpanel" aria-labelledby="section-tab-climate" className="flex flex-col gap-4">
+          <div className="grid gap-4 lg:grid-cols-5">
+            <div className="lg:col-span-2">
+              <ResilienceScorePanel analysis={selected} scenario={scenario} time={time} loading={Boolean(loading[selected.id])} />
+            </div>
+            <section className="panel flex flex-col gap-3 p-4 sm:p-5 lg:col-span-3">
+              <Pm25Controls year={pm25Year} month={pm25Month} onYear={setPm25Year} onMonth={setPm25Month} />
+              <Pm25Panel province={pm25Province} year={pm25Year} month={pm25Month} onProvince={setPm25Province} />
+            </section>
+          </div>
+          <ClimateTimeline analysis={selected} history={history} timeline={timeline} loadingObserved={!observedSeries && !demoMode} selectedYear={year} />
+        </div>
       )}
 
-      {/* Alt bölüm: sekmeli çalışma alanı */}
-      <section className={`panel transition-opacity duration-500 ${transitioning ? "opacity-40" : "opacity-100"}`} aria-hidden={transitioning}>
-        <div className="flex flex-col gap-3 border-b border-slate-800 p-3 sm:flex-row sm:items-center sm:justify-between">
-          <div role="tablist" aria-label="Plan ve bütçe" className="flex rounded-xl border border-slate-800 bg-slate-900/60 p-1">
-            {(
-              [
-                { key: "plan", label: "İklim Savunma Planı", Icon: ShieldCheck },
-                { key: "budget", label: "Proje Bütçesi", Icon: Landmark },
-              ] as const
-            ).map(({ key, label, Icon }) => (
-              <button
-                key={key}
-                role="tab"
-                id={`tab-${key}`}
-                aria-selected={tab === key}
-                aria-controls={`panel-${key}`}
-                onClick={() => setTab(key)}
-                className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 ${
-                  tab === key ? "seg-active" : "text-slate-400 hover:text-white"
-                }`}
-              >
-                <Icon className="h-4 w-4" /> {label}
-              </button>
+      {/* Sekme 3 · COP31 & SDG Savunma Planları */}
+      {section === "plans" && (
+        <div id="section-plans" role="tabpanel" aria-labelledby="section-tab-plans" className="flex flex-col gap-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            {MISSION_CARDS.map((m) => (
+              <div key={m.tag} className={`panel border px-4 py-3 ${m.cls}`}>
+                <div className="font-mono text-xs font-black">{m.tag}</div>
+                <div className="text-sm font-bold text-white">{m.title}</div>
+                <p className="mt-0.5 text-[11px] leading-snug text-slate-400">{m.text}</p>
+              </div>
             ))}
           </div>
+          <section className="panel divide-y divide-slate-800">
+            {plans.map(({ key, label, hint, Icon, body }) => {
+              const isOpen = tab === key;
+              return (
+                <div key={key}>
+                  <h2>
+                    <button
+                      id={`plan-head-${key}`}
+                      aria-expanded={isOpen}
+                      aria-controls={`plan-body-${key}`}
+                      onClick={() => setTab(isOpen ? null : key)}
+                      className="flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-slate-800/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-400/60 sm:px-5"
+                    >
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-emerald-500/10 text-emerald-300">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-bold text-white">{label}</span>
+                        <span className="block truncate text-[11px] text-slate-400">{hint}</span>
+                      </span>
+                      <ChevronDown className={`h-5 w-5 shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                    </button>
+                  </h2>
+                  {isOpen && (
+                    <div id={`plan-body-${key}`} role="region" aria-labelledby={`plan-head-${key}`} className="tab-body p-4 sm:p-5">
+                      {body}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </section>
           <button
             onClick={() => setShowProposal(true)}
-            className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-500/10 px-4 py-2 text-sm font-bold text-emerald-300 transition hover:bg-emerald-500/20"
+            className="flex items-center justify-center gap-2 self-start rounded-xl border border-emerald-500/50 bg-emerald-500/10 px-4 py-2.5 text-sm font-bold text-emerald-300 transition hover:bg-emerald-500/20"
           >
             <FileText className="h-4 w-4" /> COP31 Teklif Özeti Oluştur
           </button>
         </div>
-        <div className="tab-body p-4 sm:p-5" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-          {tab === "plan" ? (
-            <DefensePlanCard analysis={selected} history={history} offline={demoMode} scenario={scenario} time={time} onActivatePlan={() => handleScenario("2053-resilient")} />
-          ) : (
-            <div className="flex flex-col gap-6">
-              <div className="grid gap-6 lg:grid-cols-2">
-                <BudgetOptimizer analysis={selected} budgetM={budgetM} onBudgetChange={handleBudget} />
-                <HotspotTargets analysis={selected} history={history} offline={demoMode} onFocus={(lat, lon) => flyTo(lat, lon, 12)} />
-              </div>
-              <CostEstimate analysis={selected} offline={demoMode} />
-            </div>
-          )}
+      )}
+
+      {/* Sekme 4 · Şehir Karşılaştırma */}
+      {section === "compare" && (
+        <div id="section-compare" role="tabpanel" aria-labelledby="section-tab-compare" className="flex flex-col gap-4">
+          <ComparisonArena options={cityList} ids={cmp} onIdsChange={setCmp} scenario={scenario} time={time} />
         </div>
-      </section>
-
-      <ClimateTimeline analysis={selected} history={history} timeline={timeline} loadingObserved={!observedSeries && !demoMode} selectedYear={year} />
-
-      <ComparisonArena options={cityList} pair={pair} onPairChange={setPair} scenario={scenario} time={time} />
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        {MISSION_CARDS.map((m) => (
-          <div key={m.tag} className={`panel border px-4 py-3 ${m.cls}`}>
-            <div className="font-mono text-xs font-black">{m.tag}</div>
-            <div className="text-sm font-bold text-white">{m.title}</div>
-            <p className="mt-0.5 text-[11px] leading-snug text-slate-400">{m.text}</p>
-          </div>
-        ))}
-      </div>
+      )}
 
       <footer className="pb-2 text-center text-[11px] text-slate-500">
         SurHattı 2053 · Hava ve rakım verisi:{" "}
@@ -766,6 +850,8 @@ function CommandCenter() {
           Tüm kaynaklar ve varsayımlar →
         </Link>
       </footer>
+
+      <BilgeDrawer open={bilgeOpen} onClose={() => setBilgeOpen(false)} analysis={selected} history={history} offline={demoMode} context={section} year={year} path={path} />
 
       {showProposal && (
         <ProposalModal

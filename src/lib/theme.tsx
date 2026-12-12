@@ -108,6 +108,7 @@ export function useChartColors() {
             yearLine: "#38bdf8",
             a: "#f5c451",
             b: "#22d3ee",
+            c: "#34d399",
           }
         : {
             grid: "#e2e8f0",
@@ -130,6 +131,7 @@ export function useChartColors() {
             yearLine: "#0369a1",
             a: "#d97706",
             b: "#0891b2",
+            c: "#059669",
           },
     [isDark],
   );

@@ -836,4 +836,4 @@ export const PRESET_BY_ID: Record<string, PresetCity> = Object.fromEntries(
 );
 
 export const DEFAULT_CITY_ID = "istanbul";
-export const DEFAULT_COMPARE: [string, string] = ["istanbul", "ankara"];
+export const DEFAULT_COMPARE: string[] = ["istanbul", "ankara", "antalya"];
