@@ -44,8 +44,35 @@ export function floodRecordsOrEstimate(p: string | null, year: number): number |
   return floodRecords(p, year) ?? floodEarly(p);
 }
 
-/** Sel temel riskine eklenecek gözlenen sapma (puan). 2021 ve sonrası 0: kayıt yok, senaryo parametreleri geçerli. */
+/** Ulusal kayıt düzeyi (il başına ortalama, üst sınırlı) / 2007–2020 ortalaması. */
+const nationalRatio = memoEpoch((): number[] => {
+  const nat = national();
+  const ref = mean(nat.slice(REF_FROM - FLOOD_FIRST_YEAR)) || 1;
+  return nat.map((v) => v / ref);
+});
+
+/**
+ * Kayıt kapsamı (0–1): o yıl ulusal olarak kaydedilen sel sayısının 2007–2020 ortalamasına oranı, 1'de sınırlı.
+ * Kayıt sayısı 1980'lerden 2010'lara kısmen raporlama kapsamının genişlemesiyle arttı (ve 2016'dan sonra yeniden düşüyor);
+ * bu oran, "kayıt yok" ile "sel yaşanmadı"yı ayırır. 1980 öncesi için 1980–1999 ortalaması kullanılır.
+ */
+export function floodCoverage(year: number): number {
+  const r = nationalRatio();
+  const v = isFloodYear(year) ? r[year - FLOOD_FIRST_YEAR] : mean(r.slice(0, EARLY_TO - FLOOD_FIRST_YEAR + 1));
+  return Math.min(1, Math.max(0, v));
+}
+
+/** Kayıt kapsamına göre beklenen kayıt sayısı: ilin referans düzeyi × o yılın kapsamı. */
+export function floodExpected(p: string | null, year: number): number {
+  return floodBase(p) * floodCoverage(year);
+}
+
+/**
+ * Sel temel riskine eklenecek gözlenen sapma (puan): (kayıt − kapsama göre beklenen) ölçeklenmiş hâli.
+ * Kapsamın düşük olduğu yıllarda (1980'ler, 2018–2020) kayıt yokluğu riski düşürmez; kayıtlı bir olay ise tam sayılır.
+ * 2021 ve sonrası 0: kayıt yok, senaryo parametreleri geçerli.
+ */
 export function floodDelta(p: string | null, year: number): number {
   const r = floodRecordsOrEstimate(p, year);
-  return r === undefined ? 0 : (FLOOD_POINTS * (r - floodBase(p))) / FLOOD_CAP;
+  return r === undefined ? 0 : (FLOOD_POINTS * (r - floodExpected(p, year))) / FLOOD_CAP;
 }

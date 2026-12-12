@@ -6,7 +6,7 @@ import { TEMP_ANNUAL } from "@/data/temperature";
 import { WIND_MEAN, WIND_PEAK } from "@/data/wind";
 import { TURKEY_PROVINCES } from "@/data/turkeyProvinces";
 import { DROUGHT_FIRST_YEAR, DROUGHT_LAST_YEAR, droughtBase, droughtClimatology, droughtMonths, droughtMonthsOrClimate, droughtStressDelta } from "@/lib/drought";
-import { FLOOD_CAP, FLOOD_FIRST_YEAR, FLOOD_LAST_YEAR, floodBase, floodDelta, floodEarly, floodRecords, floodRecordsOrEstimate } from "@/lib/flood";
+import { FLOOD_CAP, FLOOD_FIRST_YEAR, FLOOD_LAST_YEAR, FLOOD_POINTS, floodBase, floodCoverage, floodDelta, floodEarly, floodExpected, floodRecords, floodRecordsOrEstimate } from "@/lib/flood";
 import {
   PM25_EU,
   PM25_FIRST_YEAR,
@@ -100,6 +100,32 @@ describe("sel kayıtları", () => {
     expect(floodRecordsOrEstimate(sample, FLOOD_LAST_YEAR + 1)).toBeUndefined();
     expect(floodDelta(sample, FLOOD_LAST_YEAR + 3)).toBe(0);
     expect(floodRecordsOrEstimate(sample, 1900)).toBe(floodEarly(sample));
+  });
+  it("kayıt kapsamı 0–1 aralığındadır; 1980'lerde ve 2018–2020'de düşük, 2009–2015'te tamdır", () => {
+    for (let y = 1900; y <= 2030; y += 5) expect(floodCoverage(y)).toBeGreaterThanOrEqual(0);
+    for (let y = 1900; y <= 2030; y += 5) expect(floodCoverage(y)).toBeLessThanOrEqual(1);
+    expect(floodCoverage(1985)).toBeLessThan(0.2);
+    expect(floodCoverage(2019)).toBeLessThan(0.2);
+    for (const y of [2009, 2010, 2011, 2014, 2015]) expect(floodCoverage(y)).toBe(1);
+    expect(floodCoverage(1900)).toBe(floodCoverage(1850));
+  });
+  it("kapsam düzeltmesi: düşük kapsamlı yılda kayıt yokluğu riski düşürmez", () => {
+    for (const n of names) {
+      for (const y of [1982, 1985, 2018, 2019, 2020]) {
+        if (floodRecords(n, y) !== 0) continue;
+        const naive = (FLOOD_POINTS * (0 - floodBase(n))) / FLOOD_CAP;
+        expect(floodDelta(n, y)).toBeGreaterThanOrEqual(naive);
+        expect(floodDelta(n, y)).toBeGreaterThanOrEqual(-(FLOOD_POINTS * floodExpected(n, y)) / FLOOD_CAP - 1e-9);
+      }
+    }
+  });
+  it("tam kapsamlı yılda (2009–2015) düzeltme sapmayı değiştirmez", () => {
+    for (const n of ["İstanbul", "Ankara", "Rize"]) {
+      for (const y of [2010, 2012, 2015]) {
+        const naive = (FLOOD_POINTS * ((floodRecords(n, y) as number) - floodBase(n))) / FLOOD_CAP;
+        expect(floodDelta(n, y)).toBeCloseTo(naive, 9);
+      }
+    }
   });
   it("referans düzeyinin üstündeki yıl pozitif sapma verir", () => {
     const base = floodBase("İstanbul");

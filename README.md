@@ -391,7 +391,11 @@ S      = (0,75·normal + 0,25·canlı) · maruziyet
 | 2021–2026 | Tahmin | Dosyada bu yıllar `NA` (kayıt yok); referans düzey kullanılır, sapma 0 |
 | 2027–2053 | Senaryo tahmini | Mevcut senaryo yağış çarpanı (`Y`); sapma 0 |
 
-Kayıt sayısı zamanla belirgin artar (1980'lerde ulusal toplam yılda ~3–20, 2009–2015'te ~90–230). Bu artışın bir kısmı gerçek sel sıklığı, bir kısmı kayıt kapsamının genişlemesidir; bu yüzden eski yıllarda sel riski olduğundan düşük görünebilir.
+Kayıt sayısı zamanla belirgin artar (1980'lerde ulusal toplam yılda ~3–20, 2009–2015'te ~90–230). Bu artışın bir kısmı gerçek sel sıklığı, bir kısmı kayıt kapsamının genişlemesidir (2016'dan sonra kayıtlar yeniden düşer, 2018–2020'de neredeyse yoktur). Bu yüzden sapma ham kayıt sayısına göre değil, **kapsama göre beklenen sayıya** göre hesaplanır:
+
+`kapsam(yıl) = min(1, ulusal kayıt düzeyi(yıl) / 2007–2020 ortalaması)`, `beklenen = il referansı × kapsam`, `sapma = 18 · (kayıt − beklenen) / 6`.
+
+Tam kapsamlı yıllarda (2009–2015) sonuç değişmez; kapsamın düşük olduğu yıllarda (1980'ler, 2018–2020) kayıt yokluğu riski düşürmez, kayıtlı bir olay ise tam sayılır. İstanbul'un 2018 sel sapması −10,5 puandan −0,5'e çıkar.
 
 **Kuraklık & Su Stresi (K)**
 
