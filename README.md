@@ -314,7 +314,7 @@ Harita `next/dynamic` ile `ssr: false` olarak yüklenir; MapLibre `window` ve We
 - `https://api.open-meteo.com/v1/elevation`: noktanın deniz seviyesinden yüksekliği (rakım).
 - `https://archive-api.open-meteo.com/v1/archive`: 1940'tan geçen yıla **ERA5** yeniden analizi; günlük `temperature_2m_mean` ve `precipitation_sum` (600 yıllık zaman ikizinin gözlem dönemi). Seri yılda bir değiştiği için tarayıcıda `localStorage`'a yazılır; bu, ücretsiz kotanın (HTTP 429) tekrar tekrar harcanmasını önler. Arşive ulaşılamazsa rozet **Trend modeli (yedek)** olur.
 
-**Veri seti (pakete gömülü değil):** `public/data/iklim-yedek.json` (yedek) ve Supabase, il bazlı aylık PM2.5 ortalamalarını içerir (2013–2026, 81 il × 12 ay, µg/m³). Kaynak dosya `data/pm25_il_aylik_uzun.csv` olarak depoda tutulur. Hava Kirliliği alt riski ve PM2.5 katmanı bu veriyi kullanır; ölçüm olmayan yıllar tahminle doldurulur ve arayüzde `TAHMİN` etiketiyle işaretlenir.
+**Veri seti (pakete gömülü değil):** `public/data/iklim-yedek.json` (yedek) ve Supabase, il bazlı aylık PM2.5 ortalamalarını içerir (2013–2026, 81 il × 12 ay, µg/m³). Kaynak: WUSTL ACAG (Washington University in St. Louis, Atmospheric Composition Analysis Group) uydu tabanlı yüzey PM2.5 ürünü; ürün sürümü dosyada yazmıyor, il aylık serileri ekip tarafından işlendi. Kaynak dosya `data/pm25_il_aylik_uzun.csv` olarak depoda tutulur. Hava Kirliliği alt riski ve PM2.5 katmanı bu veriyi kullanır; ölçüm olmayan yıllar tahminle doldurulur ve arayüzde `TAHMİN` etiketiyle işaretlenir.
 
 Bu 37 günlük pencereden şu göstergeler türetilir: ortalama/zirve Tmax, 30°C üstü gün sayısı, toplam ve en yüksek günlük yağış, 20 mm üstü yağışlı gün sayısı, toplam evapotranspirasyon (ET₀), en yüksek rüzgâr ve rakım.
 
@@ -394,7 +394,7 @@ S      = (0,75·normal + 0,25·canlı) · maruziyet
 
 `Rx1gün`: yıllık en yüksek 1 günlük yağış, `Y`: senaryo yağış yoğunluk çarpanı.
 
-**ΔS_kayıt (kayıtlı sel sapması)** (`src/lib/flood.ts`, `src/data/flood.ts`; ham CSV: `data/sel_taskin_81_il_1980_2026_uzun.csv`)
+**ΔS_kayıt (kayıtlı sel sapması)** (`src/lib/flood.ts`, `src/data/flood.ts`; ham CSV: `data/sel_taskin_81_il_1980_2026_uzun.csv`) — kaynak kurum: DSİ (Devlet Su İşleri Genel Müdürlüğü)
 
 `ΔS_kayıt = 18 · (min(kayıt(yıl), 6) − min(kayıt, 6)(2007–2020 ort.)) / 6` puan; il bilinmiyorsa 81 il ortalaması.
 
