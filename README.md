@@ -144,7 +144,7 @@ Durum `history.replaceState` ile adrese yazılır ve açılışta okunur; yalnı
 | Parametre | Anlam |
 | --- | --- |
 | `city` | Hazır şehir kimliği (`istanbul`, `antalya`, `karabuk`, `ankara`, `izmir`, `trabzon`, `konya`, `hatay`) |
-| `pt`, `label` | Haritadan seçilen nokta / il / ilçe: `pt=40.1234,30.5000&label=Bolu` |
+| `pt`, `label` | Haritadan seçilen nokta / il / ilçe: `pt=40.1234,30.5000&label=Bolu`. Türkiye sınırları dışındaki noktalar yok sayılır |
 | `year`, `path` | Zaman Makinesi yılı (1453–2053) ve `crisis` / `resilient` yolu |
 | `budget` | Proje bütçesi (10–150 M$) |
 | `layer`, `py`, `pm`, `pp` | Harita katmanı (`heat`, `flood`, `drought`, `wind`, `air`, `pm25`); PM2.5 için yıl (2013–2026), ay (1–12; yoksa yıllık ortalama) ve il |
@@ -201,7 +201,7 @@ Notlar:
 ## Test ve CI
 
 ```bash
-npm test          # vitest run (83 birim test, ~1 sn)
+npm test          # vitest run (113 birim test, ~1 sn)
 npm run test:watch
 ```
 
@@ -214,6 +214,7 @@ npm run test:watch
 | `geo.test.ts` | `provinceAt` (kıyı toleransı dahil), Türkçe arama, `tr-provinces.json` çözme ve doğrulama |
 | `remoteData.test.ts` | Supabase yük doğrulaması: eksik il, yanlış uzunluk, sayı olmayan değer reddedilir (statik yedeğe düşme güvencesi), yedek dosyanın geçerliliği, veri depolarının pakete gömülmemesi ve veri yüklenince türetilmiş değerlerin tazelenmesi |
 | `provinceScores.test.ts` | İl katmanları ve 81 il tahmini |
+| `inTurkey.test.ts` | Türkiye sınırı denetimi: iç ve dış noktalar (komşu ülkeler, deniz), tüm hazır şehirler ve yer adları içeride, yüksek çözünürlüklü sınır yüklüyken de aynı sonuç |
 | `reportUrl.test.ts` | `/rapor` adresinin parametreleri (hazır şehir, özel nokta, `print`, `demo`) |
 
 ### Veri yükleme ve paket boyutu

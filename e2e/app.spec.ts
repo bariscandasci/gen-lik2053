@@ -200,3 +200,38 @@ test.describe("veri yükleme", () => {
     await expect(page.getByRole("tablist", { name: "Çalışma alanı" })).toHaveCount(0);
   });
 });
+
+test.describe("Türkiye sınırı", () => {
+  const NOTICE = "Yalnızca Türkiye sınırları içinde analiz yapılabilir";
+
+  test("haritada Türkiye dışına tıklamak uyarı verir ve nokta oluşturmaz; içine tıklamak analiz eder", async ({ page }) => {
+    await openApp(page);
+    const canvas = page.locator("#section-map canvas.maplibregl-canvas").first();
+    await expect(canvas).toBeVisible();
+    await page.waitForTimeout(2000);
+    const box = (await canvas.boundingBox())!;
+    // Sol kenar ortası: Ege / Yunanistan açıkları (Türkiye dışı).
+    await page.mouse.click(box.x + 12, box.y + box.height * 0.5);
+    await expect(page.getByText(NOTICE)).toBeVisible();
+    await expect(page.getByRole("tab", { name: /Özel Nokta/ })).toHaveCount(0);
+    expect(params(page).get("pt")).toBeNull();
+    // Harita ortası: Orta Anadolu.
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.55);
+    await expect.poll(() => params(page).get("pt")).not.toBeNull();
+  });
+
+  test("paylaşılan bağlantıdaki Türkiye dışı nokta yok sayılır; içeridekini açar", async ({ page }) => {
+    await openApp(page, "pt=40.1800,44.5100&label=Erivan");
+    await page.waitForTimeout(1500);
+    expect(params(page).get("pt")).toBeNull();
+    await openApp(page, "pt=37.0300,27.4300&label=Bodrum");
+    await expect.poll(() => params(page).get("pt")).toBe("37.0300,27.4300");
+  });
+
+  test("PDF raporu Türkiye dışı noktayı İstanbul'a düşürür", async ({ page }) => {
+    await page.route(/arcgisonline|amazonaws|supabase\.co|open-meteo|cartocdn/, (r) => r.abort());
+    await page.goto("/rapor?pt=40.1800,44.5100&label=Erivan&demo=1");
+    await expect(page.locator("main.rp-page")).toHaveAttribute("data-ready", "true", { timeout: 20_000 });
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("İstanbul");
+  });
+});
