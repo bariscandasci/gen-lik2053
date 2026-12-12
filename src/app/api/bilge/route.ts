@@ -14,6 +14,8 @@ const MAX_MESSAGES = 40;
 const MAX_CHARS = 16000;
 // Bilge-9B, RTX 3050'de kısmen CPU'ya taşındığı için uzun yanıtlar dakikalar sürebilir.
 const TIMEOUT_MS = 180_000;
+// Akışta toplam süre sınırı yok; yalnızca sunucunun yanıt başlıklarını göndermesi beklenir.
+const STREAM_CONNECT_MS = 30_000;
 
 function config() {
   const url = process.env.BILGEM_AI_API_URL;
@@ -72,16 +74,22 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `messages: 1–${MAX_MESSAGES} mesaj, rol system/user/assistant, toplam en fazla ${MAX_CHARS} karakter` }, { status: 400 });
   }
 
+  const upstreamBody = {
+    model: cfg.model,
+    messages,
+    max_tokens: Math.round(clampNum(payload.max_tokens, 1, 1024, 400)),
+    temperature: clampNum(payload.temperature, 0, 1.5, 0.6),
+    ...(typeof payload.repetition_penalty === "number" ? { repetition_penalty: clampNum(payload.repetition_penalty, 1, 2, 1.1) } : {}),
+  };
+  const headers = { "Content-Type": "application/json", ...(cfg.key ? { Authorization: `Bearer ${cfg.key}` } : {}) };
+
+  if (payload.stream === true) return streamCompletion(req, cfg.url, headers, upstreamBody);
+
   try {
     const res = await fetch(cfg.url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...(cfg.key ? { Authorization: `Bearer ${cfg.key}` } : {}) },
-      body: JSON.stringify({
-        model: cfg.model,
-        messages,
-        max_tokens: Math.round(clampNum(payload.max_tokens, 1, 1024, 400)),
-        temperature: clampNum(payload.temperature, 0, 1.5, 0.6),
-      }),
+      headers,
+      body: JSON.stringify(upstreamBody),
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -102,4 +110,61 @@ export async function POST(req: Request) {
       { status: timeout ? 504 : 503 },
     );
   }
+}
+
+/**
+ * Bilge-9B'nin SSE akışını tarayıcıya düz metin (text/plain) olarak aktarır.
+ * Tarayıcı isteği iptal ederse yukarı akış da kesilir ve sunucu üretimi durdurur.
+ */
+async function streamCompletion(req: Request, url: string, headers: Record<string, string>, body: Record<string, unknown>) {
+  const upstream = new AbortController();
+  req.signal.addEventListener("abort", () => upstream.abort());
+  const connectTimer = setTimeout(() => upstream.abort(new DOMException("connect timeout", "TimeoutError")), STREAM_CONNECT_MS);
+
+  let res: Response;
+  try {
+    res = await fetch(url, { method: "POST", headers, body: JSON.stringify({ ...body, stream: true }), cache: "no-store", signal: upstream.signal });
+  } catch (e) {
+    const timeout = e instanceof DOMException && e.name === "TimeoutError";
+    return NextResponse.json(
+      { error: timeout ? "Bilge-9B sunucusu yanıt vermedi" : "Bilge-9B sunucusuna ulaşılamadı (python server.py çalışıyor mu?)" },
+      { status: timeout ? 504 : 503 },
+    );
+  } finally {
+    clearTimeout(connectTimer);
+  }
+
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => null);
+    const detail: string = data?.detail ?? `Bilge-9B sunucusu ${res.status} döndürdü`;
+    const outdated = /stream/i.test(detail);
+    return NextResponse.json(
+      { error: outdated ? "Bilge-9B sunucusu eski sürüm; setup-windows.ps1 -SkipInstall ile server.py'yi güncelleyip yeniden başlatın" : detail },
+      { status: 502 },
+    );
+  }
+
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let pending = "";
+  const toText = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      pending += decoder.decode(chunk, { stream: true });
+      const lines = pending.split("\n");
+      pending = lines.pop() ?? "";
+      for (const line of lines) {
+        if (!line.startsWith("data: ") || line === "data: [DONE]") continue;
+        try {
+          const content = JSON.parse(line.slice(6)).choices?.[0]?.delta?.content;
+          if (content) controller.enqueue(encoder.encode(content));
+        } catch {
+          // Yarım ya da bozuk satır: atla.
+        }
+      }
+    },
+  });
+
+  return new Response(res.body.pipeThrough(toText), {
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Bilge-Model": String(body.model) },
+  });
 }

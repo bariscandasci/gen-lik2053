@@ -11,6 +11,7 @@ sığmayan katmanlar CPU belleğine ve ./offload klasörüne taşınır.
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -28,10 +29,18 @@ import torch
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from accelerate import init_empty_weights
 from pydantic import BaseModel, Field
-from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+from transformers import (
+    AutoConfig,
+    AutoModelForCausalLM,
+    AutoTokenizer,
+    BitsAndBytesConfig,
+    StoppingCriteria,
+    StoppingCriteriaList,
+    TextIteratorStreamer,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = os.environ.get("BILGE_MODEL_PATH", str(BASE_DIR))
@@ -214,6 +223,8 @@ class ChatRequest(BaseModel):
     max_tokens: int = Field(default=512, ge=1, le=4096)
     temperature: float = Field(default=0.7, ge=0.0, le=2.0)
     top_p: float = Field(default=0.9, gt=0.0, le=1.0)
+    # Base modeller kendini tekrar etmeye eğilimli; 1,0 = ceza yok.
+    repetition_penalty: float = Field(default=1.1, ge=1.0, le=2.0)
     stop: Optional[Union[str, List[str]]] = None
     stream: bool = False
 
@@ -235,17 +246,39 @@ def build_prompt(messages: List[ChatMessage]) -> tuple[str, List[str]]:
     return "\n".join(parts), [TURN_STOP]
 
 
-def generate(req: ChatRequest) -> dict:
+class _StopFlag(StoppingCriteria):
+    def __init__(self, event: threading.Event):
+        self.event = event
+
+    def __call__(self, input_ids, scores, **kwargs) -> bool:
+        return self.event.is_set()
+
+
+def prepare(req: ChatRequest):
     model, tokenizer = state["model"], state["tokenizer"]
     prompt, default_stops = build_prompt(req.messages)
     stops = default_stops + ([req.stop] if isinstance(req.stop, str) else (req.stop or []))
-
     inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
-    gen_kwargs = {"max_new_tokens": req.max_tokens, "pad_token_id": tokenizer.pad_token_id, "eos_token_id": tokenizer.eos_token_id}
+    gen_kwargs = {
+        "max_new_tokens": req.max_tokens,
+        "pad_token_id": tokenizer.pad_token_id,
+        "eos_token_id": tokenizer.eos_token_id,
+        "repetition_penalty": req.repetition_penalty,
+    }
     if req.temperature > 0:
         gen_kwargs.update(do_sample=True, temperature=req.temperature, top_p=req.top_p)
     else:
         gen_kwargs["do_sample"] = False
+    return inputs, gen_kwargs, stops
+
+
+def completion_id() -> str:
+    return f"chatcmpl-{uuid.uuid4().hex[:24]}"
+
+
+def generate(req: ChatRequest) -> dict:
+    model, tokenizer = state["model"], state["tokenizer"]
+    inputs, gen_kwargs, stops = prepare(req)
     with generate_lock, torch.inference_mode():
         output = model.generate(**inputs, **gen_kwargs)
     new_tokens = output[0][inputs["input_ids"].shape[1]:]
@@ -260,13 +293,65 @@ def generate(req: ChatRequest) -> dict:
     prompt_tokens = int(inputs["input_ids"].shape[1])
     completion_tokens = int(len(new_tokens))
     return {
-        "id": f"chatcmpl-{uuid.uuid4().hex[:24]}",
+        "id": completion_id(),
         "object": "chat.completion",
         "created": int(time.time()),
         "model": MODEL_ID,
         "choices": [{"index": 0, "message": {"role": "assistant", "content": text.strip()}, "finish_reason": finish_reason}],
         "usage": {"prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens, "total_tokens": prompt_tokens + completion_tokens},
     }
+
+
+def stream_generate(req: ChatRequest):
+    """OpenAI uyumlu SSE akışı. Yavaş donanımda metin üretildikçe istemciye ulaşır."""
+    model, tokenizer = state["model"], state["tokenizer"]
+    inputs, gen_kwargs, stops = prepare(req)
+    streamer = TextIteratorStreamer(tokenizer, skip_prompt=True, skip_special_tokens=True)
+    stop_event = threading.Event()
+    gen_kwargs.update(streamer=streamer, stopping_criteria=StoppingCriteriaList([_StopFlag(stop_event)]))
+
+    def run() -> None:
+        try:
+            with generate_lock, torch.inference_mode():
+                model.generate(**inputs, **gen_kwargs)
+        finally:
+            streamer.end()
+
+    threading.Thread(target=run, daemon=True).start()
+
+    cid, created = completion_id(), int(time.time())
+
+    def chunk(delta: dict, finish: Optional[str] = None) -> str:
+        body = {"id": cid, "object": "chat.completion.chunk", "created": created, "model": MODEL_ID,
+                "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
+        return f"data: {json.dumps(body, ensure_ascii=False)}\n\n"
+
+    # Bir durdurma dizisinin yarısı gönderilmesin diye en uzun dizi kadar metin bekletilir.
+    hold = max((len(s) for s in stops), default=0)
+    buffer, finish = "", "length"
+    try:
+        yield chunk({"role": "assistant"})
+        for piece in streamer:
+            buffer += piece
+            hit = min((i for i in (buffer.find(s) for s in stops) if i != -1), default=-1)
+            if hit != -1:
+                if buffer[:hit]:
+                    yield chunk({"content": buffer[:hit]})
+                buffer, finish = "", "stop"
+                stop_event.set()
+                break
+            if len(buffer) > hold:
+                out, buffer = buffer[: len(buffer) - hold], buffer[len(buffer) - hold:]
+                yield chunk({"content": out})
+        else:
+            finish = "stop"
+        if buffer:
+            yield chunk({"content": buffer})
+        yield chunk({}, finish)
+        yield "data: [DONE]\n\n"
+    finally:
+        # İstemci bağlantıyı keserse üretim de durur ve GPU kilidi serbest kalır.
+        stop_event.set()
 
 
 @app.get("/health")
@@ -284,13 +369,17 @@ def list_models() -> dict:
 
 
 @app.post("/v1/chat/completions", dependencies=[Depends(require_key)])
-async def chat_completions(req: ChatRequest) -> dict:
+async def chat_completions(req: ChatRequest):
     if state["model"] is None:
         raise HTTPException(status_code=503, detail="Model henüz yükleniyor")
-    if req.stream:
-        raise HTTPException(status_code=400, detail="Bu sunucu stream=true desteklemiyor")
     if not req.messages:
         raise HTTPException(status_code=400, detail="messages boş olamaz")
+    if req.stream:
+        return StreamingResponse(
+            stream_generate(req),
+            media_type="text/event-stream; charset=utf-8",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
     return await run_in_threadpool(generate, req)
 
 
