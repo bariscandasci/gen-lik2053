@@ -298,7 +298,7 @@ export function BilgeAdvisor({
             <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-200">{it.a}</p>
             <div className={`mt-1.5 text-[10px] ${it.source === "bilge" || it.source === "gemini" ? "text-sky-300/80" : "text-amber-300/80"}`}>
               {it.source === "bilge" || it.source === "gemini"
-                ? `${it.source === "gemini" ? "Google Gemini" : "Bilge-9B"} · ${it.cached ? "önbellekten (anında)" : `${(it.ms / 1000).toFixed(1)} sn`}`
+                ? `${it.source === "gemini" ? "" : "Bilge-9B · "}${it.cached ? "önbellekten (anında)" : `${(it.ms / 1000).toFixed(1)} sn`}`
                 : `${it.source === "fallback" ? "Kural tabanlı yedek motor" : "Yanıt yok"} · ${it.reason ?? "Bilge-9B kullanılamadı"}`}
             </div>
           </article>
@@ -343,7 +343,7 @@ export function ActionAsk({ analysis, ctx, offline }: { analysis: CityAnalysis; 
       if (gemini && (!offline || readBilgeCache(gKey))) {
         try {
           const g = await askBilge(gKey, buildActionChatMessages(analysis, ctx, q), { engine: "gemini", maxTokens: 240, temperature: 0.4, signal: ctrl.signal, clean: tidyModelText });
-          setItems((p) => [{ id, q, a: g.text, src: `Google Gemini · ${g.cached ? "önbellekten" : (g.ms / 1000).toFixed(1) + " sn"}` }, ...p].slice(0, 4));
+          setItems((p) => [{ id, q, a: g.text, src: `${g.cached ? "önbellekten" : (g.ms / 1000).toFixed(1) + " sn"}` }, ...p].slice(0, 4));
           return;
         } catch (ge) {
           if (ctrl.signal.aborted) return;
