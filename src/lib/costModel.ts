@@ -401,6 +401,10 @@ function slopeScope(a: CityAnalysis): ScopeHit {
 }
 
 function peopleScope(a: CityAnalysis): ScopeHit {
+  // Nüfus tabanı tek kaynak: il nüfusu (TÜİK ADNKS yoğunluğu × il alanı). Hazır şehir metni yalnızca il bulunamazsa yedektir.
+  const prov = a.reference.air?.province ?? null;
+  const prof = profileFor(prov);
+  if (prof) return { raw: prof.population, from: "kayit", note: `${prov} ilinin yaklaşık nüfusu ${populationLabel(prof.population)} (TÜİK ADNKS yoğunluğu × il alanı)` };
   const preset = a.isPreset ? PRESET_BY_ID[a.id] : undefined;
   if (preset) {
     const people = sumPattern(preset.population, /(\d+(?:[.,]\d+)?)\s*(bin|milyon|milyar)/gi);
@@ -408,9 +412,6 @@ function peopleScope(a: CityAnalysis): ScopeHit {
   }
   const exposed = sumPattern(hotspotText(a.hotspots), /(\d+(?:[.,]\d+)?)\s*(bin|milyon|milyar)?\s*kişi/gi);
   if (exposed > 0) return { raw: exposed, from: "kayit", note: `Mikro bölgelerde kayıtlı ${qty(exposed)} kişi` };
-  const prov = a.reference.air?.province ?? null;
-  const prof = profileFor(prov);
-  if (prof) return { raw: prof.population, from: "kayit", note: `${prov} ilinin yaklaşık nüfusu ${populationLabel(prof.population)} (TÜİK ADNKS yoğunluğu × il alanı)` };
   const raw = PEOPLE_REF * a.reference.imperviousness * (0.6 + a.reference.urbanHeatIsland);
   return {
     raw,

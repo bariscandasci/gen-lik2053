@@ -161,11 +161,12 @@ export default function CarbonCard({ cityId, cityName, people, peopleBasis, prov
 /** Savunma planından ayrı duran karbon ayak izi bölümü. */
 export function CarbonSection({ analysis }: { analysis: CityAnalysis }) {
   const carbonPeople = useMemo(() => {
-    const preset = analysis.isPreset ? parsePopulation(PRESET_BY_ID[analysis.id]?.population) : null;
-    if (preset) return { people: preset, basis: "şehir nüfusu" };
+    // Nüfus tabanı tek kaynak: il nüfusu (ADNKS yoğunluğu × il alanı), maliyet modeliyle aynı. Hazır şehir metni yalnızca yedek.
     const prov = analysis.reference.air?.province ?? null;
     const prof = profileFor(prov);
     if (prof) return { people: prof.population, basis: `${prov} ili nüfusu` };
+    const preset = analysis.isPreset ? parsePopulation(PRESET_BY_ID[analysis.id]?.population) : null;
+    if (preset) return { people: preset, basis: "şehir nüfusu" };
     return { people: null as number | null, basis: "" };
   }, [analysis]);
   const planCarbon = useMemo(() => {
