@@ -23,7 +23,7 @@ describe("81 il tahmini (çevrimdışı)", () => {
     expect(Object.keys(analyses).sort()).toEqual([...PM25_PROVINCES].sort());
   });
   it("tüm katman ve yıllarda 0–100 aralığında değer verir", () => {
-    for (const layer of ["score", "heat", "flood", "drought", "wind", "air"] as const) {
+    for (const layer of ["score", "heat", "flood", "drought", "wind", "air", "landslide"] as const) {
       for (const year of [1990, 2026, 2053]) {
         const out = provinceScoresFor(analyses, year, "crisis", {}, layer);
         expect(Object.keys(out)).toHaveLength(81);

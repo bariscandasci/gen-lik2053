@@ -25,6 +25,7 @@ const ALLOC_COLORS: Record<string, string> = {
   "wind-screen": "#c084fc",
   "wind-shield": "#c084fc",
   "port-shield": "#2dd4bf",
+  "slope-guard": "#b45309",
 };
 
 const fmt = (v: number, d = 0) => v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });

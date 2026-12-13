@@ -45,6 +45,14 @@ const GENERIC_TEMPLATES: Record<Exclude<RiskKey, "quake">, Omit<HotspotDef, "id"
     exposed: "Çocuklar, yaşlılar ve solunum hastaları",
     intervention: "Düşük emisyon bölgesi, ısı pompası dönüşümü, sanayi bacası sensörleri ve mahalle bazlı hava uyarısı",
   },
+  landslide: {
+    name: "Aktif Yamaç ve Yerleşim Kenarı",
+    risk: "landslide",
+    severity: 1.15,
+    area: "Eğimli yerleşim kenarı ve dere yamacı",
+    exposed: "Yamaçtaki konut ve yol",
+    intervention: "Çevirme hendeği, ıslah sekisi ve yağış eşiğiyle erken uyarı",
+  },
 };
 
 const GENERIC_OFFSETS: Record<Exclude<RiskKey, "quake">, [number, number]> = {
@@ -53,6 +61,7 @@ const GENERIC_OFFSETS: Record<Exclude<RiskKey, "quake">, [number, number]> = {
   drought: [0.05, -0.04],
   wind: [-0.02, -0.05],
   air: [0.03, 0.04],
+  landslide: [0.04, 0.02],
 };
 
 export function genericHotspots(lat: number, lon: number, risksByPriority: RiskKey[]): HotspotDef[] {

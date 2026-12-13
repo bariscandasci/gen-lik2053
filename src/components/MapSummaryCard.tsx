@@ -17,14 +17,14 @@ interface Props {
   onDetail: () => void;
 }
 
-/** Harita üzerinde daraltılabilir özet: seçili ilin direnç skoru ve en kritik 4 risk. */
+/** Harita üzerinde daraltılabilir özet: seçili ilin direnç skoru ve bütün alt riskler. */
 export default function MapSummaryCard({ analysis, scenario, time, loading, open, onToggle, onDetail }: Props) {
   const result = analysis.scenarios[scenario];
   const band = scoreBand(result.score);
   const meta = scenarioMeta(scenario, time);
   const ink = useInk();
   // Tüm riskler (deprem dahil), en yüksekten en düşüğe.
-  const top = RISK_KEYS.map((k) => ({ k, v: result.risks[k].value })).sort((a, b) => b.v - a.v);
+  const ranked = RISK_KEYS.map((k) => ({ k, v: result.risks[k].value })).sort((a, b) => b.v - a.v);
   const quake = quakeFor(analysis.reference.air?.province ?? null);
 
   return (
@@ -55,9 +55,9 @@ export default function MapSummaryCard({ analysis, scenario, time, loading, open
       </button>
       {open && (
         <div className="border-t border-slate-800 px-3 pb-3 pt-2">
-          <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">En kritik riskler (yüksek = kötü)</div>
-          <ul className="space-y-1.5">
-            {top.map(({ k, v }) => (
+          <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Riskler (yüksek = kötü)</div>
+          <ul className="space-y-1">
+            {ranked.map(({ k, v }) => (
               <li key={k} className="text-[11px]">
                 <div className="flex items-center justify-between">
                   <span className="text-slate-300">{RISK_META[k].label}</span>

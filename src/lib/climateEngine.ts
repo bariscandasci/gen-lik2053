@@ -8,6 +8,7 @@ import { TEMP_FIRST_YEAR, TEMP_LAST_YEAR, earlyDecadeDt, isTempYear, observedDt,
 import { factText, factsFor, WIND_TURBINE_MIN_10M, type PlanFacts } from "@/lib/planProfile";
 import { QUAKE_MEDIAN_RISK, quakeFor } from "@/data/earthquake";
 import { airProvinceFor, estimatePm25, pm25PeakToRisk, pm25ToRisk, type Pm25Estimate } from "@/lib/pm25";
+import { landslideCount, landslideCountToRisk } from "@/lib/landslide";
 import type {
   CityAnalysis,
   CityReference,
@@ -34,18 +35,25 @@ import type {
 /*  Sabitler                                                           */
 /* ------------------------------------------------------------------ */
 
-export const RISK_KEYS: RiskKey[] = ["heat", "flood", "drought", "wind", "air", "quake"];
+export const RISK_KEYS: RiskKey[] = ["heat", "flood", "drought", "wind", "air", "landslide", "quake"];
 
 /** İklim eylem planına girebilen riskler. Deprem riski iklim eylemleriyle değişmediği için planın dışındadır (skora yine girer). */
 export const CLIMATE_RISK_KEYS: RiskKey[] = RISK_KEYS.filter((k) => k !== "quake");
 
-/** Skor = 100 − Σ (ağırlık × alt risk). Ağırlıkların toplamı 1'dir. */
+/**
+ * Skor = 100 − Σ (ağırlık × alt risk). Ağırlıkların toplamı 1'dir.
+ * Önceki altı riskli dağılım (ısı 0,18 · sel 0,21 · kuraklık 0,15 · rüzgar 0,17 · hava 0,13 · heyelan 0,16; heyelan payı
+ * AFAD yerleşim kayıtlarında olayların %45'i, hasarlı yapıların %21'i heyelan olmasına dayanır) deprem riskine 0,15
+ * ayrılınca 0,85 ile ölçeklenip iki ondalığa yuvarlandı. Deprem: %60 diri fay yakınlığı + %40 AFAD sismisitesi
+ * (bkz. src/data/earthquake.ts).
+ */
 export const RISK_WEIGHTS: Record<RiskKey, number> = {
-  heat: 0.19,
-  flood: 0.21,
-  drought: 0.15,
-  wind: 0.17,
-  air: 0.13,
+  heat: 0.15,
+  flood: 0.18,
+  drought: 0.13,
+  wind: 0.14,
+  air: 0.11,
+  landslide: 0.14,
   quake: 0.15,
 };
 
@@ -60,6 +68,7 @@ export const RISK_META: Record<RiskKey, { label: string; short: string; color: s
   wind: { label: "Rüzgar Hızı", short: "Rüzgâr", color: "#a78bfa" },
   air: { label: "Hava Kirliliği", short: "Hava", color: "#94a3b8" },
   quake: { label: "Deprem Riski", short: "Deprem", color: "#DC2626" },
+  landslide: { label: "Heyelan", short: "Heyelan", color: "#b45309" },
 };
 
 export type PresetScenarioKey = Exclude<ScenarioKey, "year">;
@@ -479,6 +488,18 @@ function windRisk(ref: CityReference, _ind: ClimateIndicators, m: ScenarioModifi
  * Hava kirliliği riski (PM2.5): %75 yıllık ortalama (DSÖ 5 → 0, 35 → 100) + %25 kış tepe ayı (10 → 0, 60 → 100).
  * 2013–2026 gerçek ölçüm; diğer yıllar `estimatePm25` tahmini.
  */
+/**
+ * Heyelan riski: 1959–2013 AFAD il sayısının karekök ölçeği.
+ * Yağış tetikleyicidir (ÇEM): senaryo yağış çarpanı riski sınırlı büyütür, 1,00 iken değişmez.
+ */
+export function landslideRisk(ref: CityReference, m: ScenarioModifiers): RiskBreakdown {
+  const count = landslideCount(ref.air?.province ?? null);
+  const inventory = landslideCountToRisk(count);
+  const rain = 1 + 0.25 * (m.precipFactor - 1);
+  const value = clamp(inventory * rain * m.exposure);
+  return { baseline: inventory, live: value, value };
+}
+
 export function airRisk(ref: CityReference, m: ScenarioModifiers): RiskBreakdown {
   const est = estimatePm25(ref.air?.province ?? null, m.dataYear, { dT: m.dT, policy: m.airPolicy });
   const baseline = pm25ToRisk(est.annual);
@@ -505,6 +526,7 @@ function computeRisks(ref: CityReference, ind: ClimateIndicators, m: ScenarioMod
     wind: windRisk(ref, ind, m),
     air: airRisk(ref, m),
     quake: quakeRisk(ref),
+    landslide: landslideRisk(ref, m),
   };
 }
 
@@ -675,12 +697,33 @@ const ACTION_LIBRARY: Record<Exclude<RiskKey, "quake"> | "warning", ActionTempla
       return `${name} için yıllık PM2.5 ${now.annual.toFixed(1)} µg/m³ (DSÖ rehberi 5, AB sınırı 25); önlem alınmazsa 2053'te ~${crisis.annual.toFixed(1)} µg/m³ tahmin ediliyor. Düşük emisyon bölgeleri, kömür/odun ısıtmadan ısı pompasına geçiş, sanayi bacalarında sensörlü denetim ve rüzgâr koridoru koruyan yeşil kuşaklar; YZ, ölçüm ağından kış tepe saatlerini öngörüp mahalle bazlı uyarı üretir.`;
     },
   },
+  landslide: {
+    id: "slope-guard",
+    category: "Yamaç · Heyelan",
+    title: "Yamaç Islahı ve Heyelan İzleme",
+    historicInspiration: "Anadolu yamaç köylerinin çevirme hendeği ve teras duvarı",
+    maxReductions: { landslide: 0.45 },
+    costScaleM: 22,
+    bcr: 3.6,
+    waterM3PerM: 0,
+    co2TPerM: 40,
+    tags: [
+      { tag: "SKH 11", detail: "11.5 Afet kayıplarını azaltma" },
+      { tag: "SKH 13", detail: "13.1 İklim kaynaklı tehlikelere dayanıklılık" },
+      { tag: "Yeşil YZ", detail: "Yağış eşiği ve yamaç izleme" },
+    ],
+    describe: ({ name, ref }) => {
+      const province = ref.air?.province ?? null;
+      const count = landslideCount(province);
+      return `${name} için 1959–2013 AFAD kaydında ${count} heyelan var. Çevirme hendeği, ıslah sekisi ve eğimölçer yamaç suyunu keser; aktif kayma üzerindeki yeni yapı durur.`;
+    },
+  },
   warning: {
     id: "early-warning",
     category: "Erken Uyarı Sistemi",
     title: "Sur Gözcüleri: YZ Erken Uyarı Ağı",
     historicInspiration: "Galata ve Beyazıt yangın kuleleri; surlardaki gözcü burçları",
-    maxReductions: { heat: 0.2, flood: 0.22, drought: 0.1, wind: 0.15, air: 0.1 },
+    maxReductions: { heat: 0.2, flood: 0.22, drought: 0.1, wind: 0.15, air: 0.1, landslide: 0.18 },
     costScaleM: 8,
     bcr: 9,
     waterM3PerM: 0,
@@ -718,6 +761,7 @@ function bandOf(value: number): PlanIntensity | null {
  *  - kuraklık: tarım ağırlıklı ilde damla sulama, diğerlerinde kent sarnıcı
  *  - hava: sanayi ağırlıklı ilde baca filtresi, diğerlerinde konut ısınması ve düşük emisyon
  *  - rüzgar: ortalama hız türbin eşiğini aşıyorsa türbin ve kalkan, aşmıyorsa yalnız perde ve sabitleme
+ *  - heyelan: 25–54 yamaç drenajı, 55 ve üzeri ıslah sekisi ve izleme
  *  - liman ekseni olan ilde (yılda ≥ 5 Mt) sel/rüzgar eşikteyse ayrıca liman ve lojistik dayanıklılığı
  * `facts` null ise (il bilinmiyor) önceki genel şablon kullanılır.
  */
@@ -746,6 +790,8 @@ export function chooseIdeas(values: Record<RiskKey, number>, facts: PlanFacts | 
   if (air) choices.push({ id: facts && !facts.industrial ? "clean-heating" : "clean-air-ring", intensity: air, because: [{ risk: "air", value: values.air }], priority: values.air });
   const wind = bandOf(values.wind);
   if (wind) choices.push({ id: facts && !facts.turbineSuitable ? "wind-screen" : "wind-shield", intensity: wind, because: [{ risk: "wind", value: values.wind }], priority: values.wind });
+  const slide = bandOf(values.landslide);
+  if (slide) choices.push({ id: "slope-guard", intensity: slide, because: [{ risk: "landslide", value: values.landslide }], priority: values.landslide });
   if (facts?.port) {
     const driver = (["flood", "wind"] as const).filter((k) => values[k] >= RISK_QUIET);
     if (driver.length) {
@@ -950,6 +996,18 @@ function makeTemplate(id: string, intensity: PlanIntensity, active: RiskKey[], f
       describe,
     };
   }
+  if (id === "slope-guard") {
+    const base = ACTION_LIBRARY.landslide;
+    const describe: ActionTemplate["describe"] = ({ name, ref }) => {
+      const province = ref.air?.province ?? null;
+      const count = landslideCount(province);
+      const head = `${name} için 1959–2013 AFAD kaydında ${count} heyelan var. Çubuğu grafikte seçilemeyen iller 0 yazıldı; bu, sıfır olay iddiası değildir.`;
+      if (intensity === "orta") return `${head} Orta bantta çevirme hendeği, yamaç ormanını kesmeme ve yağış eşiği. Islah sekisi ve eğimölçer programı açılmaz.`;
+      return `${head} Yüksek bantta çevirme hendeği, ıslah sekisi, eğimölçer ve yamaç ormanının korunması birlikte uygulanır. Aktif kayma üzerindeki yeni yapı, duyarlılık haritasına göre durur.`;
+    };
+    if (intensity === "orta") return { ...base, title: "Yamaç Drenajı", category: "Yamaç · Heyelan", costScaleM: 12, maxReductions: { landslide: 0.28 }, describe };
+    return { ...base, describe };
+  }
   if (id === "early-warning") {
     const base = ACTION_LIBRARY.warning;
     if (active.length === 0) return base;
@@ -1135,7 +1193,9 @@ function buildScenarios({ name, ref, ind, budgetM, costIndex, hotspotDefs, lat, 
   };
 
   const crisisValues = Object.fromEntries(RISK_KEYS.map((k) => [k, crisisRisks[k].value])) as Record<RiskKey, number>;
-  const hotspots = rankHotspots(hotspotDefs ?? genericHotspots(lat, lon, byPriority), crisisValues, budgetM);
+  const baseDefs = hotspotDefs ?? genericHotspots(lat, lon, byPriority);
+  const defs = baseDefs.some((d) => d.risk === "landslide") ? baseDefs : [...baseDefs, ...genericHotspots(lat, lon, ["landslide"])];
+  const hotspots = rankHotspots(defs, crisisValues, budgetM);
 
   const scenarios: Record<ScenarioKey, ScoreResult> = {
     "2026": toResult(nowRisks),

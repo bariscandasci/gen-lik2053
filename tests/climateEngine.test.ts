@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PRESET_CITIES } from "@/data/presetCities";
+import { landslideCount, landslideCountToRisk } from "@/lib/landslide";
 import {
   BASELINE_WEIGHT,
   BUDGET_MAX_M,
@@ -23,12 +24,27 @@ import {
 const analyses = PRESET_CITIES.map((c) => analyzePresetOffline(c));
 
 describe("skor ağırlıkları", () => {
-  it("6 riskin ağırlık toplamı 1'dir", () => {
-    expect(RISK_KEYS).toHaveLength(6);
+  it("7 riskin ağırlık toplamı 1'dir", () => {
+    expect(RISK_KEYS).toHaveLength(7);
     expect(RISK_KEYS.reduce((s, k) => s + RISK_WEIGHTS[k], 0)).toBeCloseTo(1, 10);
   });
   it("iklim normali + canlı sinyal ağırlıkları 1'e tamamlanır", () => {
     expect(BASELINE_WEIGHT + LIVE_WEIGHT).toBeCloseTo(1, 10);
+  });
+});
+
+describe("heyelan envanteri", () => {
+  it("AFAD 2015 grafiğinde Trabzon 409, Van 32 olaydır", () => {
+    expect(landslideCount("Trabzon")).toBe(409);
+    expect(landslideCount("Rize")).toBe(356);
+    expect(landslideCount("Van")).toBe(32);
+    expect(landslideCount("Tokat")).toBe(70);
+    expect(landslideCountToRisk(409)).toBeCloseTo(100, 5);
+    expect(landslideCountToRisk(32)).toBeCloseTo(100 * Math.sqrt(32 / 409), 5);
+  });
+  it("Trabzon hazır şehrinde heyelan riski 100'dür", () => {
+    const t = analyses.find((a) => a.id === "trabzon");
+    expect(t?.scenarios["2026"].risks.landslide.value).toBe(100);
   });
 });
 
