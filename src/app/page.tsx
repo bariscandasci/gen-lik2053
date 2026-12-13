@@ -25,6 +25,8 @@ import MapFocusHud, { type DrawerKey } from "@/components/MapFocusHud";
 import ProvinceRanking from "@/components/ProvinceRanking";
 import LayerPicker from "@/components/LayerPicker";
 import FaultToggle from "@/components/FaultToggle";
+import HazardToggle from "@/components/HazardToggle";
+import { useHazardLayerPref } from "@/lib/hazard";
 import { useFaultLayerPref } from "@/lib/faults";
 import Pm25Controls from "@/components/Pm25Controls";
 import Pm25Panel from "@/components/Pm25Panel";
@@ -121,6 +123,7 @@ function CommandCenter() {
   const [showProvinces, setShowProvinces] = useState(true);
   const [provinceLayer, setProvinceLayer] = useState<ProvinceLayer>("score");
   const [showFaults, setShowFaults] = useFaultLayerPref();
+  const [showHazard, setShowHazard] = useHazardLayerPref();
   const [pm25Year, setPm25Year] = useState(PM25_LAST_YEAR);
   const [pm25Month, setPm25Month] = useState(0);
   const [pm25Province, setPm25Province] = useState("İstanbul");
@@ -686,6 +689,7 @@ function CommandCenter() {
               {provinceLayer === "pm25" && <Pm25Controls year={pm25Year} month={pm25Month} onYear={setPm25Year} onMonth={setPm25Month} />}
             </span>
             <FaultToggle checked={showFaults} onChange={setShowFaults} />
+            <HazardToggle checked={showHazard} onChange={setShowHazard} />
           </div>
 
           <div className="flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Şehir seçimi">
@@ -736,6 +740,7 @@ function CommandCenter() {
               provinceLayer={provinceLayer}
               showProvinces={showProvinces}
               showFaults={showFaults}
+              showHazard={showHazard}
             />
             {focusMode && (
               <>
@@ -765,6 +770,8 @@ function CommandCenter() {
                   showProvinces={showProvinces}
                   showFaults={showFaults}
                   onFaultsChange={setShowFaults}
+                  showHazard={showHazard}
+                  onHazardChange={setShowHazard}
                   provinceLayer={provinceLayer}
                   onLayerChange={setProvinceLayer}
                   onToggleProvinces={() => setShowProvinces((v) => !v)}

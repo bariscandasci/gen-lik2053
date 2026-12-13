@@ -4,6 +4,7 @@ import { Activity, Check, FileText, Gauge, GitCompareArrows, Hourglass, Landmark
 import { useEffect, useState, type ReactNode } from "react";
 import LayerPicker from "@/components/LayerPicker";
 import FaultToggle from "@/components/FaultToggle";
+import HazardToggle from "@/components/HazardToggle";
 import ThemeToggle from "@/components/ThemeToggle";
 import { layerLegend, type ProvinceLayer } from "@/lib/provinceScores";
 import { useYearPlayer } from "@/lib/useYearPlayer";
@@ -34,6 +35,8 @@ interface Props {
   onToggleProvinces: () => void;
   showFaults: boolean;
   onFaultsChange: (on: boolean) => void;
+  showHazard: boolean;
+  onHazardChange: (on: boolean) => void;
   /** PM2.5 katmanı seçiliyken yıl/ay seçici. */
   pm25Controls?: ReactNode;
   renderDrawer: (key: DrawerKey) => ReactNode;
@@ -202,8 +205,9 @@ export default function MapFocusHud(p: Props) {
             <LayerPicker value={p.provinceLayer} onChange={p.onLayerChange} compact />
             {p.provinceLayer === "pm25" && <div className="mt-1.5">{p.pm25Controls}</div>}
           </div>
-          <div className="mt-2">
+          <div className="mt-2 flex flex-wrap gap-1.5">
             <FaultToggle checked={p.showFaults} onChange={p.onFaultsChange} compact />
+            <HazardToggle checked={p.showHazard} onChange={p.onHazardChange} compact />
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
             <Activity className="h-3 w-3" />
