@@ -5,7 +5,7 @@ import { TR_PLACES } from "@/data/trPlaces";
 /** Diri fay segmentleri (TUCBS / MTA, EMME kataloğu): scripts/optimize-faults.mjs ile hafifletilmiştir. */
 export const FAULT_DATA_URL = "/data/turkiye_fay_hatlari.geojson";
 export const FAULT_SOURCE = "faults";
-export const FAULT_LAYERS = ["faults-glow", "faults", "faults-hit"] as const;
+export const FAULT_LAYERS = ["faults", "faults-hit"] as const;
 /** Bu kayma hızı (mm/yıl) ve üzeri ana fay sayılır: kalın, koyu kırmızı. */
 export const MAIN_FAULT_RATE = 5;
 export const FAULT_MAIN_COLOR = "#DC2626";
@@ -65,24 +65,13 @@ export function ensureFaultLayers(map: GLMap, visible: boolean): void {
   const vis = visible ? "visible" : "none";
   // Şehir halkası ve kalkanların altında kalsın.
   const before = map.getLayer("zone-fill") ? "zone-fill" : undefined;
-  // Ana fay (KAF, DAF vb.): koyu kırmızı, zoom ile 2.5 → 3.5 px; ikincil aktif segmentler: turuncu, 1.5 px.
+  // Ana fay (rate ≥ 5): koyu kırmızı; ikincil segmentler: turuncu.
   const mainRate = [">=", ["get", "rate"], MAIN_FAULT_RATE];
   const colour = ["case", mainRate, FAULT_MAIN_COLOR, FAULT_MINOR_COLOR];
-  const width = ["interpolate", ["linear"], ["zoom"], 4, ["case", mainRate, 2.5, 1], 10, ["case", mainRate, 3.5, 1.5]];
+  // Tek katman: kalınlık doğrudan GeoJSON'daki kayma hızından (rate, mm/yıl) gelir; ek/manuel çizgi yok.
+  const byRate = (k: number) => ["interpolate", ["linear"], ["get", "rate"], 0, 1 * k, 5, 2.5 * k, 20, 3.5 * k];
+  const width = ["interpolate", ["linear"], ["zoom"], 4, byRate(1), 10, byRate(1.4)];
 
-  if (!map.getLayer("faults-glow")) {
-    map.addLayer(
-      {
-        id: "faults-glow",
-        type: "line",
-        source: FAULT_SOURCE,
-        filter: [">=", ["get", "rate"], MAIN_FAULT_RATE],
-        layout: { visibility: vis, "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": FAULT_MAIN_COLOR, "line-opacity": 0.22, "line-blur": 3, "line-width": ["interpolate", ["linear"], ["zoom"], 4, 5, 10, 12] },
-      },
-      before,
-    );
-  }
   if (!map.getLayer("faults")) {
     map.addLayer(
       {
