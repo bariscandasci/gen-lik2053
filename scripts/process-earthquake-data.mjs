@@ -227,7 +227,7 @@ for await (const raw of rl) {
   // 1) nokta-poligon  2) Location sonundaki (İl)  3) il merkezine ≤ 50 km
   let s = hasXY ? stats.get(provinces.find((p) => inProvince(p, lon, lat))?.key ?? "") : undefined;
   if (!s) {
-    const m = loc.match(/\(([^)]+)\)\s*$/);
+    const m = loc.match(/\(([^)]+)\)\]?\s*$/);
     let key = m ? fold(m[1]) : null;
     if (key && ALIASES[key]) key = ALIASES[key];
     s = key ? stats.get(key) : undefined;
