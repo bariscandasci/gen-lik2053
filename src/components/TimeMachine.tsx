@@ -20,7 +20,8 @@ interface Props {
 }
 
 const QUICK_YEARS = [1453, 1600, 1800, 1900, 1950, 2000, TODAY_YEAR, 2035, YEAR_MAX];
-const COMPARE_YEARS = [1453, 1600, 1800, 1850, 1900, 1950, 2000];
+/** Karşılaştırma yılı: 1453–2053 arasındaki tüm yıllar. */
+const COMPARE_YEARS = Array.from({ length: YEAR_MAX - YEAR_MIN + 1 }, (_, i) => YEAR_MIN + i);
 
 function ScoreTile({ title, year, score, highlight }: { title: string; year: number; score: number; highlight?: boolean }) {
   const band = scoreBand(score);

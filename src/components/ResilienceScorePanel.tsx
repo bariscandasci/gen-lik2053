@@ -92,7 +92,7 @@ export default function ResilienceScorePanel({ analysis, scenario, time, loading
       <div className="scan-line" />
       <div className="flex items-start justify-between gap-2">
         <h2 className="panel-title">
-          <Gauge className="h-4 w-4" /> XAI Dayanıklılık Skor Motoru
+          <Gauge className="h-4 w-4" /> Bilgem AI Dayanıklılık Skor Motoru
           <InfoTip label="Skor formülü" align="left" width="w-80">
             <div className="font-mono text-[11px] text-slate-200">
               <span className="text-amber-300">Skor</span> = 100 − (

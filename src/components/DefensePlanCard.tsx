@@ -1,11 +1,10 @@
 "use client";
 
-import { Anchor, BellRing, Calculator, Castle, CheckCircle2, Download, Droplets, Factory, Flame, Globe2, Landmark, Leaf, Mountain, Sparkles, Sprout, Waves, Wheat, Wind, Zap } from "lucide-react";
+import { Anchor, BellRing, Calculator, Castle, CheckCircle2, Droplets, Factory, Flame, Globe2, Landmark, Leaf, Mountain, Sparkles, Sprout, Waves, Wheat, Wind, Zap } from "lucide-react";
 import { useMemo } from "react";
 import { BUDGET_MAX_M, BUDGET_MIN_M, GREEN_AI, RISK_META, greenAISavings } from "@/lib/climateEngine";
 import { estimateCosts, workBreakdown } from "@/lib/costModel";
 import type { CostLine, WorkLine } from "@/lib/costModel";
-import { downloadPlanJson } from "@/lib/planExport";
 import { PRESET_BY_ID } from "@/data/presetCities";
 import { LongTermCostCard, PlanChecksCard, SustainabilityRow, WaterLine } from "@/components/SustainabilityParts";
 import { planChecks } from "@/lib/planChecks";
@@ -319,14 +318,6 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
       <LongTermCostCard costs={costs} />
 
       <CostSummary lines={costs.lines} fundM={costs.fundM} totalLowM={costs.totalLowM} totalBaseM={costs.totalBaseM} totalHighM={costs.totalHighM} totalOpexM={costs.totalOpexM} costIndex={analysis.costIndex} />
-
-      <button
-        onClick={() => downloadPlanJson(analysis, scenario, time)}
-        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-[11px] font-semibold text-slate-300 transition hover:border-emerald-400/50 hover:text-emerald-200"
-        title="Skor, plan ve SKH 11 / SKH 13 / Yeşil YZ uyum etiketlerini yapılandırılmış JSON olarak indirir"
-      >
-        <Download className="h-3.5 w-3.5" /> Planı JSON olarak indir (SKH 11 · SKH 13 · Yeşil YZ)
-      </button>
 
       <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-emerald-400/20 bg-emerald-950/30 p-3">
         <div className="col-span-3 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300/80">

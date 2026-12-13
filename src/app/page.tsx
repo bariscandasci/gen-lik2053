@@ -84,12 +84,6 @@ const MISSION_CARDS = [
     text: "13.1 iklim tehlikelerine dirençlilik, 13.3 erken uyarı ve farkındalık kapasitesi.",
     cls: "border-emerald-400/30 text-emerald-200",
   },
-  {
-    tag: "Yeşil YZ",
-    title: "Düşük Ayak İzli Motor",
-    text: "COP31 Antalya taahhüdünden esinlenildi. Seçilen yer değişince bu ad değişmez: her analizde aynı hafif motor çalışır.",
-    cls: "border-sky-400/30 text-sky-200",
-  },
 ];
 
 function CommandCenter() {
@@ -845,7 +839,7 @@ function CommandCenter() {
       {/* Sekme 3 · SDG Savunma Planları */}
       {section === "plans" && (
         <div id="section-plans" role="tabpanel" aria-labelledby="section-tab-plans" className="flex flex-col gap-4">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             {MISSION_CARDS.map((m) => (
               <div key={m.tag} className={`panel border px-4 py-3 ${m.cls}`}>
                 <div className="font-mono text-xs font-black">{m.tag}</div>
