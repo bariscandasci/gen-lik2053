@@ -244,6 +244,41 @@ export const EVENT_DETAILS: Record<string, EventDetail> = {
   },
 
   // ───── Hatay ─────
+  "antalya:1550": {
+    cause: "Antalya'nın içme ve sulama suyu kent çevresindeki kaynaklardan, Düden'den gelen su arklarıyla sağlanıyordu; bu sistemin bakımı vakıflara bağlıydı (16. yüzyıl kayıtları).",
+    purpose: "Akdeniz iklimindeki uzun, kurak yaz döneminde kente düzenli su taşımak ve bahçeleri sulamak; kanalların bakımı vakıf gelirleriyle yürütüldü.",
+    needs: ["Su arklarının ve kaynak başlarının düzenli bakımı", "Kaçak ve kayıpları azaltan kanal yalıtımı", "Kuraklık dönemi için su paylaşım kuralları"],
+    sources: ["ev-antalya-selale"],
+    caveat: "Kayıtlar 1500'lü yıllara ait; kesin yıl bilinmiyor, 1550 yaklaşık bir işaret yılıdır. 'Düden suyunun su kemerleriyle taşındığı' bilgisi birincil kaynaktan doğrulanmalı.",
+  },
+  "antalya:1960": {
+    cause: "1960'lardan itibaren turizm politikaları ve nüfus artışı Antalya'da hızlı yapılaşmayı getirdi; 1964'te ilk apartman tamamlandı.",
+    purpose: "Kent tarım ve liman kenti olmaktan turizm merkezine dönüştü. Bu dönüşüm doğrudan bir iklim olayı değil; kentsel ısı adası, su talebi ve kıyı yapılaşması gibi iklim risklerinin bağlamıdır.",
+    needs: ["Yeşil alan ve gölgeleme ile ısı adası etkisini azaltma", "Turizm sezonunda artan su talebine karşı su verimliliği", "Kıyı ve dere yataklarında yapılaşma denetimi"],
+    sources: ["ev-itu-antalya-turizm"],
+    caveat: "Yapılaşmanın hangi iklim sonucunu ne kadar artırdığına dair Antalya'ya özgü ölçüm bu çalışmada yok; ilişki bağlam olarak sunulur.",
+  },
+  "trabzon:1970": {
+    cause: "Trabzon'da 1968'de açılan planlama yarışmasının ardından imar planı 1970'te yürürlüğe girdi; kent büyürken kıyı dolgularıyla yeni alan kazanıldı.",
+    purpose: "Kentin kıyı boyunca ve yamaçlara doğru yapılaşmasını düzenlemek. Kıyı dolguları kıyı çizgisini değiştirdi; bu da dalga, taşkın ve deniz seviyesi riskinin bağlamını oluşturur.",
+    needs: ["Dere yatakları ve yamaçlarda yapılaşma sınırı", "Kıyı dolgusu ve sahil yolu için kıyı kuşağı riski değerlendirmesi", "Yağmur suyu drenajının plana işlenmesi"],
+    sources: ["ev-trabzon-kiyi"],
+    caveat: "İmar planı ile kıyı dolgusu aynı olay değildir; kaynaklar ayrı çalışmalardır. Dolguların iklim riskine etkisi için Trabzon'a özgü ölçüm bu çalışmada yok.",
+  },
+  "konya:1250": {
+    cause: "Konya, yağışın az olduğu bir kapalı havzada yer alır; Selçuklu döneminde Meram Çayı'ndan alınan kanallar tarım ve kent suyu için gerekliydi.",
+    purpose: "Kurak iç Anadolu koşullarında bahçe ve tarlalara düzenli su ulaştırmak; kentin su ihtiyacını çay suyundan karşılamak.",
+    needs: ["Kanalların bakımı ve temizliği", "Çay suyunun adil paylaşımı", "Kurak yıllarda su depolama"],
+    sources: ["ev-selcuk-konya-sulama"],
+    caveat: "Kaynak Osmanlı arşivlerine dayanan bir sulama projesi çalışmasıdır; Selçuklu dönemi kanal ağının ayrıntısı bu kaynaktan doğrulanamadı. 1250 yaklaşık bir işaret yılıdır.",
+  },
+  "hatay:2023": {
+    cause: "19 Kasım 2023'te Hatay'da aşırı yağış görüldü; AFAD il bildirimine göre 30 su baskını/yağış ihbarı kaydedildi. Kurutulmuş Amik Gölü yatağı çevreden alçak olduğu için su birikmeye yatkındır.",
+    purpose: "Bu bir yapım değil, bir yağış ve taşkın olayıdır. Düzlükte su tahliyesi kanal ve pompa sistemlerine bağlı olduğundan yağış hızla su baskınına dönüşebilir.",
+    needs: ["Kanal, dere yatağı ve pompa istasyonlarının bakımı", "Taşkına açık alanlarda geçici barınma ve yerleşim denetimi", "Erken uyarı ve ihbar yönetimi"],
+    sources: ["ev-acikbilim-amik", "ev-cumhuriyet-amik"],
+    caveat: "Olayın ihbar sayısı basında yayımlanan AFAD il il raporuna dayanır; kayıt zarar büyüklüğünü vermez. Depremler bu iklim zaman çizelgesine dahil edilmez.",
+  },
   "hatay:1970": {
     cause: "Amik Gölü 1954–1975 arasında DSİ eliyle kurutuldu; amaç sıtmayla mücadele, taşkın önleme ve tarım arazisi kazanmaktı.",
     purpose: "Verimli düzlük elde edildi, fakat sulak alan ve endemik türler yok oldu; göl yatağı çevreden çukur kaldığı için kanal bakımı olmadan su basma devam ediyor.",
