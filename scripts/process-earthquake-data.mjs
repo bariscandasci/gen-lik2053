@@ -21,9 +21,23 @@
  */
 import { createReadStream, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
+import { Readable } from "node:stream";
 import { resolve } from "node:path";
+import { applyBands } from "./lib/eq-score.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
+
+/** --rescore: ham CSV olmadan, mevcut earthquakeStats.json üzerinde yalnızca bant/skor adımını yeniden çalıştırır. */
+if (process.argv.includes("--rescore")) {
+  const f = resolve(ROOT, "src/data/earthquakeStats.json");
+  const j = JSON.parse(readFileSync(f, "utf8"));
+  applyBands(j.iller, j.meta.agirlik.fay);
+  writeFileSync(f, JSON.stringify(j, null, 1) + "\n");
+  const r = Object.entries(j.iller).sort((a, b) => b[1].depremRiski - a[1].depremRiski);
+  console.log("En yüksek 10:", r.slice(0, 10).map(([n, v]) => `${n} ${v.depremRiski}`).join(", "));
+  console.log("En düşük 10:", r.slice(-10).map(([n, v]) => `${n} ${v.depremRiski}`).join(", "));
+  process.exit(0);
+}
 const CSV = process.argv[2] ?? resolve(ROOT, "data/afad_depremler.csv");
 const OUT = process.argv[3] ?? resolve(ROOT, "src/data/earthquakeStats.json");
 const FAULTS = resolve(ROOT, "public/data/turkiye_fay_hatlari.geojson");
@@ -168,14 +182,27 @@ function parseCsvLine(line) {
   return out;
 }
 
-const stats = new Map(provinces.map((p) => [p.key, { toplam: 0, m4: 0, m5: 0, maxMagnitude: 0, maxMagnitudeYili: null, enerjiLog: 0 }]));
+const stats = new Map(provinces.map((p) => [p.key, { toplam: 0, m4: 0, m5: 0, m6: 0, maxMagnitude: 0, maxMagnitudeYili: null, enerjiLog: 0 }]));
 const unmatched = new Map();
 let rows = 0;
 let matched = 0;
 let yearMin = 9999;
 let yearMax = 0;
 
-const rl = createInterface({ input: createReadStream(CSV, { encoding: "utf8" }), crlfDelay: Infinity });
+/** --faults-only: ham CSV yoksa katalog sayıları mevcut earthquakeStats.json'dan alınır, yalnızca fay bileşeni yeniden hesaplanır. */
+const FAULTS_ONLY = process.argv.includes("--faults-only");
+let prev = null;
+if (FAULTS_ONLY) {
+  prev = JSON.parse(readFileSync(OUT, "utf8"));
+  for (const p of provinces) {
+    const o = prev.iller[p.name];
+    Object.assign(stats.get(p.key), { toplam: o.toplam, m4: o.m4, m5: o.m5, m6: o.m6 ?? (o.maxMagnitude >= 6 ? 1 : 0), maxMagnitude: o.maxMagnitude, maxMagnitudeYili: o.maxMagnitudeYili });
+  }
+  rows = prev.meta.katalogKayit;
+  matched = prev.meta.ileEslesenKayit;
+  [yearMin, yearMax] = prev.meta.katalogYillari;
+}
+const rl = createInterface({ input: FAULTS_ONLY ? Readable.from([]) : createReadStream(CSV, { encoding: "utf8" }), crlfDelay: Infinity });
 let header = true;
 for await (const raw of rl) {
   if (header) {
@@ -193,14 +220,28 @@ for await (const raw of rl) {
     yearMax = Math.max(yearMax, year);
   }
   const loc = c[7] ?? "";
-  const m = loc.match(/\(([^)]+)\)\s*$/);
-  let key = m ? fold(m[1]) : null;
-  if (key && ALIASES[key]) key = ALIASES[key];
-  let s = key ? stats.get(key) : undefined;
-  if (!s && !m) {
-    // Parantezsiz kayıt: yalnızca il adının kendisiyse (örn. "Kocaeli") eşleştir.
-    const k2 = ALIASES[fold(loc)] ?? fold(loc);
-    s = stats.get(k2);
+  const lon = parseFloat(c[1]);
+  const lat = parseFloat(c[2]);
+  // Boylam ≈ 26–45, enlem ≈ 36–42: sütunlar ters girilmişse kayıt güvenli biçimde atlanır, koordinat takas edilmez.
+  const hasXY = Number.isFinite(lon) && Number.isFinite(lat) && lon > 20 && lon < 50 && lat > 30 && lat < 46;
+  // 1) nokta-poligon  2) Location sonundaki (İl)  3) il merkezine ≤ 50 km
+  let s = hasXY ? stats.get(provinces.find((p) => inProvince(p, lon, lat))?.key ?? "") : undefined;
+  if (!s) {
+    const m = loc.match(/\(([^)]+)\)\s*$/);
+    let key = m ? fold(m[1]) : null;
+    if (key && ALIASES[key]) key = ALIASES[key];
+    s = key ? stats.get(key) : undefined;
+    if (!s && !m) s = stats.get(ALIASES[fold(loc)] ?? fold(loc));
+  }
+  if (!s && hasXY) {
+    let bd = 50;
+    for (const p of provinces) {
+      const d = haversine(lat, lon, p.lat, p.lon);
+      if (d <= bd) {
+        bd = d;
+        s = stats.get(p.key);
+      }
+    }
   }
   if (!s) {
     unmatched.set(loc, (unmatched.get(loc) ?? 0) + 1);
@@ -210,6 +251,7 @@ for await (const raw of rl) {
   s.toplam++;
   if (mag >= 4) s.m4++;
   if (mag >= 5) s.m5++;
+  if (mag >= 6) s.m6++;
   if (mag >= 3) s.enerjiLog += 10 ** (1.5 * (mag - 3));
   if (mag > s.maxMagnitude) {
     s.maxMagnitude = mag;
@@ -222,20 +264,6 @@ const maxLog5 = Math.log1p(Math.max(...[...stats.values()].map((s) => s.m5)));
 const maxEnergy = Math.log10(1 + Math.max(...[...stats.values()].map((s) => s.enerjiLog)));
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-/** İller arası bağıl indeks: ham puanlar [RISK_MIN, RISK_MAX] bandına doğrusal yayılır (en tehlikeli ≈ 98, en güvenli ≈ 12). */
-const RISK_MIN = 12;
-const RISK_MAX = 98;
-const raw = {};
-for (const p of provinces) {
-  const s = stats.get(p.key);
-  const s4 = maxLog4 ? Math.log1p(s.m4) / maxLog4 : 0;
-  const s5 = maxLog5 ? Math.log1p(s.m5) / maxLog5 : 0;
-  const sM = clamp((s.maxMagnitude - 4) / (7.8 - 4), 0, 1);
-  raw[p.name] = FAULT_SHARE * clamp(p.faultScore, 0, 100) + (1 - FAULT_SHARE) * 100 * (CATALOG_W * s4 + 0.3 * s5 + 0.3 * sM);
-}
-const rawMin = Math.min(...Object.values(raw));
-const rawMax = Math.max(...Object.values(raw));
-
 const iller = {};
 for (const p of provinces) {
   const s = stats.get(p.key);
@@ -245,7 +273,7 @@ for (const p of provinces) {
   const katalog = 100 * (CATALOG_W * s4 + 0.3 * s5 + 0.3 * sM);
   const fay = clamp(p.faultScore, 0, 100);
   iller[p.name] = {
-    depremRiski: Math.round(RISK_MIN + ((raw[p.name] - rawMin) / (rawMax - rawMin)) * (RISK_MAX - RISK_MIN)),
+    depremRiski: 0,
     fayBileseni: Math.round(fay),
     katalogBileseni: Math.round(katalog),
     enYakinFayKm: p.enYakinFayKm,
@@ -253,11 +281,15 @@ for (const p of provinces) {
     toplam: s.toplam,
     m4: s.m4,
     m5: s.m5,
+    m6: s.m6,
     maxMagnitude: Math.round(s.maxMagnitude * 10) / 10,
     maxMagnitudeYili: s.maxMagnitudeYili,
     enerjiIndeksi: maxEnergy ? Math.round((100 * Math.log10(1 + s.enerjiLog)) / maxEnergy) : 0,
   };
 }
+
+if (FAULTS_ONLY) for (const [n, v] of Object.entries(iller)) v.enerjiIndeksi = prev.iller[n].enerjiIndeksi;
+applyBands(iller, FAULT_SHARE);
 
 const out = {
   meta: {
@@ -275,6 +307,7 @@ writeFileSync(OUT, JSON.stringify(out, null, 1) + "\n");
 const top = [...unmatched.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12);
 console.log(`Satır: ${rows} · ile eşleşen: ${matched} · eşleşmeyen (deniz/yurt dışı): ${rows - matched}`);
 console.log("Eşleşmeyen en sık konumlar:", top.map(([k, v]) => `${k} (${v})`).join("; "));
+console.log("Deprem sayıları (en çok M≥4):", Object.entries(iller).sort((a, b) => b[1].m4 - a[1].m4).slice(0, 10).map(([n, v]) => `${n} toplam ${v.toplam}, M4+ ${v.m4}, M5+ ${v.m5}, M6+ ${v.m6}, max ${v.maxMagnitude}`).join("\n  "));
 const rank = Object.entries(iller).sort((a, b) => b[1].depremRiski - a[1].depremRiski);
 console.log("En yüksek 12:", rank.slice(0, 12).map(([n, v]) => `${n} ${v.depremRiski}`).join(", "));
 console.log("En düşük 12:", rank.slice(-12).map(([n, v]) => `${n} ${v.depremRiski}`).join(", "));

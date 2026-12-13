@@ -11,7 +11,7 @@ import { runSkyZoom, type CameraPhase } from "@/lib/cameraSequence";
 import { RISK_META, scoreBand } from "@/lib/climateEngine";
 import { layerBand, layerMetric, layerValueText, type ProvinceLayer } from "@/lib/provinceScores";
 import { sfxTick, sfxWhoosh } from "@/lib/sfx";
-import { FAULT_MAIN_COLOR, FAULT_MINOR_COLOR, MAIN_FAULT_RATE, ensureFaultLayers, slipTypeTr } from "@/lib/faults";
+import { FAULT_MAIN_COLOR, FAULT_MINOR_COLOR, MAIN_FAULT_RATE, ensureFaultLayers, nearestProvince, slipTypeTr } from "@/lib/faults";
 import type { CityAnalysis, HotspotTarget, ScenarioKey } from "@/lib/types";
 
 export interface MapFocus {
@@ -476,12 +476,13 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
       if (!p || !faultsRef.current) return closePopup(popup);
       const rate = Number(p.rate);
       const main = rate >= MAIN_FAULT_RATE;
+      const name = String(p.fault_name ?? "").trim() || `${nearestProvince(e.lngLat.lng, e.lngLat.lat)} yakınları fay segmenti`;
       const rateText = p.net_slip_rate && p.net_slip_rate !== "None" ? `${rate.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} mm/yıl` : "belirsiz";
       openPopup(
         map,
         popup,
         [e.lngLat.lng, e.lngLat.lat],
-        `<div class="text-xs"><div class="font-bold" style="color:color-mix(in srgb, ${main ? FAULT_MAIN_COLOR : FAULT_MINOR_COLOR} var(--pop-mix), #000)">Diri fay segmenti${main ? " · ana fay" : ""}</div>` +
+        `<div class="text-xs"><div class="font-bold" style="color:color-mix(in srgb, ${main ? FAULT_MAIN_COLOR : FAULT_MINOR_COLOR} var(--pop-mix), #000)">${escapeHtml(name)}${main ? " · ana fay" : ""}</div>` +
           `<div>${escapeHtml(slipTypeTr(String(p.slip_type)))}</div><div class="opacity-80">Kayma hızı: ${escapeHtml(rateText)}</div>` +
           `<div class="opacity-60">${escapeHtml(String(p.catalog_id ?? ""))} · MTA / TUCBS</div></div>`,
       );
