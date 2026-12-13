@@ -2,7 +2,7 @@
 
 import { Anchor, BellRing, Calculator, Castle, CheckCircle2, Download, Droplets, Factory, Flame, Globe2, Landmark, Leaf, Mountain, Sparkles, Sprout, Waves, Wheat, Wind, Zap } from "lucide-react";
 import { useMemo } from "react";
-import { GREEN_AI, RISK_META, greenAISavings } from "@/lib/climateEngine";
+import { BUDGET_MAX_M, BUDGET_MIN_M, GREEN_AI, RISK_META, greenAISavings } from "@/lib/climateEngine";
 import { estimateCosts, workBreakdown } from "@/lib/costModel";
 import type { CostLine, WorkLine } from "@/lib/costModel";
 import { downloadPlanJson } from "@/lib/planExport";
@@ -22,6 +22,9 @@ interface Props {
   scenario: ScenarioKey;
   time: TimeState;
   onActivatePlan: () => void;
+  /** İklim uyum bütçesi (M$): sayfadaki tek bütçe durumu; kaydırıcı burada. */
+  budgetM: number;
+  onBudgetChange: (v: number) => void;
 }
 
 const TAG_STYLES: Record<SdgTag, string> = {
@@ -226,7 +229,7 @@ function ActionItem({
   );
 }
 
-export default function DefensePlanCard({ analysis, history, offline, scenario, time, onActivatePlan }: Props) {
+export default function DefensePlanCard({ analysis, history, offline, scenario, time, onActivatePlan, budgetM, onBudgetChange }: Props) {
   const costs = useMemo(() => estimateCosts(analysis), [analysis]);
   const byAction = useMemo(() => Object.fromEntries(costs.lines.map((l) => [l.item.actionId, l])), [costs]);
   const strategy = useBilgeStrategy(analysis, history, !offline);
@@ -257,6 +260,24 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
           </button>
         )}
       </div>
+
+      <label className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-emerald-400/25 bg-emerald-400/5 px-3 py-2 text-[11px] text-slate-300">
+        <span className="font-semibold">İklim bütçesi</span>
+        <input
+          type="range"
+          min={BUDGET_MIN_M}
+          max={BUDGET_MAX_M}
+          step={5}
+          value={budgetM}
+          onChange={(e) => onBudgetChange(Number(e.target.value))}
+          className="h-1.5 w-48 accent-emerald-400"
+          aria-label="İklim uyum proje bütçesi (milyon dolar)"
+        />
+        <span className="font-mono font-bold text-emerald-200">{budgetM} M$</span>
+        <span className="text-[10px] text-slate-500">
+          {BUDGET_MIN_M}–{BUDGET_MAX_M} M$ · dağıtım ve mikro bölgeler &quot;Bütçe Dağıtımı ve Mikro Bölgeler&quot; bölümünde · afet bütçesinden ayrıdır
+        </span>
+      </label>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <BilgeBadge />
