@@ -28,7 +28,7 @@ export default function InfoTip({ children, label = "Ayrıntı", align = "center
       <span
         id={id}
         role="tooltip"
-        className={`pointer-events-none invisible absolute top-full z-50 mt-1.5 ${width} max-w-[80vw] ${pos} rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-left text-[11px] font-normal normal-case leading-relaxed tracking-normal text-slate-300 opacity-0 shadow-xl transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100`}
+        className={`pointer-events-none invisible absolute top-full z-50 mt-1.5 ${width} max-w-[80vw] ${pos} max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:w-auto max-sm:max-w-none max-sm:translate-x-0 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-left text-[11px] font-normal normal-case leading-relaxed tracking-normal text-slate-300 opacity-0 shadow-xl transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100`}
       >
         {children}
       </span>

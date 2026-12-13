@@ -4,7 +4,7 @@ import DataUnavailable from "@/components/DataUnavailable";
 import { useRemoteStatus } from "@/lib/remoteData";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, ChevronDown, Cloud, Crosshair, Download, FileText, Globe2, Landmark, Check, Layers, Loader2, Maximize2, MousePointerClick, RefreshCw, Satellite, Share2, ShieldCheck, Target, Wallet, Wifi, WifiOff, type LucideIcon } from "lucide-react";
+import { Activity, ChevronDown, Cloud, Crosshair, Download, FileText, Globe2, Landmark, Check, Layers, Loader2, Maximize2, MousePointerClick, RefreshCw, Satellite, Share2, ShieldCheck, SlidersHorizontal, Target, Wallet, Wifi, WifiOff, type LucideIcon } from "lucide-react";
 import Header, { SECTIONS, type Section } from "@/components/Header";
 import BilgeDrawer from "@/components/BilgeDrawer";
 import MapSummaryCard from "@/components/MapSummaryCard";
@@ -642,35 +642,43 @@ function CommandCenter() {
               >
                 <Layers className="h-3 w-3" /> İl renkleri
               </button>
+              <details className="group relative">
+                <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md border border-slate-800 px-2 py-1 transition hover:border-slate-600 hover:text-white [&::-webkit-details-marker]:hidden" title="Uydu görünümü, Demo modu, veri yenileme">
+                  <SlidersHorizontal className="h-3 w-3" /> Ayarlar
+                  {demoMode && <span className="h-1.5 w-1.5 rounded-full bg-amber-400" title="Demo modu açık" />}
+                </summary>
+                <div className="absolute right-0 top-full z-30 mt-1.5 flex w-max flex-col gap-1.5 rounded-lg border border-slate-700 bg-slate-950 p-2 shadow-xl">
               <button
-                onClick={() => setSatellite((v) => !v)}
-                aria-pressed={satellite}
-                className={`flex items-center gap-1 rounded-md border px-2 py-1 transition ${
-                  satellite ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-300" : "border-slate-800 hover:border-slate-600 hover:text-white"
-                }`}
-                title="Uydu görünümü: kapalıyken harita temaya göre açık/koyu temiz altlık kullanır"
+                  onClick={() => setSatellite((v) => !v)}
+                  aria-pressed={satellite}
+                  className={`flex items-center gap-1 rounded-md border px-2 py-1 transition ${
+                    satellite ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-300" : "border-slate-800 hover:border-slate-600 hover:text-white"
+                  }`}
+                  title="Uydu görünümü: kapalıyken harita temaya göre açık/koyu temiz altlık kullanır"
               >
-                <Satellite className="h-3 w-3" /> Uydu
+                  <Satellite className="h-3 w-3" /> Uydu
               </button>
-              <button
-                onClick={toggleDemoMode}
-                aria-pressed={demoMode}
-                className={`flex items-center gap-1 rounded-md border px-2 py-1 transition ${
-                  demoMode ? "border-amber-500/60 bg-amber-500/10 text-amber-300" : "border-slate-800 hover:border-slate-600 hover:text-white"
-                }`}
-                title="Demo Modu: ağ çağrısı yapmaz; önbellek ve yedek veriyle çalışır (sunumda internet sorununa karşı)"
+                    <button
+                  onClick={toggleDemoMode}
+                  aria-pressed={demoMode}
+                  className={`flex items-center gap-1 rounded-md border px-2 py-1 transition ${
+                    demoMode ? "border-amber-500/60 bg-amber-500/10 text-amber-300" : "border-slate-800 hover:border-slate-600 hover:text-white"
+                  }`}
+                  title="Demo Modu: ağ çağrısı yapmaz; önbellek ve yedek veriyle çalışır (sunumda internet sorununa karşı)"
               >
-                {demoMode ? <WifiOff className="h-3 w-3" /> : <Wifi className="h-3 w-3" />} Demo {demoMode ? "açık" : "kapalı"}
+                  {demoMode ? <WifiOff className="h-3 w-3" /> : <Wifi className="h-3 w-3" />} Demo {demoMode ? "açık" : "kapalı"}
               </button>
-              <button
-                onClick={() => PRESET_CITIES.forEach((c) => void refreshPreset(c.id))}
-                disabled={demoMode}
-                aria-label="Open-Meteo verisini yenile"
-                className="flex items-center gap-1 rounded-md border border-slate-800 px-2 py-1 transition hover:border-slate-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-                title="Open-Meteo verisini yenile"
+                    <button
+                  onClick={() => PRESET_CITIES.forEach((c) => void refreshPreset(c.id))}
+                  disabled={demoMode}
+                  aria-label="Open-Meteo verisini yenile"
+                  className="flex items-center gap-1 rounded-md border border-slate-800 px-2 py-1 transition hover:border-slate-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                  title="Open-Meteo verisini yenile"
               >
-                <RefreshCw className="h-3 w-3" /> Yenile
+                  <RefreshCw className="h-3 w-3" /> Yenile
               </button>
+                </div>
+              </details>
               <button
                 onClick={() => flyTo(38.9637, 35.2433, 6.6)}
                 className="flex items-center gap-1 rounded-md border border-slate-800 px-2 py-1 transition hover:border-slate-600 hover:text-white"
