@@ -731,7 +731,7 @@ const ACTION_LIBRARY: Record<Exclude<RiskKey, "quake"> | "warning", ActionTempla
     tags: [
       { tag: "SKH 11", detail: "11.5 Afet kayıplarını azaltma" },
       { tag: "SKH 13", detail: "13.3 Farkındalık & erken uyarı" },
-      { tag: "Yeşil YZ", detail: "Antalya YZ Taahhüdü · Yeşil YZ" },
+      { tag: "Yeşil YZ", detail: "Uç cihazda hafif erken uyarı" },
     ],
     describe: ({ name }) =>
       `Open-Meteo canlı akışı ve yerel sensörlerle ${name} için sel, sıcak hava dalgası ve fırtına uyarıları 72 saat önceden, mahalle ölçeğinde. BM "Herkes için Erken Uyarı" hedefiyle uyumlu; uç cihazda çalışan hafif model, bulut LLM'e göre ~%99 daha az enerji harcar.`,

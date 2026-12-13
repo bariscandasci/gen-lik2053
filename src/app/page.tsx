@@ -86,8 +86,8 @@ const MISSION_CARDS = [
   },
   {
     tag: "Yeşil YZ",
-    title: "Antalya Yapay Zekâ Taahhüdü",
-    text: "Düşük su ve enerji ayak izli Yeşil YZ: LLM yerine açıklanabilir hafif hibrit motor.",
+    title: "Düşük Ayak İzli Motor",
+    text: "COP31 Antalya taahhüdünden esinlenildi. Seçilen yer değişince bu ad değişmez: her analizde aynı hafif motor çalışır.",
     cls: "border-sky-400/30 text-sky-200",
   },
 ];
