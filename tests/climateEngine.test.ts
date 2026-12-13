@@ -130,8 +130,10 @@ describe("withBudget", () => {
   it("heyelanı olmayan eski önbellek kaydını yeniden hesaplar", () => {
     const stale = structuredClone(a);
     for (const scenario of Object.values(stale.scenarios)) {
-      delete scenario.risks.landslide;
-      delete scenario.contributions.landslide;
+      const { landslide: _risk, quake: _quake, ...risks } = scenario.risks;
+      const { landslide: _contrib, quake: _quakeContrib, ...contributions } = scenario.contributions;
+      scenario.risks = risks as typeof scenario.risks;
+      scenario.contributions = contributions as typeof scenario.contributions;
     }
     const next = withBudget(stale, stale.finance.budgetM);
     expect(next).not.toBe(stale);
