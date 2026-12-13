@@ -248,6 +248,8 @@ export interface ActionAskContext {
   /** Keşif dökümü satırları: "Ad: tutar M$ (dayanak)". */
   lines: string[];
   targetRisks: string[];
+  /** Verilirse bütçe/skor satırının yerine geçer (ör. afet planında tutar ve skor puanı hesaplanmaz). */
+  note?: string;
 }
 
 function actionContextText(a: CityAnalysis, c: ActionAskContext) {
@@ -256,7 +258,7 @@ function actionContextText(a: CityAnalysis, c: ActionAskContext) {
     `[Şehir: ${a.name} · 2026 skoru ${a.scenarios["2026"].score}/100 · 2053 önlemsiz ${a.scenarios["2053-crisis"].score}, planla ${a.scenarios["2053-resilient"].score}]\n` +
     `[Eylem: ${c.title} (${c.category}). Hedef riskler: ${c.targetRisks.join(", ") || "yok"}. ${c.description}]\n` +
     `[Neden seçildi: ${c.reason}]\n` +
-    `[${cost}ayrılan bütçe ${n(c.amountM, 1)} M$; 2053 skoruna katkı +${c.scoreGain} puan]\n` +
+    (c.note ? `[${c.note}]\n` : `[${cost}ayrılan bütçe ${n(c.amountM, 1)} M$; 2053 skoruna katkı +${c.scoreGain} puan]\n`) +
     (c.lines.length ? `[Keşif dökümü: ${c.lines.join("; ")}]\n` : "")
   );
 }
@@ -265,7 +267,7 @@ function actionContextText(a: CityAnalysis, c: ActionAskContext) {
 export function buildActionChatMessages(a: CityAnalysis, c: ActionAskContext, question: string) {
   const q = question.trim().replace(/\s+/g, " ");
   const system =
-    "Sen SurHattı 2053 platformunda belirli bir iklim uyum eyleminin analistisin. Türkçe, en fazla 4 cümle ve 80 kelimeyle yanıt verirsin; liste ve madde işareti kullanmazsın; soruyu tekrar etmezsin. " +
+    "Sen SurHattı 2053 platformunda belirli bir iklim veya afet (deprem, heyelan) uyum eyleminin analistisin. Türkçe, en fazla 4 cümle ve 80 kelimeyle yanıt verirsin; liste ve madde işareti kullanmazsın; soruyu tekrar etmezsin. " +
     "Önce verilen eylem verisine dayanırsın; veride olmayan rakam, tarih veya kurum adı uydurmazsın. Veri yetmiyorsa bunu söyleyip genel mühendislik/planlama bilgisiyle sınırlı ve temkinli yanıt verirsin.";
   return [
     { role: "system" as const, content: system },

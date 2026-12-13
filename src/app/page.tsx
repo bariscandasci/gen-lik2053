@@ -4,12 +4,13 @@ import DataUnavailable from "@/components/DataUnavailable";
 import { useRemoteStatus } from "@/lib/remoteData";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Crosshair, Download, FileText, Globe2, Landmark, Check, Layers, Loader2, Maximize2, MousePointerClick, RefreshCw, Satellite, Share2, ShieldCheck, Target, Wallet, Wifi, WifiOff, type LucideIcon } from "lucide-react";
+import { Activity, ChevronDown, Crosshair, Download, FileText, Globe2, Landmark, Check, Layers, Loader2, Maximize2, MousePointerClick, RefreshCw, Satellite, Share2, ShieldCheck, Target, Wallet, Wifi, WifiOff, type LucideIcon } from "lucide-react";
 import Header, { SECTIONS, type Section } from "@/components/Header";
 import BilgeDrawer from "@/components/BilgeDrawer";
 import MapSummaryCard from "@/components/MapSummaryCard";
 import ResilienceScorePanel from "@/components/ResilienceScorePanel";
 import DefensePlanCard from "@/components/DefensePlanCard";
+import DisasterPlanCard from "@/components/DisasterPlanCard";
 import ComparisonArena from "@/components/ComparisonArena";
 import TimeMachine from "@/components/TimeMachine";
 import BudgetOptimizer from "@/components/BudgetOptimizer";
@@ -66,8 +67,8 @@ const DefenseMap = dynamic(() => import("@/components/DefenseMap"), {
 
 const CUSTOM_ID = "custom";
 
-type PlanKey = "plan" | "budget" | "cost";
-const PLAN_KEYS: PlanKey[] = ["plan", "budget", "cost"];
+type PlanKey = "plan" | "disaster" | "budget" | "cost";
+const PLAN_KEYS: PlanKey[] = ["plan", "disaster", "budget", "cost"];
 
 const MISSION_CARDS = [
   {
@@ -534,6 +535,13 @@ function CommandCenter() {
       hint: "Önceliklendirilmiş eylemler, SKH 11/13 uyumu, uygulama yol haritası",
       Icon: ShieldCheck,
       body: <DefensePlanCard analysis={selected} history={history} offline={demoMode} scenario={scenario} time={time} onActivatePlan={() => handleScenario("2053-resilient")} />,
+    },
+    {
+      key: "disaster",
+      label: "Afet Savunma Planı",
+      hint: "Deprem ve heyelan: öncelikli eylemler, bütçe payı, SKH 11 ve Sendai uyumu",
+      Icon: Activity,
+      body: <DisasterPlanCard analysis={selected} offline={demoMode} />,
     },
     {
       key: "budget",
