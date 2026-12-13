@@ -5,7 +5,7 @@ import raw from "@/data/earthquakeStats.json";
  * (PGA, 50 yılda %10 aşılma olasılığı = 475 yıl) il bazlı PGA'yı, AFAD Deprem Kataloğu'ndan (591 bin kayıt) sayıları üretir.
  */
 export interface QuakeStats {
-  /** 0–100 bağıl indeks: ilin AFAD tehlike bölgesindeki baskın (%40) ve maksimum (%60) PGA'sından. */
+  /** 0–100 bağıl indeks: ilin AFAD tehlike bölgesindeki baskın (%60) ve maksimum (%40) PGA'sından. */
   depremRiski: number;
   /** İl alanında baskın (medyan) PGA, g. */
   pgaBaskin: number;
@@ -55,7 +55,7 @@ export function quakeBand(value: number): { label: string; color: string } {
 /** PGA (g) → 0–100 risk; scripts/lib/eq-pga.mjs ile aynı eğri. */
 const RISK_CURVE: [number, number][] = [[0, 8], [0.1, 24], [0.2, 40], [0.3, 62], [0.4, 82], [0.5, 98]];
 export function riskFromPga(baskin: number, max: number): number {
-  const b = 0.4 * baskin + 0.6 * max;
+  const b = 0.6 * baskin + 0.4 * max;
   for (let i = 1; i < RISK_CURVE.length; i++) {
     const [x1, y1] = RISK_CURVE[i];
     const [x0, y0] = RISK_CURVE[i - 1];

@@ -44,7 +44,7 @@ export const CLIMATE_RISK_KEYS: RiskKey[] = RISK_KEYS.filter((k) => k !== "quake
  * Skor = 100 − Σ (ağırlık × alt risk). Ağırlıkların toplamı 1'dir.
  * Önceki altı riskli dağılım (ısı 0,18 · sel 0,21 · kuraklık 0,15 · rüzgar 0,17 · hava 0,13 · heyelan 0,16; heyelan payı
  * AFAD yerleşim kayıtlarında olayların %45'i, hasarlı yapıların %21'i heyelan olmasına dayanır) deprem riskine 0,15
- * ayrılınca 0,85 ile ölçeklenip iki ondalığa yuvarlandı. Deprem: AFAD tehlike haritası PGA (baskın %40 + maksimum %60)
+ * ayrılınca 0,85 ile ölçeklenip iki ondalığa yuvarlandı. Deprem: AFAD tehlike haritası PGA (baskın %60 + maksimum %40)
  * (bkz. src/data/earthquake.ts).
  */
 export const RISK_WEIGHTS: Record<RiskKey, number> = {
