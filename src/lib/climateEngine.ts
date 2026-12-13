@@ -1135,10 +1135,10 @@ function buildScenarios({ name, ref, ind, budgetM, costIndex, hotspotDefs, lat, 
       budgetM > 0 && amountM > 0 ? ` Bütçenin %${Math.round((amountM / budgetM) * 100)}'i bu eyleme ayrıldı.` : amountM === 0 ? " Bu bütçede öncelik dışı kaldı." : "";
     const reason =
       t.id === "early-warning"
-        ? `Eşikteki başlıklar: ${riskText}. Erken uyarı yalnız bunlara bakar; 25'in altındaki risk için sensör kurulmaz.${sharePart}`
+        ? `Eşikteki başlıklar (2053 kriz senaryosu): ${riskText}. Erken uyarı yalnız bunlara bakar; 25'in altındaki risk için sensör kurulmaz.${sharePart}`
         : t.id === "flood-harvest"
-          ? `${riskText} birlikte eşikte olduğu için taşkın suyu kuraklık deposuna bağlanır. ${bandText}${sharePart}`
-          : `${riskText}. ${bandText} Bu bantta önerilen iş budur.${sharePart}`;
+          ? `2053 kriz senaryosunda ${riskText} birlikte eşikte olduğu için taşkın suyu kuraklık deposuna bağlanır. ${bandText}${sharePart}`
+          : `2053 kriz senaryosunda ${riskText}. ${bandText} Bu bantta önerilen iş budur.${sharePart}`;
     return {
       id: t.id,
       category: t.category,
