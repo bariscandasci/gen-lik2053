@@ -127,6 +127,17 @@ describe("withBudget", () => {
     expect(b.finance.budgetM).toBe(90);
     expect(withBudget(b, 90)).toBe(b);
   });
+  it("heyelanı olmayan eski önbellek kaydını yeniden hesaplar", () => {
+    const stale = structuredClone(a);
+    for (const scenario of Object.values(stale.scenarios)) {
+      delete scenario.risks.landslide;
+      delete scenario.contributions.landslide;
+    }
+    const next = withBudget(stale, stale.finance.budgetM);
+    expect(next).not.toBe(stale);
+    expect(next.scenarios["2026"].risks.landslide.value).toBeGreaterThanOrEqual(0);
+    expect(next.scenarios["2053-crisis"].contributions.landslide).toEqual(expect.any(Number));
+  });
   it("bütçe sınırları tutarlıdır", () => {
     expect(BUDGET_MIN_M).toBeLessThan(BUDGET_MAX_M);
   });

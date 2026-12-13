@@ -1313,10 +1313,21 @@ export function buildAnalysis(
   };
 }
 
+const SCENARIO_KEYS = ["2026", "2053-crisis", "2053-resilient", "year"] as const;
+
+/** Önbellekteki analiz bu sürümün bütün risk anahtarlarını taşıyor mu. Eksik anahtar (ör. heyelan) beyaz ekran açar. */
+function analysisIsCurrent(a: CityAnalysis, budgetM: number): boolean {
+  if (a.finance?.budgetM !== budgetM || !a.hotspots) return false;
+  return SCENARIO_KEYS.every((key) => {
+    const scenario = a.scenarios?.[key];
+    return !!scenario && RISK_KEYS.every((k) => scenario.risks?.[k] != null && scenario.contributions?.[k] != null);
+  });
+}
+
 /** Aynı iklim verisiyle planı, finansman çıktılarını ve mikro bölgeleri yeni bütçeye göre yeniden hesaplar (API çağrısı yok). */
 export function withBudget(a: CityAnalysis, budgetM: number): CityAnalysis {
-  // Eski sürümün önbelleğe yazdığı analizlerde finance/hotspots alanı yoktur; yeniden hesaplanır.
-  if (a.finance?.budgetM === budgetM && a.hotspots) return a;
+  // Eski sürümün önbelleği finance/hotspots ya da yeni bir risk anahtarı taşımayabilir; o kayıt yeniden hesaplanır.
+  if (analysisIsCurrent(a, budgetM)) return a;
   const preset = a.isPreset ? PRESET_BY_ID[a.id] : undefined;
   const next = buildAnalysis({ lat: a.lat, lon: a.lon, preset, label: a.label }, a.indicators, a.source, a.sourceNote, a.reference, budgetM);
   return { ...next, analyzedAt: a.analyzedAt, openWater: a.openWater };
