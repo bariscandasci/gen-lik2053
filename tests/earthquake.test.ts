@@ -31,6 +31,19 @@ describe("deprem verisi (AFAD + MTA/TUCBS)", () => {
     expect(risk("Erzincan")).toBeGreaterThan(risk("Kayseri"));
   });
 
+  it("risk bantları: ana fay kuşağı 82–98, sakin iller 12–38", () => {
+    const risk = (p: string) => quakeFor(p)!.depremRiski;
+    for (const hot of ["Hatay", "Kahramanmaraş", "Erzincan", "Bingöl", "Kocaeli", "Düzce", "Sakarya", "İzmir", "Malatya", "Elazığ", "Adıyaman", "Balıkesir", "Manisa", "Denizli", "Van", "Bolu"]) {
+      expect(risk(hot)).toBeGreaterThanOrEqual(82);
+      expect(risk(hot)).toBeLessThanOrEqual(98);
+    }
+    for (const calm of ["Konya", "Karaman", "Aksaray", "Sinop", "Artvin", "Giresun", "Trabzon", "Rize", "Mardin", "Şanlıurfa"]) {
+      expect(risk(calm)).toBeGreaterThanOrEqual(12);
+      expect(risk(calm)).toBeLessThanOrEqual(38);
+    }
+    expect(risk("İstanbul")).toBeGreaterThan(risk("Karabük"));
+  });
+
   it("bilinmeyen il için ortanca değer kullanılır, bantlar sıralıdır", () => {
     expect(quakeFor(null)).toBeNull();
     expect(quakeFor("Atlantis")).toBeNull();

@@ -10,7 +10,7 @@
   ],
   "katalogKayit": 591892,
   "ileEslesenKayit": 583423,
-  "fayParcasi": 405,
+  "fayParcasi": 348,
   "agirlik": {
    "fay": 0.6,
    "katalog": 0.4
@@ -18,7 +18,7 @@
  },
  "iller": {
   "Adana": {
-   "depremRiski": 69,
+   "depremRiski": 85,
    "fayBileseni": 69,
    "katalogBileseni": 58,
    "enYakinFayKm": 19.3,
@@ -26,12 +26,14 @@
    "toplam": 12413,
    "m4": 80,
    "m5": 8,
+   "m6": 0,
    "maxMagnitude": 5.9,
    "maxMagnitudeYili": 1998,
-   "enerjiIndeksi": 64
+   "enerjiIndeksi": 64,
+   "riskBandi": "high"
   },
   "Adıyaman": {
-   "depremRiski": 81,
+   "depremRiski": 90,
    "fayBileseni": 87,
    "katalogBileseni": 57,
    "enYakinFayKm": 23.5,
@@ -39,12 +41,14 @@
    "toplam": 12621,
    "m4": 94,
    "m5": 9,
+   "m6": 0,
    "maxMagnitude": 5.5,
    "maxMagnitudeYili": 2017,
-   "enerjiIndeksi": 61
+   "enerjiIndeksi": 61,
+   "riskBandi": "high"
   },
   "Afyonkarahisar": {
-   "depremRiski": 70,
+   "depremRiski": 85,
    "fayBileseni": 74,
    "katalogBileseni": 53,
    "enYakinFayKm": 3.3,
@@ -52,12 +56,14 @@
    "toplam": 5325,
    "m4": 40,
    "m5": 5,
+   "m6": 1,
    "maxMagnitude": 6.1,
    "maxMagnitudeYili": 2002,
-   "enerjiIndeksi": 66
+   "enerjiIndeksi": 66,
+   "riskBandi": "high"
   },
   "Ağrı": {
-   "depremRiski": 64,
+   "depremRiski": 65,
    "fayBileseni": 76,
    "katalogBileseni": 36,
    "enYakinFayKm": 22.5,
@@ -65,12 +71,14 @@
    "toplam": 1997,
    "m4": 24,
    "m5": 2,
+   "m6": 0,
    "maxMagnitude": 5.1,
    "maxMagnitudeYili": 2007,
-   "enerjiIndeksi": 52
+   "enerjiIndeksi": 52,
+   "riskBandi": "mid"
   },
   "Amasya": {
-   "depremRiski": 77,
+   "depremRiski": 74,
    "fayBileseni": 98,
    "katalogBileseni": 32,
    "enYakinFayKm": 10.4,
@@ -78,12 +86,14 @@
    "toplam": 1115,
    "m4": 12,
    "m5": 1,
+   "m6": 0,
    "maxMagnitude": 5.4,
    "maxMagnitudeYili": 1996,
-   "enerjiIndeksi": 51
+   "enerjiIndeksi": 51,
+   "riskBandi": "mid"
   },
   "Ankara": {
-   "depremRiski": 67,
+   "depremRiski": 68,
    "fayBileseni": 74,
    "katalogBileseni": 47,
    "enYakinFayKm": 8,
@@ -91,12 +101,14 @@
    "toplam": 12674,
    "m4": 48,
    "m5": 3,
+   "m6": 0,
    "maxMagnitude": 5.6,
    "maxMagnitudeYili": 2007,
-   "enerjiIndeksi": 60
+   "enerjiIndeksi": 60,
+   "riskBandi": "mid"
   },
   "Antalya": {
-   "depremRiski": 81,
+   "depremRiski": 90,
    "fayBileseni": 78,
    "katalogBileseni": 70,
    "enYakinFayKm": 6.9,
@@ -104,12 +116,14 @@
    "toplam": 10844,
    "m4": 208,
    "m5": 18,
+   "m6": 1,
    "maxMagnitude": 6,
    "maxMagnitudeYili": 2021,
-   "enerjiIndeksi": 72
+   "enerjiIndeksi": 72,
+   "riskBandi": "high"
   },
   "Artvin": {
-   "depremRiski": 55,
+   "depremRiski": 34,
    "fayBileseni": 70,
    "katalogBileseni": 26,
    "enYakinFayKm": 8,
@@ -117,12 +131,14 @@
    "toplam": 5947,
    "m4": 7,
    "m5": 1,
+   "m6": 0,
    "maxMagnitude": 5,
    "maxMagnitudeYili": 2013,
-   "enerjiIndeksi": 47
+   "enerjiIndeksi": 47,
+   "riskBandi": "low"
   },
   "Aydın": {
-   "depremRiski": 63,
+   "depremRiski": 82,
    "fayBileseni": 75,
    "katalogBileseni": 36,
    "enYakinFayKm": 1.2,
@@ -130,12 +146,14 @@
    "toplam": 11221,
    "m4": 37,
    "m5": 1,
+   "m6": 0,
    "maxMagnitude": 5.1,
    "maxMagnitudeYili": 2022,
-   "enerjiIndeksi": 53
+   "enerjiIndeksi": 53,
+   "riskBandi": "high"
   },
   "Balıkesir": {
-   "depremRiski": 77,
+   "depremRiski": 88,
    "fayBileseni": 77,
    "katalogBileseni": 64,
    "enYakinFayKm": 3.4,
@@ -143,12 +161,14 @@
    "toplam": 41894,
    "m4": 158,
    "m5": 8,
+   "m6": 1,
    "maxMagnitude": 6.1,
    "maxMagnitudeYili": 2025,
-   "enerjiIndeksi": 70
+   "enerjiIndeksi": 70,
+   "riskBandi": "high"
   },
   "Bilecik": {
-   "depremRiski": 55,
+   "depremRiski": 59,
    "fayBileseni": 77,
    "katalogBileseni": 15,
    "enYakinFayKm": 22.5,
@@ -156,12 +176,14 @@
    "toplam": 897,
    "m4": 4,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.7,
    "maxMagnitudeYili": 2011,
-   "enerjiIndeksi": 38
+   "enerjiIndeksi": 38,
+   "riskBandi": "mid"
   },
   "Bingöl": {
-   "depremRiski": 90,
+   "depremRiski": 94,
    "fayBileseni": 96,
    "katalogBileseni": 64,
    "enYakinFayKm": 1.5,
@@ -169,12 +191,14 @@
    "toplam": 5314,
    "m4": 100,
    "m5": 12,
+   "m6": 1,
    "maxMagnitude": 6.1,
    "maxMagnitudeYili": 2003,
-   "enerjiIndeksi": 70
+   "enerjiIndeksi": 70,
+   "riskBandi": "high"
   },
   "Bitlis": {
-   "depremRiski": 53,
+   "depremRiski": 58,
    "fayBileseni": 69,
    "katalogBileseni": 23,
    "enYakinFayKm": 24.6,
@@ -182,12 +206,14 @@
    "toplam": 2349,
    "m4": 18,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.6,
    "maxMagnitudeYili": 2020,
-   "enerjiIndeksi": 47
+   "enerjiIndeksi": 47,
+   "riskBandi": "mid"
   },
   "Bolu": {
-   "depremRiski": 77,
+   "depremRiski": 88,
    "fayBileseni": 99,
    "katalogBileseni": 31,
    "enYakinFayKm": 4.6,
@@ -195,12 +221,14 @@
    "toplam": 3323,
    "m4": 17,
    "m5": 1,
+   "m6": 0,
    "maxMagnitude": 5.1,
    "maxMagnitudeYili": 2000,
-   "enerjiIndeksi": 51
+   "enerjiIndeksi": 51,
+   "riskBandi": "high"
   },
   "Burdur": {
-   "depremRiski": 62,
+   "depremRiski": 64,
    "fayBileseni": 82,
    "katalogBileseni": 24,
    "enYakinFayKm": 1.1,
@@ -208,9 +236,11 @@
    "toplam": 2701,
    "m4": 18,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.8,
    "maxMagnitudeYili": 2014,
-   "enerjiIndeksi": 48
+   "enerjiIndeksi": 48,
+   "riskBandi": "mid"
   },
   "Bursa": {
    "depremRiski": 68,
@@ -221,9 +251,11 @@
    "toplam": 6826,
    "m4": 35,
    "m5": 2,
+   "m6": 0,
    "maxMagnitude": 5.1,
    "maxMagnitudeYili": 2023,
-   "enerjiIndeksi": 52
+   "enerjiIndeksi": 52,
+   "riskBandi": "mid"
   },
   "Çanakkale": {
    "depremRiski": 98,
@@ -234,12 +266,14 @@
    "toplam": 21697,
    "m4": 189,
    "m5": 22,
+   "m6": 1,
    "maxMagnitude": 6.5,
    "maxMagnitudeYili": 2014,
-   "enerjiIndeksi": 74
+   "enerjiIndeksi": 74,
+   "riskBandi": "high"
   },
   "Çankırı": {
-   "depremRiski": 83,
+   "depremRiski": 78,
    "fayBileseni": 99,
    "katalogBileseni": 44,
    "enYakinFayKm": 25.2,
@@ -247,12 +281,14 @@
    "toplam": 2997,
    "m4": 28,
    "m5": 2,
+   "m6": 0,
    "maxMagnitude": 5.9,
    "maxMagnitudeYili": 2000,
-   "enerjiIndeksi": 61
+   "enerjiIndeksi": 61,
+   "riskBandi": "mid"
   },
   "Çorum": {
-   "depremRiski": 81,
+   "depremRiski": 77,
    "fayBileseni": 98,
    "katalogBileseni": 41,
    "enYakinFayKm": 28.2,
@@ -260,12 +296,14 @@
    "toplam": 4606,
    "m4": 28,
    "m5": 2,
+   "m6": 0,
    "maxMagnitude": 5.5,
    "maxMagnitudeYili": 2026,
-   "enerjiIndeksi": 56
+   "enerjiIndeksi": 56,
+   "riskBandi": "mid"
   },
   "Denizli": {
-   "depremRiski": 81,
+   "depremRiski": 90,
    "fayBileseni": 84,
    "katalogBileseni": 62,
    "enYakinFayKm": 4.4,
@@ -273,12 +311,14 @@
    "toplam": 18852,
    "m4": 82,
    "m5": 12,
+   "m6": 1,
    "maxMagnitude": 6,
    "maxMagnitudeYili": 2019,
-   "enerjiIndeksi": 68
+   "enerjiIndeksi": 68,
+   "riskBandi": "high"
   },
   "Diyarbakır": {
-   "depremRiski": 62,
+   "depremRiski": 64,
    "fayBileseni": 76,
    "katalogBileseni": 33,
    "enYakinFayKm": 61.7,
@@ -286,25 +326,29 @@
    "toplam": 2075,
    "m4": 20,
    "m5": 1,
+   "m6": 0,
    "maxMagnitude": 5.2,
    "maxMagnitudeYili": 2007,
-   "enerjiIndeksi": 50
+   "enerjiIndeksi": 50,
+   "riskBandi": "mid"
   },
   "Edirne": {
-   "depremRiski": 60,
-   "fayBileseni": 74,
+   "depremRiski": 62,
+   "fayBileseni": 71,
    "katalogBileseni": 31,
    "enYakinFayKm": 6.8,
    "fayIlIcinde": true,
    "toplam": 957,
    "m4": 14,
    "m5": 1,
+   "m6": 0,
    "maxMagnitude": 5.2,
    "maxMagnitudeYili": 2003,
-   "enerjiIndeksi": 51
+   "enerjiIndeksi": 51,
+   "riskBandi": "mid"
   },
   "Elazığ": {
-   "depremRiski": 89,
+   "depremRiski": 94,
    "fayBileseni": 88,
    "katalogBileseni": 72,
    "enYakinFayKm": 26.8,
@@ -312,12 +356,14 @@
    "toplam": 14359,
    "m4": 119,
    "m5": 16,
+   "m6": 1,
    "maxMagnitude": 6.8,
    "maxMagnitudeYili": 2020,
-   "enerjiIndeksi": 79
+   "enerjiIndeksi": 79,
+   "riskBandi": "high"
   },
   "Erzincan": {
-   "depremRiski": 96,
+   "depremRiski": 97,
    "fayBileseni": 100,
    "katalogBileseni": 71,
    "enYakinFayKm": 3.4,
@@ -325,12 +371,14 @@
    "toplam": 5840,
    "m4": 92,
    "m5": 13,
+   "m6": 1,
    "maxMagnitude": 7,
    "maxMagnitudeYili": 1992,
-   "enerjiIndeksi": 83
+   "enerjiIndeksi": 83,
+   "riskBandi": "high"
   },
   "Erzurum": {
-   "depremRiski": 79,
+   "depremRiski": 89,
    "fayBileseni": 90,
    "katalogBileseni": 49,
    "enYakinFayKm": 2.2,
@@ -338,12 +386,14 @@
    "toplam": 8565,
    "m4": 68,
    "m5": 5,
+   "m6": 0,
    "maxMagnitude": 5.3,
    "maxMagnitudeYili": 2004,
-   "enerjiIndeksi": 58
+   "enerjiIndeksi": 58,
+   "riskBandi": "high"
   },
   "Eskişehir": {
-   "depremRiski": 50,
+   "depremRiski": 57,
    "fayBileseni": 69,
    "katalogBileseni": 19,
    "enYakinFayKm": 5.3,
@@ -351,12 +401,14 @@
    "toplam": 2255,
    "m4": 10,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.5,
    "maxMagnitudeYili": 2005,
-   "enerjiIndeksi": 40
+   "enerjiIndeksi": 40,
+   "riskBandi": "mid"
   },
   "Gaziantep": {
-   "depremRiski": 74,
+   "depremRiski": 87,
    "fayBileseni": 79,
    "katalogBileseni": 54,
    "enYakinFayKm": 28.3,
@@ -364,25 +416,29 @@
    "toplam": 5841,
    "m4": 34,
    "m5": 4,
+   "m6": 1,
    "maxMagnitude": 6.6,
    "maxMagnitudeYili": 2023,
-   "enerjiIndeksi": 75
+   "enerjiIndeksi": 75,
+   "riskBandi": "high"
   },
   "Giresun": {
-   "depremRiski": 51,
+   "depremRiski": 33,
    "fayBileseni": 82,
    "katalogBileseni": 0,
-   "enYakinFayKm": 41.6,
+   "enYakinFayKm": 83.2,
    "fayIlIcinde": false,
    "toplam": 705,
    "m4": 0,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 3.9,
    "maxMagnitudeYili": 2008,
-   "enerjiIndeksi": 31
+   "enerjiIndeksi": 31,
+   "riskBandi": "low"
   },
   "Gümüşhane": {
-   "depremRiski": 62,
+   "depremRiski": 64,
    "fayBileseni": 88,
    "katalogBileseni": 13,
    "enYakinFayKm": 29.8,
@@ -390,12 +446,14 @@
    "toplam": 1240,
    "m4": 5,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.3,
    "maxMagnitudeYili": 2023,
-   "enerjiIndeksi": 37
+   "enerjiIndeksi": 37,
+   "riskBandi": "mid"
   },
   "Hakkâri": {
-   "depremRiski": 68,
+   "depremRiski": 85,
    "fayBileseni": 71,
    "katalogBileseni": 54,
    "enYakinFayKm": 2.3,
@@ -403,25 +461,29 @@
    "toplam": 1689,
    "m4": 72,
    "m5": 7,
+   "m6": 0,
    "maxMagnitude": 5.6,
    "maxMagnitudeYili": 2011,
-   "enerjiIndeksi": 62
+   "enerjiIndeksi": 62,
+   "riskBandi": "high"
   },
   "Hatay": {
-   "depremRiski": 80,
-   "fayBileseni": 81,
+   "depremRiski": 89,
+   "fayBileseni": 80,
    "katalogBileseni": 64,
    "enYakinFayKm": 1.2,
    "fayIlIcinde": true,
    "toplam": 7751,
    "m4": 107,
    "m5": 8,
+   "m6": 1,
    "maxMagnitude": 6.4,
    "maxMagnitudeYili": 2023,
-   "enerjiIndeksi": 72
+   "enerjiIndeksi": 72,
+   "riskBandi": "high"
   },
   "Isparta": {
-   "depremRiski": 58,
+   "depremRiski": 62,
    "fayBileseni": 76,
    "katalogBileseni": 24,
    "enYakinFayKm": 14,
@@ -429,12 +491,14 @@
    "toplam": 2455,
    "m4": 16,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.9,
    "maxMagnitudeYili": 2007,
-   "enerjiIndeksi": 48
+   "enerjiIndeksi": 48,
+   "riskBandi": "mid"
   },
   "Mersin": {
-   "depremRiski": 47,
+   "depremRiski": 54,
    "fayBileseni": 62,
    "katalogBileseni": 21,
    "enYakinFayKm": 37.5,
@@ -442,25 +506,29 @@
    "toplam": 3302,
    "m4": 12,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.7,
    "maxMagnitudeYili": 2004,
-   "enerjiIndeksi": 45
+   "enerjiIndeksi": 45,
+   "riskBandi": "mid"
   },
   "İstanbul": {
-   "depremRiski": 76,
-   "fayBileseni": 87,
+   "depremRiski": 86,
+   "fayBileseni": 81,
    "katalogBileseni": 48,
-   "enYakinFayKm": 17.9,
+   "enYakinFayKm": 18,
    "fayIlIcinde": true,
    "toplam": 2932,
    "m4": 26,
    "m5": 3,
+   "m6": 1,
    "maxMagnitude": 6.2,
    "maxMagnitudeYili": 2025,
-   "enerjiIndeksi": 69
+   "enerjiIndeksi": 69,
+   "riskBandi": "high"
   },
   "İzmir": {
-   "depremRiski": 86,
+   "depremRiski": 92,
    "fayBileseni": 79,
    "katalogBileseni": 79,
    "enYakinFayKm": 2.9,
@@ -468,12 +536,14 @@
    "toplam": 39772,
    "m4": 269,
    "m5": 27,
+   "m6": 1,
    "maxMagnitude": 6.6,
    "maxMagnitudeYili": 2020,
-   "enerjiIndeksi": 77
+   "enerjiIndeksi": 77,
+   "riskBandi": "high"
   },
   "Kars": {
-   "depremRiski": 63,
+   "depremRiski": 65,
    "fayBileseni": 72,
    "katalogBileseni": 42,
    "enYakinFayKm": 23.1,
@@ -481,12 +551,14 @@
    "toplam": 2886,
    "m4": 35,
    "m5": 3,
+   "m6": 0,
    "maxMagnitude": 5.3,
    "maxMagnitudeYili": 2022,
-   "enerjiIndeksi": 56
+   "enerjiIndeksi": 56,
+   "riskBandi": "mid"
   },
   "Kastamonu": {
-   "depremRiski": 71,
+   "depremRiski": 70,
    "fayBileseni": 98,
    "katalogBileseni": 19,
    "enYakinFayKm": 37.9,
@@ -494,12 +566,14 @@
    "toplam": 1021,
    "m4": 11,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.5,
    "maxMagnitudeYili": 2021,
-   "enerjiIndeksi": 41
+   "enerjiIndeksi": 41,
+   "riskBandi": "mid"
   },
   "Kayseri": {
-   "depremRiski": 53,
+   "depremRiski": 59,
    "fayBileseni": 68,
    "katalogBileseni": 27,
    "enYakinFayKm": 9,
@@ -507,25 +581,29 @@
    "toplam": 3269,
    "m4": 24,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.9,
    "maxMagnitudeYili": 2022,
-   "enerjiIndeksi": 51
+   "enerjiIndeksi": 51,
+   "riskBandi": "mid"
   },
   "Kırklareli": {
-   "depremRiski": 21,
-   "fayBileseni": 36,
+   "depremRiski": 17,
+   "fayBileseni": 33,
    "katalogBileseni": 4,
    "enYakinFayKm": 48.5,
    "fayIlIcinde": false,
    "toplam": 566,
    "m4": 1,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4,
    "maxMagnitudeYili": 2022,
-   "enerjiIndeksi": 28
+   "enerjiIndeksi": 28,
+   "riskBandi": "low"
   },
   "Kırşehir": {
-   "depremRiski": 49,
+   "depremRiski": 56,
    "fayBileseni": 65,
    "katalogBileseni": 21,
    "enYakinFayKm": 12.6,
@@ -533,25 +611,29 @@
    "toplam": 1430,
    "m4": 3,
    "m5": 1,
+   "m6": 0,
    "maxMagnitude": 5,
    "maxMagnitudeYili": 2016,
-   "enerjiIndeksi": 44
+   "enerjiIndeksi": 44,
+   "riskBandi": "mid"
   },
   "Kocaeli": {
-   "depremRiski": 82,
-   "fayBileseni": 87,
+   "depremRiski": 90,
+   "fayBileseni": 86,
    "katalogBileseni": 60,
    "enYakinFayKm": 6.1,
    "fayIlIcinde": true,
    "toplam": 804,
    "m4": 29,
    "m5": 4,
+   "m6": 1,
    "maxMagnitude": 7.4,
    "maxMagnitudeYili": 1999,
-   "enerjiIndeksi": 91
+   "enerjiIndeksi": 91,
+   "riskBandi": "high"
   },
   "Konya": {
-   "depremRiski": 62,
+   "depremRiski": 38,
    "fayBileseni": 70,
    "katalogBileseni": 42,
    "enYakinFayKm": 6.8,
@@ -559,12 +641,14 @@
    "toplam": 7031,
    "m4": 26,
    "m5": 4,
+   "m6": 0,
    "maxMagnitude": 5.3,
    "maxMagnitudeYili": 2023,
-   "enerjiIndeksi": 56
+   "enerjiIndeksi": 56,
+   "riskBandi": "low"
   },
   "Kütahya": {
-   "depremRiski": 67,
+   "depremRiski": 84,
    "fayBileseni": 68,
    "katalogBileseni": 56,
    "enYakinFayKm": 1,
@@ -572,12 +656,14 @@
    "toplam": 32228,
    "m4": 96,
    "m5": 6,
+   "m6": 0,
    "maxMagnitude": 5.7,
    "maxMagnitudeYili": 2011,
-   "enerjiIndeksi": 63
+   "enerjiIndeksi": 63,
+   "riskBandi": "high"
   },
   "Malatya": {
-   "depremRiski": 82,
+   "depremRiski": 91,
    "fayBileseni": 78,
    "katalogBileseni": 74,
    "enYakinFayKm": 26.8,
@@ -585,12 +671,14 @@
    "toplam": 41558,
    "m4": 261,
    "m5": 28,
+   "m6": 0,
    "maxMagnitude": 5.9,
    "maxMagnitudeYili": 2024,
-   "enerjiIndeksi": 72
+   "enerjiIndeksi": 72,
+   "riskBandi": "high"
   },
   "Manisa": {
-   "depremRiski": 73,
+   "depremRiski": 86,
    "fayBileseni": 79,
    "katalogBileseni": 51,
    "enYakinFayKm": 0.5,
@@ -598,12 +686,14 @@
    "toplam": 26865,
    "m4": 91,
    "m5": 4,
+   "m6": 0,
    "maxMagnitude": 5.5,
    "maxMagnitudeYili": 2020,
-   "enerjiIndeksi": 61
+   "enerjiIndeksi": 61,
+   "riskBandi": "high"
   },
   "Kahramanmaraş": {
-   "depremRiski": 96,
+   "depremRiski": 97,
    "fayBileseni": 87,
    "katalogBileseni": 90,
    "enYakinFayKm": 2.9,
@@ -611,9 +701,11 @@
    "toplam": 35316,
    "m4": 361,
    "m5": 27,
+   "m6": 1,
    "maxMagnitude": 7.7,
    "maxMagnitudeYili": 2023,
-   "enerjiIndeksi": 100
+   "enerjiIndeksi": 100,
+   "riskBandi": "high"
   },
   "Mardin": {
    "depremRiski": 15,
@@ -624,12 +716,14 @@
    "toplam": 581,
    "m4": 8,
    "m5": 1,
+   "m6": 0,
    "maxMagnitude": 5.2,
    "maxMagnitudeYili": 2021,
-   "enerjiIndeksi": 48
+   "enerjiIndeksi": 48,
+   "riskBandi": "low"
   },
   "Muğla": {
-   "depremRiski": 96,
+   "depremRiski": 97,
    "fayBileseni": 87,
    "katalogBileseni": 90,
    "enYakinFayKm": 2.5,
@@ -637,12 +731,14 @@
    "toplam": 67900,
    "m4": 697,
    "m5": 57,
+   "m6": 1,
    "maxMagnitude": 6.5,
    "maxMagnitudeYili": 2017,
-   "enerjiIndeksi": 80
+   "enerjiIndeksi": 80,
+   "riskBandi": "high"
   },
   "Muş": {
-   "depremRiski": 77,
+   "depremRiski": 74,
    "fayBileseni": 94,
    "katalogBileseni": 38,
    "enYakinFayKm": 14.5,
@@ -650,12 +746,14 @@
    "toplam": 3086,
    "m4": 24,
    "m5": 3,
+   "m6": 0,
    "maxMagnitude": 5,
    "maxMagnitudeYili": 2012,
-   "enerjiIndeksi": 53
+   "enerjiIndeksi": 53,
+   "riskBandi": "mid"
   },
   "Nevşehir": {
-   "depremRiski": 38,
+   "depremRiski": 26,
    "fayBileseni": 63,
    "katalogBileseni": 0,
    "enYakinFayKm": 16.9,
@@ -663,12 +761,14 @@
    "toplam": 457,
    "m4": 0,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 3.5,
    "maxMagnitudeYili": 2006,
-   "enerjiIndeksi": 26
+   "enerjiIndeksi": 26,
+   "riskBandi": "low"
   },
   "Niğde": {
-   "depremRiski": 50,
+   "depremRiski": 57,
    "fayBileseni": 65,
    "katalogBileseni": 24,
    "enYakinFayKm": 11.5,
@@ -676,38 +776,44 @@
    "toplam": 1428,
    "m4": 4,
    "m5": 1,
+   "m6": 0,
    "maxMagnitude": 5.1,
    "maxMagnitudeYili": 2020,
-   "enerjiIndeksi": 45
+   "enerjiIndeksi": 45,
+   "riskBandi": "mid"
   },
   "Ordu": {
-   "depremRiski": 56,
-   "fayBileseni": 87,
+   "depremRiski": 35,
+   "fayBileseni": 86,
    "katalogBileseni": 4,
-   "enYakinFayKm": 41.5,
+   "enYakinFayKm": 68.6,
    "fayIlIcinde": false,
    "toplam": 496,
    "m4": 1,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4,
    "maxMagnitudeYili": 2020,
-   "enerjiIndeksi": 29
+   "enerjiIndeksi": 29,
+   "riskBandi": "low"
   },
   "Rize": {
-   "depremRiski": 34,
-   "fayBileseni": 49,
+   "depremRiski": 24,
+   "fayBileseni": 48,
    "katalogBileseni": 12,
    "enYakinFayKm": 21.4,
    "fayIlIcinde": false,
    "toplam": 622,
    "m4": 2,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.7,
    "maxMagnitudeYili": 2024,
-   "enerjiIndeksi": 37
+   "enerjiIndeksi": 37,
+   "riskBandi": "low"
   },
   "Sakarya": {
-   "depremRiski": 76,
+   "depremRiski": 88,
    "fayBileseni": 92,
    "katalogBileseni": 39,
    "enYakinFayKm": 7.4,
@@ -715,25 +821,29 @@
    "toplam": 2146,
    "m4": 41,
    "m5": 1,
+   "m6": 0,
    "maxMagnitude": 5.4,
    "maxMagnitudeYili": 2000,
-   "enerjiIndeksi": 54
+   "enerjiIndeksi": 54,
+   "riskBandi": "high"
   },
   "Samsun": {
-   "depremRiski": 74,
-   "fayBileseni": 97,
+   "depremRiski": 72,
+   "fayBileseni": 96,
    "katalogBileseni": 27,
-   "enYakinFayKm": 35.7,
+   "enYakinFayKm": 48.8,
    "fayIlIcinde": true,
    "toplam": 1037,
    "m4": 9,
    "m5": 1,
+   "m6": 0,
    "maxMagnitude": 5,
    "maxMagnitudeYili": 1992,
-   "enerjiIndeksi": 44
+   "enerjiIndeksi": 44,
+   "riskBandi": "mid"
   },
   "Siirt": {
-   "depremRiski": 49,
+   "depremRiski": 56,
    "fayBileseni": 65,
    "katalogBileseni": 21,
    "enYakinFayKm": 15.2,
@@ -741,25 +851,29 @@
    "toplam": 536,
    "m4": 3,
    "m5": 1,
+   "m6": 0,
    "maxMagnitude": 5,
    "maxMagnitudeYili": 2020,
-   "enerjiIndeksi": 43
+   "enerjiIndeksi": 43,
+   "riskBandi": "mid"
   },
   "Sinop": {
-   "depremRiski": 46,
+   "depremRiski": 30,
    "fayBileseni": 67,
    "katalogBileseni": 11,
-   "enYakinFayKm": 31.4,
+   "enYakinFayKm": 103.5,
    "fayIlIcinde": false,
    "toplam": 218,
    "m4": 2,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.6,
    "maxMagnitudeYili": 2006,
-   "enerjiIndeksi": 37
+   "enerjiIndeksi": 37,
+   "riskBandi": "low"
   },
   "Sivas": {
-   "depremRiski": 82,
+   "depremRiski": 78,
    "fayBileseni": 100,
    "katalogBileseni": 41,
    "enYakinFayKm": 4.6,
@@ -767,25 +881,29 @@
    "toplam": 7238,
    "m4": 39,
    "m5": 2,
+   "m6": 0,
    "maxMagnitude": 5.3,
    "maxMagnitudeYili": 1999,
-   "enerjiIndeksi": 54
+   "enerjiIndeksi": 54,
+   "riskBandi": "mid"
   },
   "Tekirdağ": {
-   "depremRiski": 76,
-   "fayBileseni": 92,
+   "depremRiski": 72,
+   "fayBileseni": 88,
    "katalogBileseni": 39,
    "enYakinFayKm": 20.2,
    "fayIlIcinde": true,
    "toplam": 2882,
    "m4": 18,
    "m5": 4,
+   "m6": 0,
    "maxMagnitude": 5.1,
    "maxMagnitudeYili": 2012,
-   "enerjiIndeksi": 52
+   "enerjiIndeksi": 52,
+   "riskBandi": "mid"
   },
   "Tokat": {
-   "depremRiski": 82,
+   "depremRiski": 77,
    "fayBileseni": 99,
    "katalogBileseni": 41,
    "enYakinFayKm": 25.8,
@@ -793,25 +911,29 @@
    "toplam": 2015,
    "m4": 25,
    "m5": 2,
+   "m6": 0,
    "maxMagnitude": 5.6,
    "maxMagnitudeYili": 2024,
-   "enerjiIndeksi": 58
+   "enerjiIndeksi": 58,
+   "riskBandi": "mid"
   },
   "Trabzon": {
-   "depremRiski": 23,
-   "fayBileseni": 37,
+   "depremRiski": 18,
+   "fayBileseni": 35,
    "katalogBileseni": 8,
-   "enYakinFayKm": 32.6,
+   "enYakinFayKm": 82.2,
    "fayIlIcinde": false,
    "toplam": 840,
    "m4": 2,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.1,
    "maxMagnitudeYili": 2005,
-   "enerjiIndeksi": 31
+   "enerjiIndeksi": 31,
+   "riskBandi": "low"
   },
   "Tunceli": {
-   "depremRiski": 70,
+   "depremRiski": 85,
    "fayBileseni": 73,
    "katalogBileseni": 54,
    "enYakinFayKm": 10.3,
@@ -819,12 +941,14 @@
    "toplam": 2060,
    "m4": 33,
    "m5": 5,
+   "m6": 1,
    "maxMagnitude": 6.4,
    "maxMagnitudeYili": 2003,
-   "enerjiIndeksi": 73
+   "enerjiIndeksi": 73,
+   "riskBandi": "high"
   },
   "Şanlıurfa": {
-   "depremRiski": 51,
+   "depremRiski": 33,
    "fayBileseni": 57,
    "katalogBileseni": 38,
    "enYakinFayKm": 20.8,
@@ -832,12 +956,14 @@
    "toplam": 4055,
    "m4": 33,
    "m5": 1,
+   "m6": 0,
    "maxMagnitude": 5.4,
    "maxMagnitudeYili": 2026,
-   "enerjiIndeksi": 54
+   "enerjiIndeksi": 54,
+   "riskBandi": "low"
   },
   "Uşak": {
-   "depremRiski": 46,
+   "depremRiski": 54,
    "fayBileseni": 72,
    "katalogBileseni": 4,
    "enYakinFayKm": 24,
@@ -845,12 +971,14 @@
    "toplam": 2063,
    "m4": 1,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4,
    "maxMagnitudeYili": 1992,
-   "enerjiIndeksi": 30
+   "enerjiIndeksi": 30,
+   "riskBandi": "mid"
   },
   "Van": {
-   "depremRiski": 85,
+   "depremRiski": 92,
    "fayBileseni": 76,
    "katalogBileseni": 83,
    "enYakinFayKm": 12,
@@ -858,12 +986,14 @@
    "toplam": 24143,
    "m4": 370,
    "m5": 29,
+   "m6": 1,
    "maxMagnitude": 6.7,
    "maxMagnitudeYili": 2011,
-   "enerjiIndeksi": 79
+   "enerjiIndeksi": 79,
+   "riskBandi": "high"
   },
   "Yozgat": {
-   "depremRiski": 46,
+   "depremRiski": 30,
    "fayBileseni": 69,
    "katalogBileseni": 8,
    "enYakinFayKm": 40.7,
@@ -871,25 +1001,29 @@
    "toplam": 1801,
    "m4": 2,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.2,
    "maxMagnitudeYili": 2012,
-   "enerjiIndeksi": 35
+   "enerjiIndeksi": 35,
+   "riskBandi": "low"
   },
   "Zonguldak": {
-   "depremRiski": 18,
+   "depremRiski": 16,
    "fayBileseni": 30,
    "katalogBileseni": 7,
-   "enYakinFayKm": 52.2,
+   "enYakinFayKm": 79,
    "fayIlIcinde": false,
    "toplam": 232,
    "m4": 1,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.4,
    "maxMagnitudeYili": 2022,
-   "enerjiIndeksi": 33
+   "enerjiIndeksi": 33,
+   "riskBandi": "low"
   },
   "Aksaray": {
-   "depremRiski": 42,
+   "depremRiski": 28,
    "fayBileseni": 60,
    "katalogBileseni": 13,
    "enYakinFayKm": 0.8,
@@ -897,12 +1031,14 @@
    "toplam": 753,
    "m4": 4,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.4,
    "maxMagnitudeYili": 2020,
-   "enerjiIndeksi": 36
+   "enerjiIndeksi": 36,
+   "riskBandi": "low"
   },
   "Bayburt": {
-   "depremRiski": 40,
+   "depremRiski": 50,
    "fayBileseni": 66,
    "katalogBileseni": 0,
    "enYakinFayKm": 1.2,
@@ -910,12 +1046,14 @@
    "toplam": 770,
    "m4": 0,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 3.8,
    "maxMagnitudeYili": 2020,
-   "enerjiIndeksi": 29
+   "enerjiIndeksi": 29,
+   "riskBandi": "mid"
   },
   "Karaman": {
-   "depremRiski": 37,
+   "depremRiski": 26,
    "fayBileseni": 57,
    "katalogBileseni": 7,
    "enYakinFayKm": 66.4,
@@ -923,12 +1061,14 @@
    "toplam": 387,
    "m4": 1,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.4,
    "maxMagnitudeYili": 2007,
-   "enerjiIndeksi": 31
+   "enerjiIndeksi": 31,
+   "riskBandi": "low"
   },
   "Kırıkkale": {
-   "depremRiski": 47,
+   "depremRiski": 54,
    "fayBileseni": 68,
    "katalogBileseni": 12,
    "enYakinFayKm": 6.6,
@@ -936,12 +1076,14 @@
    "toplam": 1890,
    "m4": 4,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.3,
    "maxMagnitudeYili": 2008,
-   "enerjiIndeksi": 38
+   "enerjiIndeksi": 38,
+   "riskBandi": "mid"
   },
   "Batman": {
-   "depremRiski": 40,
+   "depremRiski": 27,
    "fayBileseni": 66,
    "katalogBileseni": 0,
    "enYakinFayKm": 54.1,
@@ -949,12 +1091,14 @@
    "toplam": 378,
    "m4": 0,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 3.9,
    "maxMagnitudeYili": 2023,
-   "enerjiIndeksi": 30
+   "enerjiIndeksi": 30,
+   "riskBandi": "low"
   },
   "Şırnak": {
-   "depremRiski": 58,
+   "depremRiski": 61,
    "fayBileseni": 64,
    "katalogBileseni": 41,
    "enYakinFayKm": 36.3,
@@ -962,25 +1106,29 @@
    "toplam": 1711,
    "m4": 22,
    "m5": 3,
+   "m6": 0,
    "maxMagnitude": 5.5,
    "maxMagnitudeYili": 2012,
-   "enerjiIndeksi": 56
+   "enerjiIndeksi": 56,
+   "riskBandi": "mid"
   },
   "Bartın": {
    "depremRiski": 12,
-   "fayBileseni": 13,
+   "fayBileseni": 9,
    "katalogBileseni": 19,
-   "enYakinFayKm": 49.8,
+   "enYakinFayKm": 89.2,
    "fayIlIcinde": false,
    "toplam": 307,
    "m4": 7,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.8,
    "maxMagnitudeYili": 2024,
-   "enerjiIndeksi": 41
+   "enerjiIndeksi": 41,
+   "riskBandi": "low"
   },
   "Ardahan": {
-   "depremRiski": 71,
+   "depremRiski": 86,
    "fayBileseni": 69,
    "katalogBileseni": 62,
    "enYakinFayKm": 1.3,
@@ -988,12 +1136,14 @@
    "toplam": 2375,
    "m4": 49,
    "m5": 15,
+   "m6": 1,
    "maxMagnitude": 6.2,
    "maxMagnitudeYili": 2009,
-   "enerjiIndeksi": 73
+   "enerjiIndeksi": 73,
+   "riskBandi": "high"
   },
   "Iğdır": {
-   "depremRiski": 53,
+   "depremRiski": 58,
    "fayBileseni": 70,
    "katalogBileseni": 21,
    "enYakinFayKm": 5.6,
@@ -1001,25 +1151,29 @@
    "toplam": 398,
    "m4": 9,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4.9,
    "maxMagnitudeYili": 2021,
-   "enerjiIndeksi": 46
+   "enerjiIndeksi": 46,
+   "riskBandi": "mid"
   },
   "Yalova": {
-   "depremRiski": 72,
-   "fayBileseni": 87,
+   "depremRiski": 70,
+   "fayBileseni": 86,
    "katalogBileseni": 38,
    "enYakinFayKm": 4.1,
    "fayIlIcinde": true,
    "toplam": 2327,
    "m4": 28,
    "m5": 2,
+   "m6": 0,
    "maxMagnitude": 5.2,
    "maxMagnitudeYili": 2006,
-   "enerjiIndeksi": 53
+   "enerjiIndeksi": 53,
+   "riskBandi": "mid"
   },
   "Karabük": {
-   "depremRiski": 38,
+   "depremRiski": 26,
    "fayBileseni": 60,
    "katalogBileseni": 4,
    "enYakinFayKm": 36.6,
@@ -1027,12 +1181,14 @@
    "toplam": 546,
    "m4": 1,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4,
    "maxMagnitudeYili": 1990,
-   "enerjiIndeksi": 30
+   "enerjiIndeksi": 30,
+   "riskBandi": "low"
   },
   "Kilis": {
-   "depremRiski": 39,
+   "depremRiski": 27,
    "fayBileseni": 62,
    "katalogBileseni": 4,
    "enYakinFayKm": 17.2,
@@ -1040,12 +1196,14 @@
    "toplam": 816,
    "m4": 1,
    "m5": 0,
+   "m6": 0,
    "maxMagnitude": 4,
    "maxMagnitudeYili": 1998,
-   "enerjiIndeksi": 32
+   "enerjiIndeksi": 32,
+   "riskBandi": "low"
   },
   "Osmaniye": {
-   "depremRiski": 67,
+   "depremRiski": 84,
    "fayBileseni": 72,
    "katalogBileseni": 48,
    "enYakinFayKm": 5.7,
@@ -1053,12 +1211,14 @@
    "toplam": 4088,
    "m4": 32,
    "m5": 5,
+   "m6": 0,
    "maxMagnitude": 5.7,
    "maxMagnitudeYili": 2023,
-   "enerjiIndeksi": 59
+   "enerjiIndeksi": 59,
+   "riskBandi": "high"
   },
   "Düzce": {
-   "depremRiski": 89,
+   "depremRiski": 94,
    "fayBileseni": 94,
    "katalogBileseni": 65,
    "enYakinFayKm": 7.5,
@@ -1066,9 +1226,11 @@
    "toplam": 2516,
    "m4": 46,
    "m5": 8,
+   "m6": 1,
    "maxMagnitude": 7.2,
    "maxMagnitudeYili": 1999,
-   "enerjiIndeksi": 87
+   "enerjiIndeksi": 87,
+   "riskBandi": "high"
   }
  }
 }

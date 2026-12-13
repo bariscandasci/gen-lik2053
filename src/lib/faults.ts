@@ -1,5 +1,6 @@
 import type { Map as GLMap } from "maplibre-gl";
 import { useCallback, useEffect, useState } from "react";
+import { TR_PLACES } from "@/data/trPlaces";
 
 /** Diri fay segmentleri (TUCBS / MTA, EMME kataloğu): scripts/optimize-faults.mjs ile hafifletilmiştir. */
 export const FAULT_DATA_URL = "/data/turkiye_fay_hatlari.geojson";
@@ -8,7 +9,7 @@ export const FAULT_LAYERS = ["faults-glow", "faults", "faults-hit"] as const;
 /** Bu kayma hızı (mm/yıl) ve üzeri ana fay sayılır: kalın, koyu kırmızı. */
 export const MAIN_FAULT_RATE = 5;
 export const FAULT_MAIN_COLOR = "#DC2626";
-export const FAULT_MINOR_COLOR = "#F97316";
+export const FAULT_MINOR_COLOR = "#EA580C";
 
 const STORAGE_KEY = "surhatti-faults-v1";
 
@@ -64,8 +65,10 @@ export function ensureFaultLayers(map: GLMap, visible: boolean): void {
   const vis = visible ? "visible" : "none";
   // Şehir halkası ve kalkanların altında kalsın.
   const before = map.getLayer("zone-fill") ? "zone-fill" : undefined;
-  const rateWidth = (k: number) => ["interpolate", ["linear"], ["get", "rate"], 0, 0.7 * k, 5, 1.6 * k, 20, 3.2 * k];
-  const colour = ["case", [">=", ["get", "rate"], MAIN_FAULT_RATE], FAULT_MAIN_COLOR, FAULT_MINOR_COLOR];
+  // Ana fay (KAF, DAF vb.): koyu kırmızı, zoom ile 2.5 → 3.5 px; ikincil aktif segmentler: turuncu, 1.5 px.
+  const mainRate = [">=", ["get", "rate"], MAIN_FAULT_RATE];
+  const colour = ["case", mainRate, FAULT_MAIN_COLOR, FAULT_MINOR_COLOR];
+  const width = ["interpolate", ["linear"], ["zoom"], 4, ["case", mainRate, 2.5, 1], 10, ["case", mainRate, 3.5, 1.5]];
 
   if (!map.getLayer("faults-glow")) {
     map.addLayer(
@@ -89,8 +92,8 @@ export function ensureFaultLayers(map: GLMap, visible: boolean): void {
         layout: { visibility: vis, "line-cap": "round", "line-join": "round" },
         paint: {
           "line-color": colour as never,
-          "line-width": ["interpolate", ["linear"], ["zoom"], 4, rateWidth(1), 10, rateWidth(2.4)] as never,
-          "line-opacity": ["interpolate", ["linear"], ["get", "rate"], 0, 0.6, 5, 0.9, 15, 1] as never,
+          "line-width": width as never,
+          "line-opacity": ["case", mainRate, 1, 0.85] as never,
         },
       },
       before,
@@ -104,4 +107,20 @@ export function ensureFaultLayers(map: GLMap, visible: boolean): void {
     );
   }
   for (const id of FAULT_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", vis);
+}
+
+/** Fay adı kaynakta yok: tıklanan noktaya en yakın il merkezini döndürür (balonda "en yakın il" olarak gösterilir). */
+export function nearestProvince(lon: number, lat: number): string {
+  let best = "";
+  let bd = Infinity;
+  const kx = Math.cos((lat * Math.PI) / 180);
+  for (const p of TR_PLACES) {
+    if (p.kind !== "province") continue;
+    const d = ((p.lon - lon) * kx) ** 2 + (p.lat - lat) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = p.name;
+    }
+  }
+  return best;
 }
