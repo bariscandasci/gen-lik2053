@@ -508,9 +508,9 @@ export function airRisk(ref: CityReference, m: ScenarioModifiers): RiskBreakdown
 }
 
 /**
- * Deprem riski: ilin AFAD Deprem Tehlike Haritası'ndaki (PGA, 50 yılda %10 aşılma) baskın ve maksimum ivmesinden (src/data/earthquake.ts).
+ * Deprem riski: ilin AFAD Deprem Tehlike Haritası'ndaki (PGA, 50 yılda %10 aşılma) yerleşim ağırlıklı ve maksimum ivmesinden (src/data/earthquake.ts).
  * Tektonik tehlike iklim senaryosuna ve yıla göre değişmez; bu yüzden skora her senaryoda ve her yılda aynı değerle girer.
- * `baseline` baskın PGA'dan, `live` maksimum PGA'dan türetilen risktir. İl bilinmiyorsa Türkiye ortancası kullanılır.
+ * `baseline` yerleşim ağırlıklı PGA'dan, `live` maksimum PGA'dan türetilen risktir. İl bilinmiyorsa Türkiye ortancası kullanılır.
  */
 export function quakeRisk(ref: CityReference): RiskBreakdown {
   const q = quakeFor(ref.air?.province ?? null);

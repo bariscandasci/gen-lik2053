@@ -24,7 +24,8 @@
 5. [Dayanıklılık skoru formülü (XAI)](#dayanıklılık-skoru-formülü-xai)
 6. [2053 senaryoları](#2053-senaryoları)
 7. [YZ Savunma Planı üreteci](#yz-savunma-planı-üreteci)
-8. [İklim Uyum Proje Bütçesi ve ROI motoru](#iklim-uyum-proje-bütçesi-ve-roi-motoru)
+8. [Afet Savunma Planı (deprem ve heyelan)](#afet-savunma-planı-deprem-ve-heyelan) · [Karbon ayak izi](#karbon-ayak-izi) · [Sürdürülebilirlik, maliyet keşfi ve kaynakça](#sürdürülebilirlik-maliyet-keşfi-ve-kaynakça)
+   - [İklim Uyum Proje Bütçesi ve ROI motoru](#iklim-uyum-proje-bütçesi-ve-roi-motoru)
 9. [Nokta atışı mikro bölge hedefleme](#nokta-atışı-mikro-bölge-hedefleme)
 10. [600 Yıllık Zaman İkizi (1453–2053)](#600-yıllık-zaman-ikizi-14532053)
 11. [Proje Teklif Özeti](#proje-teklif-özeti) · [PDF Rapor](#pdf-rapor-rapor)
@@ -49,11 +50,14 @@ Tek ekranlık bir **Komuta Merkezi**, iklim riskini ölçmekten bunu bir **İkli
 | **Açık / Koyu Tema** | İlk açılış her zaman açık mod; sağ üstteki Güneş/Ay düğmesiyle koyu moda geçilir ve tercih `localStorage` (`surhatti-theme`) içinde kalıcıdır. Harita altlığı da temaya uyar |
 | **Paylaşılabilir URL** | Şehir/nokta, yıl, senaryo, bütçe ve görünüm adrese yazılır; **Paylaş** düğmesi bağlantıyı kopyalar (bkz. [Paylaşılabilir URL](#paylaşılabilir-url)) |
 | **Harita Arama Çubuğu** | 81 il + öne çıkan ilçeler ve hazır şehirler üzerinde **çevrimdışı arama** (aksan duyarsız: "gumushane" → Gümüşhane); seçince harita oraya uçar ve merkez noktasını anlık analiz eder · `/` kısayolu |
-| **XAI Skor Motoru + Savunma Planı** | 0–100 Dayanıklılık Skoru, 6 alt riskin (sıcak, sel, kuraklık, rüzgar, **hava kirliliği**, **heyelan**) ağırlıklı katkısı, iklim normali/canlı sinyal ayrıştırması, tarihsel ilhamlı 3 maddelik eylem planı, SKH/Yeşil YZ etiketleri, maddelerin puan katkısı ve bütçe tutarı |
+| **Bilgem AI Dayanıklılık Skor Motoru (XAI) + Savunma Planı** | 0–100 Dayanıklılık Skoru, 7 alt riskin (sıcak, sel, kuraklık, rüzgar, hava kirliliği, heyelan, **deprem**) ağırlıklı katkısı, iklim normali/canlı sinyal ayrıştırması, tarihsel ilhamlı 3 maddelik eylem planı, SKH/Yeşil YZ etiketleri, maddelerin puan katkısı ve bütçe tutarı. Skor kural tabanlıdır ve her sayısı açıklanır (kara kutu yok) |
+| **Afet Savunma Planı** | Deprem ve heyelan için ayrı plan: afet bütçesi kaydırıcısı, ile özgü eylemler, keşif dökümü, kazanılan **afet dayanıklılık puanı**, tarihsel depremler (bkz. [Afet Savunma Planı](#afet-savunma-planı-deprem-ve-heyelan)) |
+| **Karbon Ayak İzi** | Her şehir ve haritadan seçilen nokta için şehir salımı, TEPAV/Climate TRACE karbon yoğunluğu (kaynaklı olduğu illerde) ve kural tabanlı azaltım öncelikleri (bkz. [Karbon ayak izi](#karbon-ayak-izi)) |
+| **Sürdürülebilirlik ve Maliyet** | Eylem başına su/enerji/karbon etiketleri, kalem kalem keşif dökümü, "ekip varsayımı" / "kaynaklı" etiketleri, eylem başına Bilge/Gemini soru-cevap ve `/kaynaklar` kaynakça sayfası |
 | **İklim Uyum Proje Bütçesi** | **$10M – $150M** kaydırıcı, YZ bütçe optimizatörü, canlı **önlenen hasar / ROI (1$ = X$)**, yıllık su (m³) ve CO₂ (t) etkisi, kazanılan dayanıklılık puanı |
 | **Nokta Atışı Mikro Bölge Hedefleme** | Her şehrin en kritik 3 mikro bölgesi, bölgeye özgü mühendislik müdahalesi, Faz-1 bütçe payı ve "Haritada göster" |
 | **600 Yıllık İklim & Dayanıklılık Eğrisi** | 1453–2053: tarihsel yeniden yapılandırma, 1940–2025 **ERA5 yeniden analizi** ve 2026–2053 SSP5-8.5 / SurHattı Planı projeksiyonu; il'e özgü kaynaklı olay kartları ve 8 küresel referans (bkz. *Tarihsel olaylar*) |
-| **Şehir Karşılaştırma Arenası** | İki şehir (varsayılan **İstanbul vs. Ankara**) için 5 eksenli **Radar Grafiği** ve 2026 → 2053 **Dayanıklılık Projeksiyon Eğrisi** |
+| **Şehir Karşılaştırma Arenası** | İki şehir (varsayılan **İstanbul vs. Ankara**) için **Radar Grafiği** ve 2026 → 2053 **Dayanıklılık Projeksiyon Eğrisi** |
 | **Proje Teklif Özeti** | Tek tıkla kurumsal fizibilite özeti; panoya kopyalanabilir ve yazdırılabilir / PDF |
 
 Senaryo anahtarı veya bütçe değiştiğinde skorlar, harita kalkan renkleri, plan, ROI, mikro bölge bütçeleri, zaman ikizi ve karşılaştırma grafikleri anında güncellenir. Bütçe değişimi yeni API çağrısı yapmaz; aynı veri üzerinde tarayıcıda yeniden hesaplanır.
@@ -117,14 +121,14 @@ Harita **MapLibre GL JS** ile çizilir; kendi `style` objesini (`DefenseMap.tsx`
 
 ### Sekmeli arayüz
 
-Üst çubukta (sabit) solda logo ve aktif il/skor, ortada dört sekme, sağda il/ilçe araması, Yeşil YZ rozeti, **Bilge AI** düğmesi ve tema anahtarı bulunur. Dar ekranlarda sekmeler alt gezinti çubuğuna dönüşür. Zaman Makinesi tüm sekmelerde ortak (kompakt) şerittir; *İklim ve Afet Analizi*'nde tam hâliyle görünür.
+Üst çubukta (sabit) solda BCD Technologies logosu ve aktif il/skor, ortada dört sekme, sağda il/ilçe araması, Yeşil YZ rozeti, **Bilge AI** düğmesi ve tema anahtarı bulunur. Dar ekranlarda sekmeler alt gezinti çubuğuna dönüşür. Zaman Makinesi tüm sekmelerde ortak (kompakt) şerittir; *İklim ve Afet Analizi*'nde tam hâliyle görünür.
 
 | Sekme | İçerik |
 | --- | --- |
 | **Harita** | Türkiye haritası, katman seçici, şehir hapları, Odak modu; üstte daraltılabilir özet kart (skor + en kritik 4 risk). Harita sekme değişince kapatılmaz, yalnızca gizlenir: kamera, katman ve uydu durumu korunur |
 | **İklim ve Afet Analizi** | XAI skor motoru, PM2.5 paneli, 600 yıllık eğri ve tarihsel olaylar |
-| **Savunma Planları** | SKH 11 / SKH 13 / Yeşil YZ kartları; akordeon: *İklim Savunma Planı* (bütçe kaydırıcısı burada), *Karbon Ayak İzi*, *Proje Bütçesi* (bütçe + mikro bölgeler), *Maliyet ve Fayda*; proje teklif özeti |
-| **Karşılaştırma** | 2–3 şehir: radar, 2026 → 2053 projeksiyonu ve yan yana tablo (skor, 5 risk, 2053 önlem yok / plan, plan kazancı) |
+| **Savunma Planları** | SKH 11 / SKH 13 / Yeşil YZ kartları; akordeon: *İklim Savunma Planı* (bütçe kaydırıcısı burada), *Afet Savunma Planı* (deprem + heyelan, kendi afet bütçesi kaydırıcısıyla), *Karbon Ayak İzi*, *Proje Bütçesi* (bütçe + mikro bölgeler), *Maliyet ve Fayda*; proje teklif özeti |
+| **Karşılaştırma** | 2–3 şehir: radar, 2026 → 2053 projeksiyonu ve yan yana tablo (skor, riskler, deprem tehlikesi, 2053 önlem yok / plan, plan kazancı); yıl seçici 1453–2053 tüm yılları içerir |
 
 **Bilge AI** sağdan açılan çekmecedir (`BilgeDrawer.tsx`); her sekmede açılıp kapanır (`Esc`), seçili şehir, yıl, yol ve sekmeyi bağlam olarak gösterir ve sekmeye göre hızlı sorular önerir. Bilge istemi ve motor mantığı değişmedi.
 
@@ -270,6 +274,10 @@ src/
 │   ├── map/TransitionHud.tsx   # Geçiş katmanı: vinyet, kilitlenme çerçevesi, telemetri, SES düğmesi
 │   ├── ResilienceScorePanel.tsx# XAI skor göstergesi, formül ve alt risk ayrıştırması
 │   ├── DefensePlanCard.tsx     # YZ Savunma Planı, SKH/Yeşil YZ eşleşmeleri, eylem başına fon
+│   ├── DisasterPlanCard.tsx    # Afet Savunma Planı: deprem + heyelan eylemleri, afet bütçesi, keşif dökümü
+│   ├── CarbonCard.tsx          # Karbon ayak izi kutusu, il karbon yoğunluğu, azaltım öncelikleri
+│   ├── CostEstimate.tsx        # Maliyet ve Fayda: keşif dökümü, 2053'e kadar sahip olma maliyeti
+│   ├── SustainabilityParts.tsx # Eylem başına su/enerji/karbon/yan etki çipleri
 │   ├── BudgetOptimizer.tsx     # bütçe kaydırıcısı, YZ dağıtımı, ROI / su / CO₂ kartları
 │   ├── HotspotTargets.tsx      # En kritik 3 mikro bölge ve mühendislik müdahaleleri
 │   ├── ClimateTimeline.tsx     # 600 yıllık iklim & dayanıklılık eğrisi (1453–2053)
@@ -279,6 +287,13 @@ src/
 ├── data/
 │   ├── turkeyBorder.ts         # Geçici Türkiye sınırı (Natural Earth 1:50m); ayrıntılı sınır yüklenene kadar
 │   ├── turkeyProvinces.ts      # Düşük çözünürlüklü 81 il (nokta-il eşleştirme, ilk boyama)
+│   ├── earthquake.ts           # 81 il deprem tehlikesi (AFAD PGA) + katalog özeti (earthquakeStats.json)
+│   ├── provinceProfile.ts      # 81 il konum profili (nüfus, ekonomi, liman, kıyı, arazi)
+│   ├── carbon.ts               # Türkiye sera gazı serisi, il karbon yoğunluğu
+│   ├── sources.ts              # Kaynak kayıt defteri (/kaynaklar sayfasını besler)
+│   ├── sustainability.ts       # Eylem başına sürdürülebilirlik değerlendirmeleri (ekip değerlendirmesi)
+│   ├── disasterCosts.ts        # Afet eylemleri için maliyet reçeteleri
+│   ├── eventDetails.ts         # Zaman çizelgesi olay ayrıntıları (neden / amaç / ihtiyaç / kaynak)
 │   ├── pm25.ts                 # İl bazlı aylık PM2.5 (µg/m³), 2013–2026, 81 il × 12 ay
 │   ├── temperature.ts          # İl bazlı yıllık ortalama sıcaklık (°C, ERA5), 1980–2026, 81 il
 │   ├── drought.ts              # İl bazlı yıllık şiddetli kuraklık ayı sayısı (CHIRPS SPI-12), 1982–2025
@@ -290,6 +305,11 @@ src/
     ├── cameraSequence.ts       # Sky-Zoom sekansı ve tek konfigürasyon objesi (SKY_ZOOM)
     ├── sfx.ts                  # WebAudio ile sentezlenen telemetri sesleri (varsayılan kapalı)
     ├── climateEngine.ts        # Open-Meteo istemcisi, skor algoritması, bütçe optimizatörü, plan üreteci
+    ├── disasterPlan.ts         # Afet Savunma Planı üreteci (deprem + heyelan)
+    ├── costModel.ts            # Maliyet keşfi: kalemler, birim fiyat dayanağı (kaynak / türetme / varsayım)
+    ├── carbonPriorities.ts     # Kural tabanlı karbon azaltım öncelikleri
+    ├── planProfile.ts          # Konum profili eşikleri ve olgu cümleleri
+    ├── bilgePrompt.ts          # Bilge/Gemini istemleri (analiz ve eylem soru-cevabı)
     ├── provinceScores.ts       # 81 il için toplu Open-Meteo verisi, il analizleri, koroplet skorları
     ├── flood.ts                # Kayıtlı sel sapması: 2007–2020 referansı, 1980–1999 geri tahmin düzeyi
     ├── drought.ts              # Gözlenen kuraklık sapması: 2021–2025 referansı, 1982–2011 iklim normali
@@ -348,19 +368,20 @@ Kara kutu yoktur. Her sayı arayüzde ve aşağıda açıkça görülür.
 ### Ana formül
 
 ```
-Dayanıklılık Skoru = 100 − (0,18·H + 0,21·S + 0,15·K + 0,17·R + 0,13·A + 0,16·L)
+Dayanıklılık Skoru = 100 − (0,15·H + 0,18·S + 0,13·K + 0,14·R + 0,11·A + 0,14·L + 0,15·D)
 ```
 
 | Sembol | Alt risk (0–100, yüksek = kötü) | Ağırlık |
 | --- | --- | --- |
-| **H** | Aşırı Sıcak | 0,18 |
-| **S** | Sel & Taşkın | 0,21 |
-| **K** | Kuraklık & Su Stresi | 0,15 |
-| **R** | Rüzgar Hızı (il bazlı 10 m rüzgar, 1980–2026) | 0,17 |
-| **A** | Hava Kirliliği (PM2.5) | 0,13 |
-| **L** | Heyelan (AFAD 2015, 1959–2013) | 0,16 |
+| **H** | Aşırı Sıcak | 0,15 |
+| **S** | Sel & Taşkın | 0,18 |
+| **K** | Kuraklık & Su Stresi | 0,13 |
+| **R** | Rüzgar Hızı (il bazlı 10 m rüzgar, 1980–2026) | 0,14 |
+| **A** | Hava Kirliliği (PM2.5) | 0,11 |
+| **L** | Heyelan (AFAD 2015, 1959–2013) | 0,14 |
+| **D** | Deprem (AFAD Deprem Tehlike Haritası, PGA) | 0,15 |
 
-Heyelan ağırlığı 0,16'dır. AFAD yerleşim kayıtlarında (1950–2008) afet olaylarının %45'i ve hasarlı yapıların %21'i heyelandır; deprem bu skorda yoktur. Diğer ağırlıklar eski paylarını koruyacak şekilde 0,84 ile ölçeklenip iki ondalığa yuvarlandı. Toplam 1'dir.
+Heyelan ve deprem afet tarafını temsil eder: AFAD yerleşim kayıtlarında (1950–2008) afet olaylarının %45'i ve hasarlı yapıların %21'i heyelandır. Deprem ağırlığı (0,15) ekip kararıdır; diğer ağırlıklar eski paylarını koruyacak şekilde ölçeklenip iki ondalığa yuvarlandı. Toplam 1'dir (`RISK_WEIGHTS`, `climateEngine.ts`). Deprem tehlikesi iklim senaryosuna ve yıla göre değişmez; her senaryoda ve yılda aynı değerle girer. İklim planı yalnızca iklim risklerine (D hariç) bakar; deprem ve heyelan için ayrı bir [Afet Savunma Planı](#afet-savunma-planı-deprem-ve-heyelan) vardır.
 
 Isı, sel ve kuraklık riskleri **%75 iklim normali + %25 canlı Open-Meteo sinyali** olarak harmanlanır. Böylece skor hem uzun dönemli iklimi yansıtır hem de canlı veriye tepki verir. Ardından senaryonun maruziyet çarpanı uygulanır ve sonuç 0–100 aralığına kırpılır.
 
@@ -485,19 +506,32 @@ L        = envanter · yağış · maruziyet
 
 En yüksek çubuklar, aynı grafiğin yayımlanmış okumasıyla ±2 olay içindedir: Trabzon 409, Rize 356, Giresun 226, Artvin 194, Ordu 184, Kastamonu 157, Bartın 157, Zonguldak 141. 1950–2008 yerleşim envanteri (Demir; 13.494 olay, Trabzon 1.123) ayrı bir sayım olduğu için bu tabloya karıştırılmadı. NASA Global Landslide Catalog'un Türkiye kesiti 21 medya kaydıdır ve il skoruna girmedi.
 
-### Örnek: İstanbul (2026, canlı veri)
+**Deprem (D)** (`src/data/earthquake.ts`, `scripts/process-earthquake-data.mjs`, `scripts/lib/eq-pga.mjs`)
+
+```
+b = 0,6 · PGA_yerleşim + 0,4 · PGA_maks          # g
+D = parçalı doğrusal eğri(b):  0 g → 8 · 0,1 → 24 · 0,2 → 40 · 0,3 → 62 · 0,4 → 82 · 0,5 → 98
+```
+
+- **Tehlike:** AFAD Türkiye Deprem Tehlike Haritası (PGA, 50 yılda %10 aşılma olasılığı, 475 yıl dönüş). Harita görselinden `scripts/digitize-afad-pga.py` ile yaklaşık 0,05° ızgaraya (`public/data/afad-pga-grid.json`) sayısallaştırılmıştır; **resmî değer değil, yaklaşık okumadır**.
+- **PGA_yerleşim:** il sınırı içindeki ızgara hücrelerinin *yerleşim ağırlıklı* medyanı. Depoda nüfus ızgarası olmadığından ağırlık bir vekildir: hücrenin il merkezine uzaklığıyla Gauss biçiminde azalır (σ = 20 km, tabanda %10 kırsal ağırlık). **PGA_maks** il içindeki %98 yüzdelik hücredir.
+- **Katalog (bilgi amaçlı, skora girmez):** AFAD Deprem Kataloğu (591 bin kayıt) ile M≥4, M≥5, M≥6 sayıları, en büyük deprem ve enerji endeksi. Ham CSV depoda yoktur; `node scripts/process-earthquake-data.mjs --pga-only` yalnızca PGA ve skoru yeniden hesaplar.
+- **Sınır:** Skor ilin yerleşim ağırlıklı tehlikesidir; bina stoğu, zemin ve yapı kalitesini içermez. Katalogdaki en büyük deprem büyüklükleri AFAD ile ayrıca doğrulanmalıdır (büyüklük türü ve il eşleştirmesi farklı olabilir).
+
+### Örnek: İstanbul (2026, çevrimdışı yedek)
 
 | Alt risk | Değer | × Ağırlık | Katkı |
 | --- | --- | --- | --- |
-| Aşırı Sıcak | 33 | 0,18 | −5,9 |
-| Sel & Taşkın | 53 | 0,21 | −11,1 |
-| Kuraklık | 48 | 0,15 | −7,2 |
-| Rüzgar Hızı | 69 | 0,17 | −11,7 |
-| Hava Kirliliği | 46 | 0,13 | −6,0 |
-| Heyelan | 32 | 0,16 | −5,1 |
+| Aşırı Sıcak | 33 | 0,15 | −4,9 |
+| Sel & Taşkın | 53 | 0,18 | −9,6 |
+| Kuraklık | 48 | 0,13 | −6,3 |
+| Rüzgar Hızı | 69 | 0,14 | −9,7 |
+| Hava Kirliliği | 46 | 0,11 | −5,1 |
+| Heyelan | 32 | 0,14 | −4,5 |
+| Deprem | 47 | 0,15 | −7,1 |
 | **Skor** | | | **100 − 47 = 53** |
 
-Örnek, paketteki çevrimdışı yedekle hesaplanmıştır. Canlı veride sıcak, sel ve kuraklık küçük farklılıklar gösterebilir. Hava kirliliği ölçümden, heyelan 1959–2013 il sayımından gelir (İstanbul 43 olay → 32).
+Örnek, paketteki çevrimdışı yedekle hesaplanmıştır. Canlı veride sıcak, sel ve kuraklık küçük farklılıklar gösterebilir. Hava kirliliği ölçümden, heyelan 1959–2013 il sayımından, deprem AFAD tehlike haritasından gelir (İstanbul 43 olay → 32; yerleşim ağırlıklı PGA 0,18 g, il içi maks. 0,31 g → 47).
 
 ---
 
@@ -565,7 +599,7 @@ Plan üreteci `climateEngine.ts` içindeki `buildScenarios` ve `chooseIdeas` fon
 | Alan | Kaynak |
 | --- | --- |
 | Alan (km²), kıyı uzunluğu, deniz | geoBoundaries il poligonları (alan Lambert eş-alan izdüşümüyle), Natural Earth ile komşu ülke sınırı ayrımı; deniz adı `planProfile.ts` içindeki `SEAS_OF` |
-| Nüfus ve yoğunluk | TÜİK ADNKS il nüfus yoğunluğu (2025) × il alanı. Resmî nüfusa göre toplamda yaklaşık %1 yukarıdadır (göller alana dahil) |
+| Nüfus ve yoğunluk | TÜİK ADNKS il nüfus yoğunluğu (2025) × il alanı. Resmî nüfusa göre toplamda yaklaşık %2 yukarıdadır (87,25 M, göller alana dahil). **Nüfus tabanı tek kaynaktır:** karbon kutusu ve maliyet modeli hazır şehirlerde de bu il nüfusunu kullanır; `presetCities.ts` içindeki nüfus metni yalnızca tanıtım yazısıdır ve il bulunamazsa yedektir |
 | Sektör payları (tarım, sanayi, imalat, inşaat, ticaret-ulaştırma-konaklama) | TÜİK bölgesel GSYH, İBBS-3, 2023–2025 ortalama katma değer payları |
 | Liman yükü (Mt) | Denizcilik GM liman başkanlığı bazında yük elleçleme (2025), merkez ile yazılır |
 | Rakım (ortalama, medyan, P90, >1500 m payı, <200 m payı) | AWS Terrain Tiles, z8 örnekleme (yaklaşık 4 km ızgara) |
@@ -591,6 +625,40 @@ Eşikler `planProfile.ts` içindedir ve testlerle kilitlidir.
 Tarihî ilham yalnızca ilgili ilde yazılır (ör. Yerebatan ve Galata yalnızca İstanbul, Safranbolu avluları yalnızca Karabük); diğer illerde genel Anadolu referansları kullanılır. Yeni eylemlerin birim fiyatları **ekip varsayımıdır** ve maliyet bölümünde böyle etiketlenir; kapsam, yerel envanter olmadığı için bütçe payından geri hesaplanır.
 
 **Sınırlamalar:** Enerji dosyaları ulusal toplamdır, il bazlı jeotermal, güneş ve rüzgar kapasitesi plan kurallarına bağlı **değildir** (il bazlı EPDK/TEİAŞ/TÜREB tablosu gelince eklenebilir). Turizm verisi yoktur; ticaret, ulaştırma ve konaklama payı vekil olarak okunur. Kıyı uzunluğu çözünürlüğe bağlıdır, yalnızca eşik olarak kullanılır.
+
+---
+
+## Afet Savunma Planı (deprem ve heyelan)
+
+*Savunma Planları → Afet Savunma Planı* akordeonu, iklim planıyla aynı mantıkla **deprem ve heyelan** için ayrı bir plan üretir (`src/lib/disasterPlan.ts`, `DisasterPlanCard.tsx`). İklim planından bağımsız kendi bütçe kaydırıcısı vardır (**5–150 M$**, varsayılan 30).
+
+- **Afet dayanıklılık puanı:** `100 − (Wq·deprem + Wl·heyelan)`; ağırlıklar skor motorundaki deprem ve heyelan ağırlıklarının toplamı 1 olacak biçimde normalize edilmiş hâlidir. Kart "X → Y (+N)" olarak planın katkısını gösterir.
+- **Eylem seçimi (ile özgü):** Deprem riski ≥ 25 ise *Bina Güçlendirme ve Kentsel Dönüşüm* (yüksek bantta; orta bantta *Bina Güçlendirme Taraması*) her zaman açılır. Yoğun illerde *Acil Toplanma Alanı ve Can Hattı Altyapısı*, yoğun olmayanlarda *Köy ve Yığma Yapıların Güçlendirilmesi*, sanayi/limanı güçlü illerde *Sanayi ve Liman Tesislerinde Deprem Dayanıklılığı*, yerleşim ağırlıklı PGA ≥ 0,30 g olan illerde *Yüksek Tehlike Bölgesinde Arazi Kullanımı ve Mikrobölgeleme*, kıyı + yüksek riskte (Karadeniz hariç) *Kıyı Tsunami Tahliye ve Uyarı Hazırlığı* eklenir. Heyelan riski ≥ 25 ise *Yamaç Islahı ve Heyelan İzleme* (orta bantta *Yamaç Drenajı ve Yapılaşma Denetimi*) için yer ayrılır: en çok 3 deprem kartı + garantili heyelan kartı. *Afet Hazırlık, Erken Uyarı ve Tatbikat* sabit %10 paydır.
+- **Bütçe ve puan katkısı:** Paylar risk ağırlığıyla orantılıdır; her eylemin katkısı `1 − e^(−tutar / (ölçek · maliyet endeksi))` doygunluk eğrisiyle, sırayla uygulanarak hesaplanır. Doygunluk ölçekleri ve azaltım üst sınırları ekip varsayımıdır.
+- **Keşif dökümü:** `src/data/disasterCosts.ts` her eylem için kalemleri, birimi ve birim fiyat dayanağını (*kaynaklı / türetme / ekip varsayımı*) tutar. Konut güçlendirme (30.000 $/daire) ve yeniden yapma (90.000 $/daire) haber aralığından, erken uyarı istasyonu USGS ShakeAlert bütçesinden **türetilmiştir**; diğer birim fiyatlar ekip varsayımıdır ve kartta öyle etiketlenir.
+- **Tarihsel depremler:** İlin `provinceHistory.ts` kaydındaki yerel deprem olayları kartta listelenir.
+- **Yapay zekâ:** Her eylemin altındaki soru-cevap alanı (Bilge/Gemini) afet bağlamıyla çalışır.
+
+---
+
+## Karbon ayak izi
+
+*Savunma Planları → Karbon Ayak İzi* her hazır şehir ve haritadan seçilen nokta için gösterilir (`CarbonCard.tsx`, `src/data/carbon.ts`).
+
+- **Ulusal seri:** TÜİK sera gazı bültenleri ve 7. Türkiye Çevre Durum Raporu (LULUCF hariç, Mt CO₂e); yalnızca kaynakta bulunan yıllar (1990–2024). Aradaki yıllar uydurulmaz, doğrusal ara değer olarak işaretlenir.
+- **İl düzeyi:** Resmî il düzeyi sera gazı envanteri bulunamadı. Kaynaklı olduğu illerde TEPAV/Climate TRACE **karbon yoğunluğu** (kg CO₂/USD GSYH, 2023) gösterilir: İstanbul 0,05, Ankara 0,08, İzmir 0,14, Karabük 1,26 (ulusal ≈ 0,2). Diğer illerde kutu "kaynaklı il düzeyinde veri bulunamadı" der; değer uydurulmaz.
+- **Nüfus tabanı:** İl nüfusu (ADNKS yoğunluğu × il alanı), hazır şehirlerde de aynı kaynaktır.
+- **Azaltım öncelikleri (kural tabanlı):** `src/lib/carbonPriorities.ts`, ilin konum profilinden (sanayi/imalat payı, liman yükü, yoğunluk, rakım, rüzgâr, tarım, turizm) neden-sonuç cümleleriyle öncelik listesi üretir. Bu bir hesaplama değil, kural tabanlı bir yönlendirmedir; yapay zekâ kullanılmaz.
+- **Plan etkisi:** Plan eylemlerinin karbon yönü ve tahmini azaltımı ayrıca gösterilir (`actionCarbon`).
+
+---
+
+## Sürdürülebilirlik, maliyet keşfi ve kaynakça
+
+- **Sürdürülebilirlik çipleri:** `src/data/sustainability.ts` her eylem için su, enerji, karbon yönü, yan etki ve bakım yükünü gösterir. Bunlar **ekip değerlendirmesidir**, ölçülmüş rakam değildir; rakamlı hesaplar kaynaklarıyla ayrıca gösterilir.
+- **Maliyet ve Fayda:** `src/lib/costModel.ts` keşif dökümünü kalem, miktar ve birim fiyat olarak çıkarır; her fiyatın dayanağı *kaynak*, *türetme* veya *varsayım* diye etiketlenir. 2053'e kadar sahip olma maliyeti (yatırım + işletme) ayrı gösterilir. Nüfus tabanlı kapsam il nüfusunu kullanır.
+- **Kaynakça (`/kaynaklar`):** `src/data/sources.ts` tek kayıt defteridir; sayfa buradan otomatik üretilir. `check: true` işareti, arama özetinden alınmış ve birincil metni doğrulanmamış kaynakları gösterir. Olay ayrıntıları `src/data/eventDetails.ts` içindedir.
+- **Yapay zekâ sohbeti:** Strateji danışmanı ve eylem soru-cevabı `/api/bilge` üzerinden çalışır. `GEMINI_API_KEY` tanımlıysa önce Google Gemini denenir, ulaşılamazsa yerel Bilge-9B'ye düşülür. Anahtar yalnızca sunucuda okunur (`.env.local` veya barındırma sağlayıcısının ortam değişkenleri), depoya asla eklenmez; bkz. `.env.example`.
 
 ---
 
@@ -677,7 +745,7 @@ endeks(y) = taban + Σ olay_etkisi(y)
 Sağ panelin altındaki **"Proje Teklif Özeti Oluştur"** düğmesi, kurumsal fizibilite raporu formatında bir özet açar:
 
 1. Yönetici özeti (bugünkü skor, talep edilen fon, beklenen 2053 skoru, önlenen hasar)
-2. Mevcut risk profili (6 alt risk, Open-Meteo canlı + PM2.5 veri seti + AFAD heyelan envanteri)
+2. Mevcut risk profili (7 alt risk, Open-Meteo canlı + PM2.5 veri seti + AFAD heyelan envanteri + AFAD deprem tehlike haritası)
 3. 600 yıllık trend analizi (Küçük Buz Çağı dibi, 1453 ve 1940'tan bugüne ısınma, 2053 projeksiyonu)
 4. Bütçe dağılımı (YZ ROI optimizasyonu)
 5. Öncelikli mikro bölgeler (Faz-1)
@@ -693,7 +761,7 @@ Sağ panelin altındaki **"Proje Teklif Özeti Oluştur"** düğmesi, kurumsal f
 **Savunma Planları** sekmesindeki **"PDF Rapor"** düğmesi, seçili şehir (ya da haritadan seçilen nokta), yıl, yol ve bütçe için A4 düzeninde, tema bağımsız (her zaman açık zemin) bir rapor sayfasını yeni sekmede açar ve yazdırma penceresini kendiliğinden getirir; hedef olarak **PDF olarak kaydet** seçilir. Ek bağımlılık yoktur (tarayıcının yazdırma motoru kullanılır; Türkçe karakterler ve vektör grafikler korunur).
 
 1. Özet: seçili yıl skoru, 2026 / 2053 kriz / 2053 plan skorları, plan kazancı, önlenen hasar
-2. Risk dökümü: 5 risk, ağırlık, skora katkı ve her riskin veri niteliği (ölçüm / geri tahmin / senaryo tahmini)
+2. Risk dökümü: 7 risk, ağırlık, skora katkı ve her riskin veri niteliği (ölçüm / geri tahmin / senaryo tahmini)
 3. Projeksiyon (2026 → 2053), risk radarı ve ilin PM2.5 serisi
 4. Savunma planı eylemleri, SKH uyumu ve öncelikli mikro bölgeler
 5. Maliyet tahmini (düşük / beklenen / yüksek, işletme-bakım)
@@ -733,6 +801,10 @@ Plan kartındaki her eylem, ilgili SKH hedefi ve Yeşil YZ bağlantısıyla etik
 
 ## Sınırlamalar ve yol haritası
 
+- **Deprem:** Skor AFAD tehlike haritasının görselden sayısallaştırılmış yaklaşık okumasına dayanır; yerleşim ağırlığı bir nüfus vekilidir (gerçek nüfus ızgarası yoktur) ve bina stoğunu, zemini ve yapı kalitesini içermez. Katalogdaki en büyük deprem büyüklükleri AFAD ile doğrulanmalıdır.
+- **Karbon:** Resmî il düzeyi envanter yoktur; yalnızca dört ilde kaynaklı karbon yoğunluğu gösterilir. Azaltım öncelikleri kural tabanlıdır.
+- **Nüfus:** İl nüfusu yoğunluk × poligon alanıdır; resmî toplamdan yaklaşık %2 yüksektir.
+- **Doğrulanmamış kaynaklar:** Kayıt defterinde bir kısım kaynak `check: true` işaretlidir; birincil metinle doğrulanmalıdır. Bağımlılık denetiminde (`npm audit`) `next` ve `postcss` için uyarı vardır.
 - Formüller hackathon ölçeğinde sadeleştirilmiş, açıklanabilir sezgisel modellerdir. Resmî risk değerlendirmesi yerine geçmez.
 - Canlı pencere 37 gündür, bu yüzden canlı sinyal mevsime duyarlıdır (ör. aralıkta ısı sinyali düşüktür). Bu bilinçli bir tercihtir; iklim normali ağırlığı %75'tir.
 - Rüzgar riski il düzeyindedir; tıklanan nokta ilin değerini alır. Kıyı/deniz seviyesi riski skordan çıkarılmıştır (rakım yalnızca bilgi kutusunda gösterilir). Haliç Zinciri 2.0 eylemi ve kıyı mikro bölgesi planlardan kalktı; eski kıyı mikro bölgeleri sel riskine bağlandı.
