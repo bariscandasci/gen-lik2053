@@ -3,6 +3,26 @@
 > **1453'ten 2053'e Küresel İklim Kalkanı.**
 > 1453'te Theodosius Surları ve Haliç zinciri İstanbul'u dış tehditlere karşı koruyordu. Fethin 600. yılı olan **2053 Net Sıfır** hedefine giderken ortak düşmanımız iklim krizi. SurHattı, surları bu kez sele, kuraklığa, aşırı sıcaklara ve deniz seviyesi yükselmesine karşı **açıklanabilir ve yeşil bir yapay zekâ** ile örüyor.
 
+## Hackathon özeti (Gençlik 2053 · Yapay Zeka ile Sürdürülebilir Gelecek Tasarlamak)
+
+**Ne yaptık?** Türkiye'nin 81 ili ve haritadan seçilen herhangi bir nokta için iklim ve afet riskini (sıcak, sel, kuraklık, rüzgâr, hava kirliliği, heyelan, deprem) 0–100 **açıklanabilir bir dayanıklılık skoruna** çevirip, şehre özel uyum ve afet savunma planı, bütçe/ROI, maliyet keşfi ve karbon azaltım önceliği üreten bir karar destek aracı. 1453'ten 2053'e uzanan zaman ekseni, kararın 2053 Net Sıfır hedefine etkisini gösterir.
+
+**Temaya uygunluk ve sürdürülebilir etki.** Belediyeler ve yerel yönetimler için "hangi riske, nereye, ne kadar bütçeyle, hangi eylemle" sorusunu veriye dayalı yanıtlar. SKH 11 (Sürdürülebilir Şehirler) ve SKH 13 (İklim Eylemi) hedeflerine eşlenir; her eylemde su, enerji ve karbon etkisi gösterilir. Gerçek açık veri kullanır (AFAD, TÜİK, ERA5/Open-Meteo, CHIRPS, DSÖ eşikleri); varsayımlar "ekip varsayımı" diye, doğrulanmamış kaynaklar `check` ile işaretlenir.
+
+**Yapay zekâ nerede ve nasıl?**
+- **Bilge-9B (TÜBİTAK BİLGEM) ve Google Gemini:** Strateji danışmanı, her savunma eylemi için soru-cevap ve yönetici özeti. Motorun hesapladığı rakamlar modele bağlam olarak verilir; modelin rakam uydurmasına karşı istem kısıtları vardır. Gemini ulaşılamazsa yerel Bilge-9B'ye düşülür (`/api/bilge`).
+- **Açıklanabilir skor motoru (XAI):** Dayanıklılık skoru kural tabanlı ve ağırlıkları açık bir formüldür; kara kutu yoktur, her alt risk kaynağıyla gösterilir.
+- **YZ plan üreteci ve bütçe optimizatörü:** İlin nüfus, ekonomi, liman, kıyı ve arazi profilinden eylem seçer; bütçeyi azalan getirili fayda eğrisiyle dağıtır.
+- **Yeşil YZ:** Her analizde büyük bir LLM çağırmak yerine hafif hibrit motor; tasarruf sayacı temsili varsayımlara dayanır.
+
+**Teknik özet:** Next.js 14, TypeScript, Tailwind, MapLibre GL (3D arazi), Recharts; Supabase + çevrimdışı yedek veri; 180 birim testi, Playwright e2e, CI. Ayrıntılar aşağıda.
+
+**Nasıl çalıştırılır:** `npm install` ardından `npm run dev` (bkz. [Kurulum](#kurulum)). Canlı demo: https://gen-lik2053-production.up.railway.app
+
+**Takım:** BCD Technologies (üyeler: TAKIM_UYELERI)
+
+---
+
 ![SurHattı 2053 · Odak modu: 81 il, gerçek PM2.5 ölçümleriyle boyalı](docs/screenshot.png)
 
 <p align="center">
