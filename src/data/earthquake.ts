@@ -72,6 +72,6 @@ export const CATALOG_CAVEAT_SHORT = "ML/Mw karışık, açık deniz olayları da
 
 const g2 = (v: number) => v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** "AFAD Deprem Tehlike Bölgesi: 0,33 g (maks. 0,52 g) (50 yılda %10 aşılma olasılığı)" */
-export function pgaText(q: Pick<QuakeStats, "pgaBaskin" | "pgaMax">): string {
-  return `AFAD Deprem Tehlike Bölgesi: ${g2(q.pgaBaskin)} g (il içi maks. ${g2(q.pgaMax)} g) (50 yılda %10 aşılma olasılığı)`;
+export function pgaText(q: Pick<QuakeStats, "pgaNufus" | "pgaMax">): string {
+  return `AFAD Deprem Tehlike Bölgesi: ${g2(q.pgaNufus)} g (il içi maks. ${g2(q.pgaMax)} g) (50 yılda %10 aşılma olasılığı)`;
 }

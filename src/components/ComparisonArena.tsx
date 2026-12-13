@@ -187,7 +187,7 @@ export default function ComparisonArena({ options, ids, onIdsChange, scenario, t
 
       <div className="mt-4 grid gap-6 lg:grid-cols-5">
         <div className="lg:col-span-2">
-          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">5 Eksenli Risk Radarı (yüksek = kötü)</div>
+          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">7 eksenli risk radarı (yüksek = kötü)</div>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <RadarChart data={radarData} outerRadius="72%">
