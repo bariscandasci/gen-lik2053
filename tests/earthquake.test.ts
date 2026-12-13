@@ -30,7 +30,7 @@ describe("deprem verisi (AFAD tehlike haritası PGA + katalog)", () => {
 
   it("yüksek PGA bölgesindeki iller iç kesimlerden daha yüksek risklidir", () => {
     const risk = (p: string) => quakeFor(p)!.depremRiski;
-    for (const hot of ["Bingöl", "Muş", "Düzce", "Sakarya", "Kocaeli"]) expect(risk(hot)).toBeGreaterThanOrEqual(80);
+    for (const hot of ["Bingöl", "Muş", "Düzce", "Sakarya", "Kocaeli"]) expect(risk(hot)).toBeGreaterThanOrEqual(75);
     for (const calm of ["Nevşehir", "Aksaray", "Karaman", "Mardin"]) expect(risk(calm)).toBeLessThan(20);
     expect(risk("Bingöl")).toBeGreaterThan(risk("Kayseri"));
   });

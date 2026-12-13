@@ -220,7 +220,7 @@ const out = {
     katalogYillari: [yearMin, yearMax],
     katalogKayit: rows,
     ileEslesenKayit: matched,
-    pga: { periyot: 475, asilmaOlasiligi: "50 yılda %10", baskinAgirlik: 0.4, maxAgirlik: 0.6 },
+    pga: { periyot: 475, asilmaOlasiligi: "50 yılda %10", baskinAgirlik: 0.6, maxAgirlik: 0.4 },
   },
   iller,
 };

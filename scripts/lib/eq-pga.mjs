@@ -4,7 +4,7 @@
  *
  * Her il için ızgara hücreleri il poligonuyla (nokta-poligon) seçilir:
  *   pgaBaskin = ilin hücrelerinin medyanı (il alanında baskın tehlike), pgaMax = en yüksek hücre (aykırı değerlere karşı %98 yüzdelik).
- * Deprem Riski (0–100) = parçalı doğrusal eğri(b), b = 0.4·pgaBaskin + 0.6·pgaMax (g).
+ * Deprem Riski (0–100) = parçalı doğrusal eğri(b), b = 0.6·pgaBaskin + 0.4·pgaMax (g).
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -17,7 +17,7 @@ export const RISK_CURVE = [
   [0.4, 82],
   [0.5, 98],
 ];
-export const BASKIN_W = 0.4;
+export const BASKIN_W = 0.6;
 
 export function riskFromPga(baskin, max) {
   const b = BASKIN_W * baskin + (1 - BASKIN_W) * max;
