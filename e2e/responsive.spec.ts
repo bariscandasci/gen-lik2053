@@ -10,7 +10,7 @@ test("mobilde alt gezinti çubuğu çalışır ve yatay kaydırma yoktur", async
   await expect(mobileNav).toBeVisible();
   await mobileNav.getByRole("tab", { name: /Karşılaştır/ }).click();
   await expect.poll(() => params(page).get("section")).toBe("compare");
-  await mobileNav.getByRole("tab", { name: /Analiz/ }).click();
+  await mobileNav.getByRole("tab", { name: /İklim/ }).click();
   await expect.poll(() => params(page).get("section")).toBe("climate");
   expect(await scrollsHorizontally(page)).toBe(false);
   expect(w.errors).toEqual([]);
