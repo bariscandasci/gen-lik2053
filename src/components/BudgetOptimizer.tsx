@@ -8,7 +8,6 @@ import type { CityAnalysis } from "@/lib/types";
 interface Props {
   analysis: CityAnalysis;
   budgetM: number;
-  onBudgetChange: (v: number) => void;
 }
 
 const ALLOC_COLORS: Record<string, string> = {
@@ -30,7 +29,7 @@ const ALLOC_COLORS: Record<string, string> = {
 
 const fmt = (v: number, d = 0) => v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-export default function BudgetOptimizer({ analysis, budgetM, onBudgetChange }: Props) {
+export default function BudgetOptimizer({ analysis, budgetM }: Props) {
   const f = analysis.finance;
   const fill = ((budgetM - BUDGET_MIN_M) / (BUDGET_MAX_M - BUDGET_MIN_M)) * 100;
   const saturated = f.marginalRoi < 1.5;
@@ -39,7 +38,7 @@ export default function BudgetOptimizer({ analysis, budgetM, onBudgetChange }: P
     <section className="panel p-4">
       <div className="flex items-start justify-between gap-2">
         <h2 className="panel-title">
-          <Landmark className="h-4 w-4" /> İklim Uyum Proje Bütçesi
+          <Landmark className="h-4 w-4" /> Bütçe Dağıtımı (YZ Optimum)
         </h2>
         <span className="chip border-amber-400/40 text-amber-200" title="Marjinal getiri eşitleme ile optimum dağıtım">
           ROI Motoru
@@ -58,17 +57,10 @@ export default function BudgetOptimizer({ analysis, budgetM, onBudgetChange }: P
           ${BUDGET_MIN_M}M – ${BUDGET_MAX_M}M
         </div>
       </div>
-      <input
-        type="range"
-        min={BUDGET_MIN_M}
-        max={BUDGET_MAX_M}
-        step={5}
-        value={budgetM}
-        onChange={(e) => onBudgetChange(Number(e.target.value))}
-        className="budget-range mt-2"
-        style={{ ["--fill" as string]: `${fill}%` }}
-        aria-label="İklim uyum proje bütçesi (milyon dolar)"
-      />
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-800" aria-hidden>
+        <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-amber-400 transition-all" style={{ width: `${fill}%` }} />
+      </div>
+      <p className="mt-1 text-[10px] text-slate-500">Bütçeyi değiştirmek için &quot;İklim Savunma Planı&quot; bölümündeki kaydırıcıyı kullan.</p>
 
       <div className="mt-4 text-[10px] font-semibold uppercase tracking-wider text-slate-400">YZ optimum dağıtımı</div>
       <div className="mt-1.5 flex h-3 overflow-hidden rounded-full bg-slate-800">

@@ -506,11 +506,11 @@ function CommandCenter() {
           </div>
         );
       case "plan":
-        return <DefensePlanCard analysis={selected} history={history} offline={demoMode} scenario={scenario} time={time} onActivatePlan={() => handleScenario("2053-resilient")} />;
+        return <DefensePlanCard analysis={selected} history={history} offline={demoMode} scenario={scenario} time={time} onActivatePlan={() => handleScenario("2053-resilient")} budgetM={budgetM} onBudgetChange={handleBudget} />;
       case "budget":
         return (
           <div className="flex flex-col gap-4">
-            <BudgetOptimizer analysis={selected} budgetM={budgetM} onBudgetChange={handleBudget} />
+            <BudgetOptimizer analysis={selected} budgetM={budgetM} />
             <CostEstimate analysis={selected} offline={demoMode} />
           </div>
         );
@@ -535,7 +535,7 @@ function CommandCenter() {
       label: "İklim Savunma Planı",
       hint: "Önceliklendirilmiş eylemler, SKH 11/13 uyumu, uygulama yol haritası",
       Icon: ShieldCheck,
-      body: <DefensePlanCard analysis={selected} history={history} offline={demoMode} scenario={scenario} time={time} onActivatePlan={() => handleScenario("2053-resilient")} />,
+      body: <DefensePlanCard analysis={selected} history={history} offline={demoMode} scenario={scenario} time={time} onActivatePlan={() => handleScenario("2053-resilient")} budgetM={budgetM} onBudgetChange={handleBudget} />,
     },
     {
       key: "carbon",
@@ -553,12 +553,12 @@ function CommandCenter() {
     },
     {
       key: "budget",
-      label: "Proje Bütçesi",
-      hint: "Bütçe ayarı ve mikro bölge hedefleri",
+      label: "Bütçe Dağıtımı ve Mikro Bölgeler",
+      hint: "YZ optimum dağıtım, ROI ve mikro bölge hedefleri (bütçe İklim Savunma Planı'ndan ayarlanır)",
       Icon: Landmark,
       body: (
         <div className="grid gap-6 lg:grid-cols-2">
-          <BudgetOptimizer analysis={selected} budgetM={budgetM} onBudgetChange={handleBudget} />
+          <BudgetOptimizer analysis={selected} budgetM={budgetM} />
           <HotspotTargets
             analysis={selected}
             history={history}
