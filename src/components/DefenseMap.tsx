@@ -466,10 +466,16 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
     const map = mapRef.current;
     if (!map || !ready) return;
     let gone = false;
-    const apply = () =>
-      loadHazardGrid()
+    // PGA bölgeleri açıkken il dolgusu soluklaşır: iki renk skalası birbirini örtüp okunmayı bozmasın.
+    const dim = () => {
+      if (map.getLayer("prov-fill")) map.setPaintProperty("prov-fill", "fill-opacity", ["case", [">=", ["coalesce", ["feature-state", "score"], -1], 0], hazardRef.current ? 0.16 : 0.42, 0]);
+    };
+    const apply = () => {
+      dim();
+      return loadHazardGrid()
         .then((g) => !gone && ensureHazardLayer(map, hazardRef.current, g.bounds))
         .catch(() => {});
+    };
     apply();
     const restore = () => {
       if (!map.getLayer("pga-raster")) apply();
@@ -657,7 +663,7 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
           Bu yüzden konteynere açık h-full/w-full veriyoruz. */}
       <div ref={containerRef} className="h-full w-full" />
       {showHazard && (
-        <div className="pointer-events-none absolute bottom-3 left-3 z-10 w-60 rounded-lg border border-slate-700/70 bg-slate-950/85 p-2 text-[10px] text-slate-200 shadow-lg backdrop-blur" role="img" aria-label={`${HAZARD_NOTE}. ${HAZARD_CREDIT}`}>
+        <div className="pointer-events-none absolute bottom-9 right-3 z-10 w-60 rounded-lg border border-slate-700/70 bg-slate-950/85 p-2 text-[10px] text-slate-200 shadow-lg backdrop-blur" role="img" aria-label={`${HAZARD_NOTE}. ${HAZARD_CREDIT}`}>
           <div className="font-semibold">Deprem Tehlike Bölgeleri (AFAD PGA) · g</div>
           <div className="mt-1 h-2 rounded-full" style={{ background: HAZARD_GRADIENT }} />
           <div className="mt-0.5 flex justify-between tabular-nums text-slate-400">
