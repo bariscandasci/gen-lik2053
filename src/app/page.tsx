@@ -24,10 +24,8 @@ import MapSearch from "@/components/MapSearch";
 import MapFocusHud, { type DrawerKey } from "@/components/MapFocusHud";
 import ProvinceRanking from "@/components/ProvinceRanking";
 import LayerPicker from "@/components/LayerPicker";
-import FaultToggle from "@/components/FaultToggle";
 import HazardToggle from "@/components/HazardToggle";
 import { useHazardLayerPref } from "@/lib/hazard";
-import { useFaultLayerPref } from "@/lib/faults";
 import Pm25Controls from "@/components/Pm25Controls";
 import Pm25Panel from "@/components/Pm25Panel";
 import { PM25_LAST_YEAR, PM25_PROVINCES, isPm25Year, pm25PeriodLabel, pm25Scores, provinceAt } from "@/lib/pm25";
@@ -122,7 +120,6 @@ function CommandCenter() {
   const [focusMode, setFocusMode] = useState(false);
   const [showProvinces, setShowProvinces] = useState(true);
   const [provinceLayer, setProvinceLayer] = useState<ProvinceLayer>("score");
-  const [showFaults, setShowFaults] = useFaultLayerPref();
   const [showHazard, setShowHazard] = useHazardLayerPref();
   const [pm25Year, setPm25Year] = useState(PM25_LAST_YEAR);
   const [pm25Month, setPm25Month] = useState(0);
@@ -688,7 +685,6 @@ function CommandCenter() {
               <LayerPicker value={provinceLayer} onChange={setProvinceLayer} />
               {provinceLayer === "pm25" && <Pm25Controls year={pm25Year} month={pm25Month} onYear={setPm25Year} onMonth={setPm25Month} />}
             </span>
-            <FaultToggle checked={showFaults} onChange={setShowFaults} />
             <HazardToggle checked={showHazard} onChange={setShowHazard} />
           </div>
 
@@ -739,7 +735,6 @@ function CommandCenter() {
               provinceScores={provinceScores}
               provinceLayer={provinceLayer}
               showProvinces={showProvinces}
-              showFaults={showFaults}
               showHazard={showHazard}
             />
             {focusMode && (
@@ -768,8 +763,6 @@ function CommandCenter() {
                   onShare={shareLink}
                   shared={copied}
                   showProvinces={showProvinces}
-                  showFaults={showFaults}
-                  onFaultsChange={setShowFaults}
                   showHazard={showHazard}
                   onHazardChange={setShowHazard}
                   provinceLayer={provinceLayer}
@@ -918,15 +911,11 @@ function CommandCenter() {
         <a className="text-emerald-400 hover:underline" href="https://deprem.afad.gov.tr/event-catalog" target="_blank" rel="noreferrer">
           AFAD Deprem Kataloğu
         </a>{" "}
-        ve Diri Fay Haritası (
-        <a className="text-emerald-400 hover:underline" href="https://tucbs.gov.tr" target="_blank" rel="noreferrer">
-          TUCBS
+        ve{" "}
+        <a className="text-emerald-400 hover:underline" href="https://tdth.afad.gov.tr" target="_blank" rel="noreferrer">
+          Deprem Tehlike Haritası (AFAD PGA)
         </a>{" "}
-        /{" "}
-        <a className="text-emerald-400 hover:underline" href="https://yerbilimleri.mta.gov.tr" target="_blank" rel="noreferrer">
-          MTA
-        </a>
-        ) · Harita: Esri · Arazi: AWS / Mapzen · BM SKH 11 & 13 · İlham: COP31 Antalya ·{" "}
+        · Harita: Esri · Arazi: AWS / Mapzen · BM SKH 11 & 13 · İlham: COP31 Antalya ·{" "}
         <Link href="/kaynaklar" className="font-semibold text-emerald-400 hover:underline">
           Tüm kaynaklar ve varsayımlar →
         </Link>

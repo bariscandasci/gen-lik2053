@@ -3,7 +3,6 @@
 import { Activity, Check, FileText, Gauge, GitCompareArrows, Hourglass, Landmark, Layers, ListOrdered, Minimize2, Crosshair, Pause, Play, Share2, ShieldCheck, Wind, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import LayerPicker from "@/components/LayerPicker";
-import FaultToggle from "@/components/FaultToggle";
 import HazardToggle from "@/components/HazardToggle";
 import ThemeToggle from "@/components/ThemeToggle";
 import { layerLegend, type ProvinceLayer } from "@/lib/provinceScores";
@@ -33,8 +32,6 @@ interface Props {
   provinceLayer: ProvinceLayer;
   onLayerChange: (l: ProvinceLayer) => void;
   onToggleProvinces: () => void;
-  showFaults: boolean;
-  onFaultsChange: (on: boolean) => void;
   showHazard: boolean;
   onHazardChange: (on: boolean) => void;
   /** PM2.5 katmanı seçiliyken yıl/ay seçici. */
@@ -206,7 +203,6 @@ export default function MapFocusHud(p: Props) {
             {p.provinceLayer === "pm25" && <div className="mt-1.5">{p.pm25Controls}</div>}
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <FaultToggle checked={p.showFaults} onChange={p.onFaultsChange} compact />
             <HazardToggle checked={p.showHazard} onChange={p.onHazardChange} compact />
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">

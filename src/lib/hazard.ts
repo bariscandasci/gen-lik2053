@@ -22,20 +22,23 @@ export const HAZARD_STOPS: [number, string][] = [
 ];
 export const HAZARD_GRADIENT = `linear-gradient(90deg, ${HAZARD_STOPS.map(([v, c]) => `${c} ${(v / 0.55) * 100}%`).join(", ")}, #A31F44 100%)`;
 
+/** AFAD PGA bölgeleri: ≥0,4 çok yüksek · 0,3–0,4 yüksek · 0,2–0,3 orta · 0,1–0,2 düşük-orta · <0,1 çok düşük. */
 export function hazardClass(pga: number): string {
-  if (pga >= 0.4) return "Yüksek tehlike";
+  if (pga >= 0.4) return "Çok yüksek tehlike";
+  if (pga >= 0.3) return "Yüksek tehlike";
   if (pga >= 0.2) return "Orta tehlike";
-  return "Düşük tehlike";
+  if (pga >= 0.1) return "Düşük-orta tehlike";
+  return "Çok düşük tehlike";
 }
 
-const STORAGE_KEY = "surhatti-hazard-v1";
+const STORAGE_KEY = "surhatti-hazard-v2";
 
-/** "Deprem Tehlikesi (PGA)" katman tercihi (varsayılan kapalı; il skor renklerini örtmesin). */
+/** "Deprem Tehlike Bölgeleri (AFAD PGA)" katman tercihi (varsayılan açık). */
 export function useHazardLayerPref(): [boolean, (on: boolean) => void] {
-  const [on, setOn] = useState(false);
+  const [on, setOn] = useState(true);
   useEffect(() => {
     try {
-      if (localStorage.getItem(STORAGE_KEY) === "1") setOn(true);
+      if (localStorage.getItem(STORAGE_KEY) === "0") setOn(false);
     } catch {
       /* gizli mod */
     }
@@ -85,7 +88,7 @@ export function pgaAt(g: Grid, lon: number, lat: number): number | null {
   return g.bytes[j * g.nx + i] / g.scale;
 }
 
-/** Tehlike görselini harita üzerine ekler (il dolgusunun altına, fay çizgilerinin altına); görünürlüğü ayarlar. */
+/** Tehlike görselini harita üzerine ekler (il dolgusunun altına); görünürlüğü ayarlar. */
 export function ensureHazardLayer(map: GLMap, visible: boolean, bounds: [number, number, number, number]): void {
   const [w, s, e, n] = bounds;
   if (!map.getSource(HAZARD_SOURCE)) {

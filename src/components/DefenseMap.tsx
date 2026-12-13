@@ -11,8 +11,8 @@ import { runSkyZoom, type CameraPhase } from "@/lib/cameraSequence";
 import { RISK_META, scoreBand } from "@/lib/climateEngine";
 import { layerBand, layerMetric, layerValueText, type ProvinceLayer } from "@/lib/provinceScores";
 import { sfxTick, sfxWhoosh } from "@/lib/sfx";
+import { quakeFor } from "@/data/earthquake";
 import { HAZARD_CREDIT, HAZARD_GRADIENT, HAZARD_NOTE, ensureHazardLayer, hazardClass, loadHazardGrid, pgaAt } from "@/lib/hazard";
-import { FAULT_MAIN_COLOR, FAULT_MINOR_COLOR, MAIN_FAULT_RATE, ensureFaultLayers, nearestProvince, slipTypeTr } from "@/lib/faults";
 import type { CityAnalysis, HotspotTarget, ScenarioKey } from "@/lib/types";
 
 export interface MapFocus {
@@ -46,8 +46,6 @@ interface Props {
   /** Koroplet katmanı görünür mü. */
   showProvinces?: boolean;
   provinceLayer?: ProvinceLayer;
-  /** Diri fay hatları katmanı görünür mü (TUCBS / MTA). */
-  showFaults?: boolean;
   /** AFAD deprem tehlike (PGA) görseli görünür mü. */
   showHazard?: boolean;
 }
@@ -67,6 +65,7 @@ const BASE_ATTR = 'Basemap &copy; <a href="https://www.esri.com">Esri</a>, HERE,
 
 /** Hangi katmanın görüneceği: uydu seçiliyse uydu, değilse temaya uygun (açık/koyu) temiz harita. */
 type Basemap = "sat" | "light" | "dark";
+const fmtG = (v: number) => v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const basemapOf = (isDark: boolean, satellite: boolean): Basemap => (satellite ? "sat" : isDark ? "dark" : "light");
 const BG: Record<Basemap, string> = { sat: "#020617", light: "#e2e8f0", dark: "#0b1120" };
 
@@ -241,7 +240,7 @@ function hotspotElement(h: HotspotTarget) {
 /*  Bileşen                                                            */
 /* ------------------------------------------------------------------ */
 
-export default function DefenseMap({ cities, selectedId, scenario, focus, pendingPoint, hotspots, onSelect, onMapClick, onPhase, isDark, satellite, provinceScores, showProvinces = true, provinceLayer = "score", showFaults = true, showHazard = false }: Props) {
+export default function DefenseMap({ cities, selectedId, scenario, focus, pendingPoint, hotspots, onSelect, onMapClick, onPhase, isDark, satellite, provinceScores, showProvinces = true, provinceLayer = "score", showHazard = false }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<GLMap | null>(null);
   const [ready, setReady] = useState(false);
@@ -282,8 +281,6 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
   const showRef = useRef(showProvinces);
   const hazardRef = useRef(showHazard);
   hazardRef.current = showHazard;
-  const faultsRef = useRef(showFaults);
-  faultsRef.current = showFaults;
   const layerRef = useRef(provinceLayer);
   layerRef.current = provinceLayer;
   scoresRef.current = provinceScores;
@@ -364,7 +361,6 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
         filter: ["==", ["get", "ring"], "inner"],
         paint: { "line-color": ["get", "color"], "line-width": 1, "line-opacity": 0.55 },
       });
-      ensureFaultLayers(map, faultsRef.current);
       loadHazardGrid().then((g) => ensureHazardLayer(map, hazardRef.current, g.bounds)).catch(() => {});
       applyProvinceState(map, scoresRef.current, layerRef.current);
       setReady(true);
@@ -485,59 +481,6 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
     };
   }, [ready, showHazard]);
 
-  // 1c') Diri fay katmanı: aç/kapa, stil değişiminde yeniden yükleme ve fay balonu (üzerine gelince / tıklayınca)
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !ready) return;
-    ensureFaultLayers(map, showFaults);
-    // Altlık/stil değişse bile katman kaybolmaz: eksikse yeniden eklenir.
-    const restore = () => {
-      if (!map.getLayer("faults-hit")) ensureFaultLayers(map, faultsRef.current);
-    };
-    map.on("styledata", restore);
-
-    const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 8, className: "sur-popup", maxWidth: "240px" });
-    const show = (e: { lngLat: { lng: number; lat: number }; features?: GeoJSON.Feature[] }) => {
-      const p = e.features?.[0]?.properties;
-      if (!p || !faultsRef.current) return closePopup(popup);
-      const rate = Number(p.rate);
-      const main = rate >= MAIN_FAULT_RATE;
-      const name = String(p.fault_name ?? "").trim() || `${nearestProvince(e.lngLat.lng, e.lngLat.lat)} yakınları fay segmenti`;
-      const rateText = p.net_slip_rate && p.net_slip_rate !== "None" ? `${rate.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} mm/yıl` : "belirsiz";
-      openPopup(
-        map,
-        popup,
-        [e.lngLat.lng, e.lngLat.lat],
-        `<div class="text-xs"><div class="font-bold" style="color:color-mix(in srgb, ${main ? FAULT_MAIN_COLOR : FAULT_MINOR_COLOR} var(--pop-mix), #000)">${escapeHtml(name)}${main ? " · ana fay" : ""}</div>` +
-          `<div>${escapeHtml(slipTypeTr(String(p.slip_type)))}</div><div class="opacity-80">Kayma hızı: ${escapeHtml(rateText)}</div>` +
-          `<div class="opacity-60">${escapeHtml(String(p.catalog_id ?? ""))} · MTA / TUCBS</div></div>`,
-      );
-    };
-    const onEnter = (e: MapLayerMouseEvent) => {
-      overMarkerRef.current = true;
-      map.getCanvas().style.cursor = "pointer";
-      show(e);
-    };
-    const onLeave = () => {
-      overMarkerRef.current = false;
-      map.getCanvas().style.cursor = "crosshair";
-      closePopup(popup);
-    };
-    map.on("mouseenter", "faults-hit", onEnter);
-    map.on("mousemove", "faults-hit", show);
-    map.on("mouseleave", "faults-hit", onLeave);
-    map.on("click", "faults-hit", show);
-    return () => {
-      map.off("styledata", restore);
-      map.off("mouseenter", "faults-hit", onEnter);
-      map.off("mousemove", "faults-hit", show);
-      map.off("mouseleave", "faults-hit", onLeave);
-      map.off("click", "faults-hit", show);
-      overMarkerRef.current = false;
-      closePopup(popup);
-    };
-  }, [ready, showFaults, openPopup, closePopup]);
-
   // 1d) İl üzerine gelince ad + skor balonu
   useEffect(() => {
     const map = mapRef.current;
@@ -545,9 +488,12 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
     const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 10, className: "sur-popup", maxWidth: "220px" });
     let grid: Awaited<ReturnType<typeof loadHazardGrid>> | null = null;
     loadHazardGrid().then((g) => (grid = g)).catch(() => {});
-    const pgaLine = (lon: number, lat: number) => {
+    const pgaLine = (lon: number, lat: number, province: string) => {
+      const q = quakeFor(province);
       const v = hazardRef.current && grid ? pgaAt(grid, lon, lat) : null;
-      return v == null ? "" : `<div class="opacity-80">PGA ${escapeHtml(v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }))} g · ${escapeHtml(hazardClass(v))}</div><div class="opacity-60" style="font-size:10px">475 yıl · %10 · AFAD</div>`;
+      const pt = v == null ? "" : `<div class="opacity-80">Bu nokta: ${escapeHtml(fmtG(v))} g · ${escapeHtml(hazardClass(v))}</div>`;
+      const il = q ? `<div class="opacity-80">AFAD Deprem Tehlike Bölgesi: ${escapeHtml(fmtG(q.pgaBaskin))} g (il içi maks. ${escapeHtml(fmtG(q.pgaMax))} g)</div>` : "";
+      return `${il}${pt}<div class="opacity-60" style="font-size:10px">50 yılda %10 aşılma olasılığı · AFAD</div>`;
     };
     const onMove = (e: MapLayerMouseEvent) => {
       const f = e.features?.[0];
@@ -559,7 +505,7 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
         map,
         popup,
         [e.lngLat.lng, e.lngLat.lat],
-        `<div class="text-xs"><div class="font-bold">${escapeHtml(String(f.properties?.name))}</div><div style="color:color-mix(in srgb, ${color} var(--pop-mix), #000)">${escapeHtml(layerMetric(layerRef.current))} ${escapeHtml(layerValueText(layerRef.current, score))} · ${escapeHtml(String(f.state?.label ?? ""))}</div>${pgaLine(e.lngLat.lng, e.lngLat.lat)}</div>`,
+        `<div class="text-xs"><div class="font-bold">${escapeHtml(String(f.properties?.name))}</div><div style="color:color-mix(in srgb, ${color} var(--pop-mix), #000)">${escapeHtml(layerMetric(layerRef.current))} ${escapeHtml(layerValueText(layerRef.current, score))} · ${escapeHtml(String(f.state?.label ?? ""))}</div>${pgaLine(e.lngLat.lng, e.lngLat.lat, String(f.properties?.name))}</div>`,
       );
     };
     const onLeave = () => closePopup(popup);
@@ -712,7 +658,7 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
       <div ref={containerRef} className="h-full w-full" />
       {showHazard && (
         <div className="pointer-events-none absolute bottom-3 left-3 z-10 w-60 rounded-lg border border-slate-700/70 bg-slate-950/85 p-2 text-[10px] text-slate-200 shadow-lg backdrop-blur" role="img" aria-label={`${HAZARD_NOTE}. ${HAZARD_CREDIT}`}>
-          <div className="font-semibold">Deprem Tehlikesi · PGA (g)</div>
+          <div className="font-semibold">Deprem Tehlike Bölgeleri (AFAD PGA) · g</div>
           <div className="mt-1 h-2 rounded-full" style={{ background: HAZARD_GRADIENT }} />
           <div className="mt-0.5 flex justify-between tabular-nums text-slate-400">
             <span>0,0</span>
@@ -723,9 +669,9 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
             <span>0,5+</span>
           </div>
           <div className="mt-0.5 flex justify-between text-slate-400">
-            <span>Düşük</span>
+            <span>Çok düşük</span>
             <span>Orta</span>
-            <span>Yüksek</span>
+            <span>Çok yüksek</span>
           </div>
           <div className="mt-1 leading-tight text-slate-400">50 yılda aşılma olasılığı %10 (tekrarlanma periyodu 475 yıl)</div>
           <div className="leading-tight text-slate-500">{HAZARD_CREDIT}</div>

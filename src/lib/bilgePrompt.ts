@@ -7,13 +7,13 @@ import type { CityAnalysis, CityHistory, TimelineSummary } from "@/lib/types";
 const n = (v: number, d = 0) => v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const signed = (v: number, d = 1) => `${v >= 0 ? "+" : "−"}${n(Math.abs(v), d)}`;
 
-/** Seçili ilin deprem verisi (AFAD kataloğu + MTA/TUCBS diri fay); il bilinmiyorsa null. Rakamlar src/data/earthquakeStats.json'dan gelir. */
+/** Seçili ilin deprem verisi (AFAD tehlike haritası PGA + AFAD kataloğu); il bilinmiyorsa null. Rakamlar src/data/earthquakeStats.json'dan gelir. */
 export function quakeFact(a: CityAnalysis): string | null {
   const q = quakeFor(a.reference.air?.province ?? null);
   if (!q) return null;
   return (
-    `Deprem riski (0–100 bağıl indeks, AFAD kataloğu ve MTA/TUCBS diri fay verisi): ${n(q.depremRiski)}/100; ` +
-    `en yakın diri fay ${n(q.enYakinFayKm, 1)} km; M≥4 deprem sayısı ${n(q.m4)}; M≥5 deprem sayısı ${n(q.m5)}; en büyük deprem M${n(q.maxMagnitude, 1)}`
+    `Deprem riski (0–100 bağıl indeks, AFAD Deprem Tehlike Haritası PGA): ${n(q.depremRiski)}/100; ` +
+    `AFAD Deprem Tehlike Bölgesi: ${n(q.pgaBaskin, 2)}g baskın, il içi en yüksek ${n(q.pgaMax, 2)}g (50 yılda %10 aşılma olasılığı); AFAD kataloğu (bilgi):  M≥4 deprem sayısı ${n(q.m4)}; M≥5 deprem sayısı ${n(q.m5)}; en büyük deprem M${n(q.maxMagnitude, 1)}`
   );
 }
 
