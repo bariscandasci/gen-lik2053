@@ -19,7 +19,7 @@
 
 **Nasıl çalıştırılır:** `npm install` ardından `npm run dev` (bkz. [Kurulum](#kurulum)). Canlı demo: https://gen-lik2053-production.up.railway.app
 
-**Takım:** BCD Technologies (üyeler: TAKIM_UYELERI)
+**Takım: BCD Technologies** — Barış Can Daşcı, Rabia Göbek, Mehmet Başar Tunç, Esma Kılıçsokan
 
 ---
 
