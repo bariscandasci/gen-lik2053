@@ -372,11 +372,7 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
         })
         .catch(() => undefined);
     });
-    map.on("click", (e) => {
-      // Görünür fay çizgisine tıklama analiz başlatmaz; fay balonu (aşağıdaki efekt) açılır.
-      if (faultsRef.current && map.getLayer("faults-hit") && map.queryRenderedFeatures(e.point, { layers: ["faults-hit"] }).length) return;
-      clickRef.current(e.lngLat.lat, e.lngLat.wrap().lng);
-    });
+    map.on("click", (e) => clickRef.current(e.lngLat.lat, e.lngLat.wrap().lng));
     map.on("zoom", () => {
       const z = map.getZoom() >= HOTSPOT_MIN_ZOOM;
       setZoomedIn((prev) => (prev === z ? prev : z));
