@@ -66,6 +66,10 @@ export function riskFromPga(baskin: number, max: number): number {
   return 98;
 }
 
+/** Katalog sayıları ve "en büyük deprem" için uyarı: AFAD'la birebir doğrulanmadı. */
+export const CATALOG_CAVEAT = "Katalog: büyüklükler ML/Mw karışık olabilir; açık deniz ve sınır ötesi olaylar illere yazılmış olabilir; resmî AFAD kaydıyla birebir doğrulanmadı.";
+export const CATALOG_CAVEAT_SHORT = "ML/Mw karışık, açık deniz olayları dahil olabilir";
+
 const g2 = (v: number) => v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** "AFAD Deprem Tehlike Bölgesi: 0,33 g (maks. 0,52 g) (50 yılda %10 aşılma olasılığı)" */
 export function pgaText(q: Pick<QuakeStats, "pgaBaskin" | "pgaMax">): string {

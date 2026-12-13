@@ -516,7 +516,7 @@ D = parçalı doğrusal eğri(b):  0 g → 8 · 0,1 → 24 · 0,2 → 40 · 0,3 
 - **Tehlike:** AFAD Türkiye Deprem Tehlike Haritası (PGA, 50 yılda %10 aşılma olasılığı, 475 yıl dönüş). Harita görselinden `scripts/digitize-afad-pga.py` ile yaklaşık 0,05° ızgaraya (`public/data/afad-pga-grid.json`) sayısallaştırılmıştır; **resmî değer değil, yaklaşık okumadır**.
 - **PGA_yerleşim:** il sınırı içindeki ızgara hücrelerinin *yerleşim ağırlıklı* medyanı. Depoda nüfus ızgarası olmadığından ağırlık bir vekildir: hücrenin il merkezine uzaklığıyla Gauss biçiminde azalır (σ = 20 km, tabanda %10 kırsal ağırlık). **PGA_maks** il içindeki %98 yüzdelik hücredir.
 - **Katalog (bilgi amaçlı, skora girmez):** AFAD Deprem Kataloğu (591 bin kayıt) ile M≥4, M≥5, M≥6 sayıları, en büyük deprem ve enerji endeksi. Ham CSV depoda yoktur; `node scripts/process-earthquake-data.mjs --pga-only` yalnızca PGA ve skoru yeniden hesaplar.
-- **Sınır:** Skor ilin yerleşim ağırlıklı tehlikesidir; bina stoğu, zemin ve yapı kalitesini içermez. Katalogdaki en büyük deprem büyüklükleri AFAD ile ayrıca doğrulanmalıdır (büyüklük türü ve il eşleştirmesi farklı olabilir).
+- **Sınır:** Skor ilin yerleşim ağırlıklı tehlikesidir; bina stoğu, zemin ve yapı kalitesini içermez. **Katalog uyarısı:** `maxMagnitude`, M≥4 sayıları vb. AFAD'la birebir doğrulanmadı. Bağımsız kaynaklarla karşılaştırma: Erzincan 1992 katalogda 7,0 (USGS Mw 6,7); 2003 Bingöl depremi (Mw 6,3–6,4) katalogda Tunceli'ye yazılmış görünüyor; Van 2011 katalogda 6,7 (Mw 7,1); Antalya 2021 (ML 6,0) ve Ardahan 2009 (6,2) açık deniz / sınır ötesi olaylar olabilir. Büyüklükler ML/Mw karışık olabilir. Bu yüzden arayüzde "ML/Mw karışık, açık deniz olayları dahil olabilir" notu yer alır. Skoru etkilemez (yalnızca PGA kullanılır). Düzeltme için AFAD CSV'si ve büyüklük türü sütunu gerekir.
 
 ### Örnek: İstanbul (2026, çevrimdışı yedek)
 
@@ -801,7 +801,7 @@ Plan kartındaki her eylem, ilgili SKH hedefi ve Yeşil YZ bağlantısıyla etik
 
 ## Sınırlamalar ve yol haritası
 
-- **Deprem:** Skor AFAD tehlike haritasının görselden sayısallaştırılmış yaklaşık okumasına dayanır; yerleşim ağırlığı bir nüfus vekilidir (gerçek nüfus ızgarası yoktur) ve bina stoğunu, zemini ve yapı kalitesini içermez. Katalogdaki en büyük deprem büyüklükleri AFAD ile doğrulanmalıdır.
+- **Deprem:** Skor AFAD tehlike haritasının görselden sayısallaştırılmış yaklaşık okumasına dayanır; yerleşim ağırlığı bir nüfus vekilidir (gerçek nüfus ızgarası yoktur) ve bina stoğunu, zemini ve yapı kalitesini içermez. Katalogdaki en büyük deprem büyüklükleri AFAD ile doğrulanmadı (ML/Mw karışık, açık deniz ve sınır ötesi olaylar illere yazılmış olabilir).
 - **Karbon:** Resmî il düzeyi envanter yoktur; yalnızca dört ilde kaynaklı karbon yoğunluğu gösterilir. Azaltım öncelikleri kural tabanlıdır.
 - **Nüfus:** İl nüfusu yoğunluk × poligon alanıdır; resmî toplamdan yaklaşık %2 yüksektir.
 - **Doğrulanmamış kaynaklar:** Kayıt defterinde bir kısım kaynak `check: true` işaretlidir; birincil metinle doğrulanmalıdır. Bağımlılık denetiminde (`npm audit`) `next` ve `postcss` için uyarı vardır.

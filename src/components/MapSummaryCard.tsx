@@ -3,7 +3,7 @@
 import { ChevronDown, ChevronUp, MapPin } from "lucide-react";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import { RISK_KEYS, RISK_META, scenarioMeta, scoreBand } from "@/lib/climateEngine";
-import { pgaText, quakeFor } from "@/data/earthquake";
+import { CATALOG_CAVEAT, CATALOG_CAVEAT_SHORT, pgaText, quakeFor } from "@/data/earthquake";
 import { useInk } from "@/lib/theme";
 import type { CityAnalysis, ScenarioKey, TimeState } from "@/lib/types";
 
@@ -72,8 +72,8 @@ export default function MapSummaryCard({ analysis, scenario, time, loading, open
             ))}
           </ul>
           {quake && (
-            <div className="mt-2 text-[10px] leading-snug text-slate-400">
-              {pgaText(quake)} · M≥4 deprem {quake.m4.toLocaleString("tr-TR")} · en büyük M{quake.maxMagnitude.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}
+            <div className="mt-2 text-[10px] leading-snug text-slate-400" title={CATALOG_CAVEAT}>
+              {pgaText(quake)} · M≥4 deprem {quake.m4.toLocaleString("tr-TR")} · en büyük M{quake.maxMagnitude.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} <span className="opacity-80">({CATALOG_CAVEAT_SHORT})</span>
             </div>
           )}
           {analysis.id === "custom" && (

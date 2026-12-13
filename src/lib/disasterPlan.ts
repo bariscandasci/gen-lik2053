@@ -1,5 +1,5 @@
 import { DISASTER_RECIPES } from "@/data/disasterCosts";
-import { quakeBand, quakeFor, type QuakeStats } from "@/data/earthquake";
+import { CATALOG_CAVEAT_SHORT, quakeBand, quakeFor, type QuakeStats } from "@/data/earthquake";
 import { PROVINCE_HISTORY } from "@/data/provinceHistory";
 import type { SourceId } from "@/data/sources";
 import { RISK_WEIGHTS } from "@/lib/climateEngine";
@@ -83,7 +83,7 @@ export const disasterScore = (quake: number, landslide: number) => Math.max(0, M
 function quakeFacts(q: QuakeStats | null) {
   if (!q) return "";
   const fay = `AFAD deprem tehlike bölgesi ${q.pgaNufus.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} g (50 yılda %10 aşılma olasılığı)`;
-  return `${fay}; AFAD kataloğunda M≥4 deprem ${q.m4.toLocaleString("tr-TR")}, en büyüğü M${n1(q.maxMagnitude)}${q.maxMagnitudeYili ? ` (${q.maxMagnitudeYili})` : ""}`;
+  return `${fay}; AFAD kataloğunda M≥4 deprem ${q.m4.toLocaleString("tr-TR")}, en büyüğü M${n1(q.maxMagnitude)}${q.maxMagnitudeYili ? ` (${q.maxMagnitudeYili})` : ""} (${CATALOG_CAVEAT_SHORT})`;
 }
 
 /** İlin yerel olay kayıtlarında geçen depremler (başlığında "deprem" olanlar). */

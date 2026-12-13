@@ -20,7 +20,7 @@ import {
   YAxis,
 } from "recharts";
 import { RISK_KEYS, RISK_META, projectTrajectory, scenarioMeta, scoreBand } from "@/lib/climateEngine";
-import { quakeFor } from "@/data/earthquake";
+import { CATALOG_CAVEAT_SHORT, quakeFor } from "@/data/earthquake";
 import type { CityAnalysis, ScenarioKey, TimeState } from "@/lib/types";
 
 export const ARENA_MIN = 2;
@@ -136,7 +136,7 @@ export default function ComparisonArena({ options, ids, onIdsChange, scenario, t
       ? [
           { label: "Deprem tehlikesi (PGA)", values: quakes.map((q) => q!.pgaNufus), better: "low" as const, unit: " g", sub: "AFAD, yerleşim ağırlıklı · 50 yılda %10" },
           { label: "M≥4 deprem sayısı", values: quakes.map((q) => q!.m4), better: "low" as const, sub: "AFAD kataloğu" },
-          { label: "En büyük deprem", values: quakes.map((q) => q!.maxMagnitude), better: "low" as const, unit: " M", sub: "AFAD kataloğu" },
+          { label: "En büyük deprem", values: quakes.map((q) => q!.maxMagnitude), better: "low" as const, unit: " M", sub: `AFAD kataloğu · ${CATALOG_CAVEAT_SHORT}` },
         ]
       : []),
     { label: "2053 · önlem yok", values: cities.map((c) => c.scenarios["2053-crisis"].score), better: "high" },

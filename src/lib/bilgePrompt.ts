@@ -1,5 +1,5 @@
 import { RISK_META, scoreBand } from "@/lib/climateEngine";
-import { quakeFor } from "@/data/earthquake";
+import { CATALOG_CAVEAT_SHORT, quakeFor } from "@/data/earthquake";
 import { PRESET_BY_ID } from "@/data/presetCities";
 import type { CostEstimate } from "@/lib/costModel";
 import type { CityAnalysis, CityHistory, TimelineSummary } from "@/lib/types";
@@ -13,7 +13,7 @@ export function quakeFact(a: CityAnalysis): string | null {
   if (!q) return null;
   return (
     `Deprem riski (0–100 bağıl indeks, AFAD Deprem Tehlike Haritası PGA): ${n(q.depremRiski)}/100; ` +
-    `AFAD Deprem Tehlike Bölgesi: ${n(q.pgaNufus, 2)}g (yerleşim ağırlıklı), il içi en yüksek ${n(q.pgaMax, 2)}g (50 yılda %10 aşılma olasılığı); AFAD kataloğu (bilgi):  M≥4 deprem sayısı ${n(q.m4)}; M≥5 deprem sayısı ${n(q.m5)}; en büyük deprem M${n(q.maxMagnitude, 1)}`
+    `AFAD Deprem Tehlike Bölgesi: ${n(q.pgaNufus, 2)}g (yerleşim ağırlıklı), il içi en yüksek ${n(q.pgaMax, 2)}g (50 yılda %10 aşılma olasılığı); AFAD kataloğu (bilgi):  M≥4 deprem sayısı ${n(q.m4)}; M≥5 deprem sayısı ${n(q.m5)}; en büyük deprem M${n(q.maxMagnitude, 1)} (${CATALOG_CAVEAT_SHORT}; kesin değer gibi sunma)`
   );
 }
 

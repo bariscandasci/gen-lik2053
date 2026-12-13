@@ -30,7 +30,7 @@ import {
 } from "@/lib/climateEngine";
 import { estimateCosts } from "@/lib/costModel";
 import { PM25_WHO, pm25Annual } from "@/lib/pm25";
-import { QUAKE_META, pgaText, quakeFor } from "@/data/earthquake";
+import { CATALOG_CAVEAT_SHORT, QUAKE_META, pgaText, quakeFor } from "@/data/earthquake";
 import DataUnavailable from "@/components/DataUnavailable";
 import { useRemoteStatus } from "@/lib/remoteData";
 import { estimateWind } from "@/lib/wind";
@@ -181,7 +181,7 @@ function Report({ a, q, ready }: { a: CityAnalysis; q: Query; ready: boolean }) 
   const quake = quakeFor(province);
   const quakeNote = {
     text: quake
-      ? `${pgaText(quake)} · M≥4 deprem ${n(quake.m4)} · en büyük deprem M${n(quake.maxMagnitude, 1)} (AFAD ${QUAKE_META.katalogYillari[0]}–${QUAKE_META.katalogYillari[1]})`
+      ? `${pgaText(quake)} · M≥4 deprem ${n(quake.m4)} · en büyük deprem M${n(quake.maxMagnitude, 1)} (AFAD ${QUAKE_META.katalogYillari[0]}–${QUAKE_META.katalogYillari[1]}; ${CATALOG_CAVEAT_SHORT})`
       : "İl bilinmiyor; Türkiye ortancası kullanıldı",
     kind: quake ? "measured" : "estimate",
   };
