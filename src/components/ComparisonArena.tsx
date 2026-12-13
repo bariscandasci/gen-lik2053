@@ -134,7 +134,7 @@ export default function ComparisonArena({ options, ids, onIdsChange, scenario, t
     ...RISK_KEYS.map((k) => ({ label: RISK_META[k].label, values: cities.map((c) => Math.round(c.scenarios[scenario].risks[k].value)), better: "low" as const })),
     ...(quakes.every((q) => q)
       ? [
-          { label: "Deprem tehlikesi (PGA)", values: quakes.map((q) => q!.pgaBaskin), better: "low" as const, unit: " g", sub: "AFAD, baskın · 50 yılda %10" },
+          { label: "Deprem tehlikesi (PGA)", values: quakes.map((q) => q!.pgaNufus), better: "low" as const, unit: " g", sub: "AFAD, yerleşim ağırlıklı · 50 yılda %10" },
           { label: "M≥4 deprem sayısı", values: quakes.map((q) => q!.m4), better: "low" as const, sub: "AFAD kataloğu" },
           { label: "En büyük deprem", values: quakes.map((q) => q!.maxMagnitude), better: "low" as const, unit: " M", sub: "AFAD kataloğu" },
         ]

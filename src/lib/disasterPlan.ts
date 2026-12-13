@@ -82,7 +82,7 @@ export const disasterScore = (quake: number, landslide: number) => Math.max(0, M
 
 function quakeFacts(q: QuakeStats | null) {
   if (!q) return "";
-  const fay = `AFAD deprem tehlike bölgesi ${q.pgaBaskin.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} g (50 yılda %10 aşılma olasılığı)`;
+  const fay = `AFAD deprem tehlike bölgesi ${q.pgaNufus.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} g (50 yılda %10 aşılma olasılığı)`;
   return `${fay}; AFAD kataloğunda M≥4 deprem ${q.m4.toLocaleString("tr-TR")}, en büyüğü M${n1(q.maxMagnitude)}${q.maxMagnitudeYili ? ` (${q.maxMagnitudeYili})` : ""}`;
 }
 
@@ -112,7 +112,7 @@ export function chooseDisasterIdeas(quake: number, landslide: number, q: QuakeSt
     if (facts?.dense) picks.push({ id: "quake-lifelines", intensity: qb, priority: quake - 1, weight: quake * 0.7 });
     if (facts && !facts.dense) picks.push({ id: "quake-rural", intensity: qb, priority: quake - 1, weight: quake * 0.6 });
     if (facts && (facts.industrial || facts.port)) picks.push({ id: "quake-industry", intensity: qb, priority: quake - 1.5, weight: quake * 0.5 });
-    if (q && q.pgaBaskin >= ZONING_PGA_G) picks.push({ id: "quake-zoning", intensity: qb, priority: quake - 2, weight: quake * 0.5 });
+    if (q && q.pgaNufus >= ZONING_PGA_G) picks.push({ id: "quake-zoning", intensity: qb, priority: quake - 2, weight: quake * 0.5 });
     if (facts?.coastal && qb === "yuksek" && facts.seas.some((s) => s !== "Karadeniz")) picks.push({ id: "quake-tsunami", intensity: qb, priority: quake - 3, weight: quake * 0.3 });
   }
   if (sb) picks.push({ id: "slope-stability", intensity: sb, priority: landslide, weight: landslide });
@@ -180,7 +180,7 @@ function describe(id: DisasterActionId, intensity: DisasterIntensity, name: stri
       return {
         title: "Yüksek Tehlike Bölgesinde Arazi Kullanımı ve Mikrobölgeleme",
         category: "Arazi Planlama · Deprem",
-        description: `${name}: AFAD deprem tehlike bölgesi ${n1(q?.pgaBaskin ?? 0)} g (50 yılda %10 aşılma olasılığı). Yüksek ivmeli bölgede yeni yapılaşmayı sınırlama, zemin etüdü ve mikrobölgeleme ile imar planını riske göre güncelleme.`,
+        description: `${name}: AFAD deprem tehlike bölgesi ${n1(q?.pgaNufus ?? 0)} g (50 yılda %10 aşılma olasılığı). Yüksek ivmeli bölgede yeni yapılaşmayı sınırlama, zemin etüdü ve mikrobölgeleme ile imar planını riske göre güncelleme.`,
         steps: ["Yüksek PGA bölgesinde zemin etüdü zorunluluğu ve yapı yüksekliği/yoğunluğu sınırları", "Zemin sınıfına göre mikrobölgeleme haritası ve imar planı güncellemesi", "Yüksek tehlike bölgesindeki mevcut kritik tesislerin envanteri"],
         tags: [{ tag: "SKH 11", detail: "11.3 Katılımcı ve sürdürülebilir planlama" }, S_P1],
         sources: ["afad-tehlike", "dis-6306"],

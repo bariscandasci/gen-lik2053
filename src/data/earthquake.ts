@@ -5,9 +5,11 @@ import raw from "@/data/earthquakeStats.json";
  * (PGA, 50 yılda %10 aşılma olasılığı = 475 yıl) il bazlı PGA'yı, AFAD Deprem Kataloğu'ndan (591 bin kayıt) sayıları üretir.
  */
 export interface QuakeStats {
-  /** 0–100 bağıl indeks: ilin AFAD tehlike bölgesindeki baskın (%60) ve maksimum (%40) PGA'sından. */
+  /** 0–100 bağıl indeks: ilin AFAD tehlike bölgesindeki yerleşim ağırlıklı (%60) ve maksimum (%40) PGA'sından. */
   depremRiski: number;
-  /** İl alanında baskın (medyan) PGA, g. */
+  /** Yerleşim (nüfus vekili) ağırlıklı medyan PGA, g: il merkezine yakın hücreler daha ağır. Risk bundan hesaplanır. */
+  pgaNufus: number;
+  /** İl alanında baskın (medyan, ağırlıksız) PGA, g. */
   pgaBaskin: number;
   /** İl içindeki en yüksek PGA, g. */
   pgaMax: number;
@@ -25,7 +27,7 @@ export interface QuakeStats {
 }
 
 interface QuakeFile {
-  meta: { kaynak: string[]; katalogYillari: [number, number]; katalogKayit: number; ileEslesenKayit: number; pga: { periyot: number; asilmaOlasiligi: string; baskinAgirlik: number; maxAgirlik: number } };
+  meta: { kaynak: string[]; katalogYillari: [number, number]; katalogKayit: number; ileEslesenKayit: number; pga: { periyot: number; asilmaOlasiligi: string; baskinAgirlik: number; maxAgirlik: number; nufusAgirlikli?: boolean; nufusVekili?: string } };
   iller: Record<string, QuakeStats>;
 }
 

@@ -14,12 +14,15 @@
    "periyot": 475,
    "asilmaOlasiligi": "50 yılda %10",
    "baskinAgirlik": 0.6,
-   "maxAgirlik": 0.4
+   "maxAgirlik": 0.4,
+   "nufusAgirlikli": true,
+   "nufusVekili": "il merkezine Gauss uzaklık ağırlığı (σ 20 km, taban %10)"
   }
  },
  "iller": {
   "Adana": {
-   "depremRiski": 29,
+   "depremRiski": 30,
+   "pgaNufus": 0.12,
    "pgaBaskin": 0.11,
    "pgaMax": 0.17,
    "pgaOrt": 0.11,
@@ -32,7 +35,8 @@
    "enerjiIndeksi": 64
   },
   "Adıyaman": {
-   "depremRiski": 63,
+   "depremRiski": 57,
+   "pgaNufus": 0.18,
    "pgaBaskin": 0.23,
    "pgaMax": 0.42,
    "pgaOrt": 0.23,
@@ -45,7 +49,8 @@
    "enerjiIndeksi": 61
   },
   "Afyonkarahisar": {
-   "depremRiski": 39,
+   "depremRiski": 42,
+   "pgaNufus": 0.18,
    "pgaBaskin": 0.16,
    "pgaMax": 0.25,
    "pgaOrt": 0.16,
@@ -58,7 +63,8 @@
    "enerjiIndeksi": 66
   },
   "Ağrı": {
-   "depremRiski": 43,
+   "depremRiski": 39,
+   "pgaNufus": 0.13,
    "pgaBaskin": 0.16,
    "pgaMax": 0.29,
    "pgaOrt": 0.16,
@@ -71,7 +77,8 @@
    "enerjiIndeksi": 52
   },
   "Amasya": {
-   "depremRiski": 78,
+   "depremRiski": 77,
+   "pgaNufus": 0.32,
    "pgaBaskin": 0.33,
    "pgaMax": 0.46,
    "pgaOrt": 0.32,
@@ -85,6 +92,7 @@
   },
   "Ankara": {
    "depremRiski": 25,
+   "pgaNufus": 0.06,
    "pgaBaskin": 0.06,
    "pgaMax": 0.17,
    "pgaOrt": 0.07,
@@ -98,6 +106,7 @@
   },
   "Antalya": {
    "depremRiski": 37,
+   "pgaNufus": 0.13,
    "pgaBaskin": 0.13,
    "pgaMax": 0.26,
    "pgaOrt": 0.13,
@@ -111,6 +120,7 @@
   },
   "Artvin": {
    "depremRiski": 26,
+   "pgaNufus": 0.09,
    "pgaBaskin": 0.09,
    "pgaMax": 0.14,
    "pgaOrt": 0.09,
@@ -123,7 +133,8 @@
    "enerjiIndeksi": 47
   },
   "Aydın": {
-   "depremRiski": 67,
+   "depremRiski": 69,
+   "pgaNufus": 0.3,
    "pgaBaskin": 0.28,
    "pgaMax": 0.39,
    "pgaOrt": 0.28,
@@ -136,7 +147,8 @@
    "enerjiIndeksi": 53
   },
   "Balıkesir": {
-   "depremRiski": 54,
+   "depremRiski": 52,
+   "pgaNufus": 0.22,
    "pgaBaskin": 0.23,
    "pgaMax": 0.31,
    "pgaOrt": 0.23,
@@ -150,6 +162,7 @@
   },
   "Bilecik": {
    "depremRiski": 36,
+   "pgaNufus": 0.13,
    "pgaBaskin": 0.13,
    "pgaMax": 0.25,
    "pgaOrt": 0.15,
@@ -163,6 +176,7 @@
   },
   "Bingöl": {
    "depremRiski": 95,
+   "pgaNufus": 0.44,
    "pgaBaskin": 0.44,
    "pgaMax": 0.54,
    "pgaOrt": 0.42,
@@ -175,7 +189,8 @@
    "enerjiIndeksi": 70
   },
   "Bitlis": {
-   "depremRiski": 55,
+   "depremRiski": 54,
+   "pgaNufus": 0.16,
    "pgaBaskin": 0.17,
    "pgaMax": 0.42,
    "pgaOrt": 0.2,
@@ -188,7 +203,8 @@
    "enerjiIndeksi": 47
   },
   "Bolu": {
-   "depremRiski": 76,
+   "depremRiski": 83,
+   "pgaNufus": 0.36,
    "pgaBaskin": 0.3,
    "pgaMax": 0.48,
    "pgaOrt": 0.29,
@@ -201,7 +217,8 @@
    "enerjiIndeksi": 51
   },
   "Burdur": {
-   "depremRiski": 48,
+   "depremRiski": 51,
+   "pgaNufus": 0.23,
    "pgaBaskin": 0.21,
    "pgaMax": 0.28,
    "pgaOrt": 0.2,
@@ -215,6 +232,7 @@
   },
   "Bursa": {
    "depremRiski": 55,
+   "pgaNufus": 0.23,
    "pgaBaskin": 0.23,
    "pgaMax": 0.33,
    "pgaOrt": 0.23,
@@ -227,7 +245,8 @@
    "enerjiIndeksi": 52
   },
   "Çanakkale": {
-   "depremRiski": 66,
+   "depremRiski": 61,
+   "pgaNufus": 0.19,
    "pgaBaskin": 0.23,
    "pgaMax": 0.45,
    "pgaOrt": 0.24,
@@ -240,7 +259,8 @@
    "enerjiIndeksi": 74
   },
   "Çankırı": {
-   "depremRiski": 65,
+   "depremRiski": 62,
+   "pgaNufus": 0.19,
    "pgaBaskin": 0.22,
    "pgaMax": 0.46,
    "pgaOrt": 0.24,
@@ -254,6 +274,7 @@
   },
   "Çorum": {
    "depremRiski": 58,
+   "pgaNufus": 0.16,
    "pgaBaskin": 0.16,
    "pgaMax": 0.46,
    "pgaOrt": 0.2,
@@ -266,7 +287,8 @@
    "enerjiIndeksi": 56
   },
   "Denizli": {
-   "depremRiski": 55,
+   "depremRiski": 58,
+   "pgaNufus": 0.25,
    "pgaBaskin": 0.23,
    "pgaMax": 0.33,
    "pgaOrt": 0.23,
@@ -279,7 +301,8 @@
    "enerjiIndeksi": 68
   },
   "Diyarbakır": {
-   "depremRiski": 41,
+   "depremRiski": 36,
+   "pgaNufus": 0.06,
    "pgaBaskin": 0.11,
    "pgaMax": 0.35,
    "pgaOrt": 0.13,
@@ -292,7 +315,8 @@
    "enerjiIndeksi": 50
   },
   "Edirne": {
-   "depremRiski": 40,
+   "depremRiski": 37,
+   "pgaNufus": 0.07,
    "pgaBaskin": 0.1,
    "pgaMax": 0.35,
    "pgaOrt": 0.13,
@@ -305,7 +329,8 @@
    "enerjiIndeksi": 51
   },
   "Elazığ": {
-   "depremRiski": 76,
+   "depremRiski": 70,
+   "pgaNufus": 0.26,
    "pgaBaskin": 0.31,
    "pgaMax": 0.46,
    "pgaOrt": 0.3,
@@ -318,7 +343,8 @@
    "enerjiIndeksi": 79
   },
   "Erzincan": {
-   "depremRiski": 68,
+   "depremRiski": 78,
+   "pgaNufus": 0.33,
    "pgaBaskin": 0.24,
    "pgaMax": 0.46,
    "pgaOrt": 0.25,
@@ -331,7 +357,8 @@
    "enerjiIndeksi": 83
   },
   "Erzurum": {
-   "depremRiski": 61,
+   "depremRiski": 65,
+   "pgaNufus": 0.21,
    "pgaBaskin": 0.18,
    "pgaMax": 0.47,
    "pgaOrt": 0.21,
@@ -344,7 +371,8 @@
    "enerjiIndeksi": 58
   },
   "Eskişehir": {
-   "depremRiski": 29,
+   "depremRiski": 31,
+   "pgaNufus": 0.12,
    "pgaBaskin": 0.1,
    "pgaMax": 0.18,
    "pgaOrt": 0.09,
@@ -357,7 +385,8 @@
    "enerjiIndeksi": 40
   },
   "Gaziantep": {
-   "depremRiski": 41,
+   "depremRiski": 40,
+   "pgaNufus": 0.07,
    "pgaBaskin": 0.08,
    "pgaMax": 0.39,
    "pgaOrt": 0.12,
@@ -370,7 +399,8 @@
    "enerjiIndeksi": 75
   },
   "Giresun": {
-   "depremRiski": 46,
+   "depremRiski": 44,
+   "pgaNufus": 0.08,
    "pgaBaskin": 0.1,
    "pgaMax": 0.42,
    "pgaOrt": 0.14,
@@ -383,7 +413,8 @@
    "enerjiIndeksi": 31
   },
   "Gümüşhane": {
-   "depremRiski": 40,
+   "depremRiski": 39,
+   "pgaNufus": 0.09,
    "pgaBaskin": 0.1,
    "pgaMax": 0.35,
    "pgaOrt": 0.13,
@@ -397,6 +428,7 @@
   },
   "Hakkâri": {
    "depremRiski": 47,
+   "pgaNufus": 0.19,
    "pgaBaskin": 0.19,
    "pgaMax": 0.29,
    "pgaOrt": 0.2,
@@ -410,6 +442,7 @@
   },
   "Hatay": {
    "depremRiski": 64,
+   "pgaNufus": 0.25,
    "pgaBaskin": 0.25,
    "pgaMax": 0.4,
    "pgaOrt": 0.25,
@@ -422,7 +455,8 @@
    "enerjiIndeksi": 72
   },
   "Isparta": {
-   "depremRiski": 36,
+   "depremRiski": 38,
+   "pgaNufus": 0.17,
    "pgaBaskin": 0.15,
    "pgaMax": 0.22,
    "pgaOrt": 0.15,
@@ -436,6 +470,7 @@
   },
   "Mersin": {
    "depremRiski": 17,
+   "pgaNufus": 0.04,
    "pgaBaskin": 0.04,
    "pgaMax": 0.08,
    "pgaOrt": 0.04,
@@ -448,7 +483,8 @@
    "enerjiIndeksi": 45
   },
   "İstanbul": {
-   "depremRiski": 44,
+   "depremRiski": 47,
+   "pgaNufus": 0.18,
    "pgaBaskin": 0.16,
    "pgaMax": 0.31,
    "pgaOrt": 0.17,
@@ -461,7 +497,8 @@
    "enerjiIndeksi": 69
   },
   "İzmir": {
-   "depremRiski": 61,
+   "depremRiski": 64,
+   "pgaNufus": 0.28,
    "pgaBaskin": 0.26,
    "pgaMax": 0.35,
    "pgaOrt": 0.25,
@@ -475,6 +512,7 @@
   },
   "Kars": {
    "depremRiski": 34,
+   "pgaNufus": 0.1,
    "pgaBaskin": 0.1,
    "pgaMax": 0.25,
    "pgaOrt": 0.12,
@@ -487,7 +525,8 @@
    "enerjiIndeksi": 56
   },
   "Kastamonu": {
-   "depremRiski": 52,
+   "depremRiski": 56,
+   "pgaNufus": 0.16,
    "pgaBaskin": 0.13,
    "pgaMax": 0.44,
    "pgaOrt": 0.17,
@@ -500,7 +539,8 @@
    "enerjiIndeksi": 41
   },
   "Kayseri": {
-   "depremRiski": 21,
+   "depremRiski": 22,
+   "pgaNufus": 0.07,
    "pgaBaskin": 0.06,
    "pgaMax": 0.11,
    "pgaOrt": 0.06,
@@ -514,6 +554,7 @@
   },
   "Kırklareli": {
    "depremRiski": 25,
+   "pgaNufus": 0.07,
    "pgaBaskin": 0.07,
    "pgaMax": 0.16,
    "pgaOrt": 0.08,
@@ -526,7 +567,8 @@
    "enerjiIndeksi": 28
   },
   "Kırşehir": {
-   "depremRiski": 15,
+   "depremRiski": 14,
+   "pgaNufus": 0.01,
    "pgaBaskin": 0.02,
    "pgaMax": 0.08,
    "pgaOrt": 0.03,
@@ -539,7 +581,8 @@
    "enerjiIndeksi": 44
   },
   "Kocaeli": {
-   "depremRiski": 82,
+   "depremRiski": 86,
+   "pgaNufus": 0.37,
    "pgaBaskin": 0.33,
    "pgaMax": 0.5,
    "pgaOrt": 0.31,
@@ -552,7 +595,8 @@
    "enerjiIndeksi": 91
   },
   "Konya": {
-   "depremRiski": 26,
+   "depremRiski": 25,
+   "pgaNufus": 0.04,
    "pgaBaskin": 0.05,
    "pgaMax": 0.21,
    "pgaOrt": 0.05,
@@ -565,7 +609,8 @@
    "enerjiIndeksi": 56
   },
   "Kütahya": {
-   "depremRiski": 49,
+   "depremRiski": 48,
+   "pgaNufus": 0.18,
    "pgaBaskin": 0.19,
    "pgaMax": 0.32,
    "pgaOrt": 0.2,
@@ -578,7 +623,8 @@
    "enerjiIndeksi": 63
   },
   "Malatya": {
-   "depremRiski": 61,
+   "depremRiski": 63,
+   "pgaNufus": 0.21,
    "pgaBaskin": 0.19,
    "pgaMax": 0.45,
    "pgaOrt": 0.2,
@@ -591,7 +637,8 @@
    "enerjiIndeksi": 72
   },
   "Manisa": {
-   "depremRiski": 59,
+   "depremRiski": 60,
+   "pgaNufus": 0.26,
    "pgaBaskin": 0.25,
    "pgaMax": 0.34,
    "pgaOrt": 0.24,
@@ -604,7 +651,8 @@
    "enerjiIndeksi": 61
   },
   "Kahramanmaraş": {
-   "depremRiski": 49,
+   "depremRiski": 52,
+   "pgaNufus": 0.19,
    "pgaBaskin": 0.17,
    "pgaMax": 0.35,
    "pgaOrt": 0.18,
@@ -618,6 +666,7 @@
   },
   "Mardin": {
    "depremRiski": 12,
+   "pgaNufus": 0.01,
    "pgaBaskin": 0.01,
    "pgaMax": 0.05,
    "pgaOrt": 0.01,
@@ -630,7 +679,8 @@
    "enerjiIndeksi": 48
   },
   "Muğla": {
-   "depremRiski": 59,
+   "depremRiski": 56,
+   "pgaNufus": 0.23,
    "pgaBaskin": 0.25,
    "pgaMax": 0.34,
    "pgaOrt": 0.24,
@@ -643,7 +693,8 @@
    "enerjiIndeksi": 80
   },
   "Muş": {
-   "depremRiski": 88,
+   "depremRiski": 75,
+   "pgaNufus": 0.25,
    "pgaBaskin": 0.37,
    "pgaMax": 0.54,
    "pgaOrt": 0.36,
@@ -657,6 +708,7 @@
   },
   "Nevşehir": {
    "depremRiski": 12,
+   "pgaNufus": 0.01,
    "pgaBaskin": 0.01,
    "pgaMax": 0.04,
    "pgaOrt": 0.01,
@@ -670,6 +722,7 @@
   },
   "Niğde": {
    "depremRiski": 18,
+   "pgaNufus": 0.04,
    "pgaBaskin": 0.04,
    "pgaMax": 0.1,
    "pgaOrt": 0.05,
@@ -682,7 +735,8 @@
    "enerjiIndeksi": 45
   },
   "Ordu": {
-   "depremRiski": 44,
+   "depremRiski": 39,
+   "pgaNufus": 0.08,
    "pgaBaskin": 0.12,
    "pgaMax": 0.37,
    "pgaOrt": 0.14,
@@ -695,7 +749,8 @@
    "enerjiIndeksi": 29
   },
   "Rize": {
-   "depremRiski": 31,
+   "depremRiski": 29,
+   "pgaNufus": 0.11,
    "pgaBaskin": 0.13,
    "pgaMax": 0.16,
    "pgaOrt": 0.12,
@@ -708,7 +763,8 @@
    "enerjiIndeksi": 37
   },
   "Sakarya": {
-   "depremRiski": 79,
+   "depremRiski": 84,
+   "pgaNufus": 0.35,
    "pgaBaskin": 0.31,
    "pgaMax": 0.5,
    "pgaOrt": 0.32,
@@ -721,7 +777,8 @@
    "enerjiIndeksi": 54
   },
   "Samsun": {
-   "depremRiski": 56,
+   "depremRiski": 55,
+   "pgaNufus": 0.13,
    "pgaBaskin": 0.14,
    "pgaMax": 0.47,
    "pgaOrt": 0.21,
@@ -734,7 +791,8 @@
    "enerjiIndeksi": 44
   },
   "Siirt": {
-   "depremRiski": 39,
+   "depremRiski": 37,
+   "pgaNufus": 0.14,
    "pgaBaskin": 0.16,
    "pgaMax": 0.25,
    "pgaOrt": 0.16,
@@ -747,7 +805,8 @@
    "enerjiIndeksi": 43
   },
   "Sinop": {
-   "depremRiski": 35,
+   "depremRiski": 33,
+   "pgaNufus": 0.05,
    "pgaBaskin": 0.07,
    "pgaMax": 0.31,
    "pgaOrt": 0.1,
@@ -760,7 +819,8 @@
    "enerjiIndeksi": 37
   },
   "Sivas": {
-   "depremRiski": 49,
+   "depremRiski": 48,
+   "pgaNufus": 0.08,
    "pgaBaskin": 0.09,
    "pgaMax": 0.47,
    "pgaOrt": 0.13,
@@ -773,7 +833,8 @@
    "enerjiIndeksi": 54
   },
   "Tekirdağ": {
-   "depremRiski": 62,
+   "depremRiski": 65,
+   "pgaNufus": 0.22,
    "pgaBaskin": 0.19,
    "pgaMax": 0.46,
    "pgaOrt": 0.23,
@@ -786,7 +847,8 @@
    "enerjiIndeksi": 52
   },
   "Tokat": {
-   "depremRiski": 80,
+   "depremRiski": 70,
+   "pgaNufus": 0.22,
    "pgaBaskin": 0.3,
    "pgaMax": 0.52,
    "pgaOrt": 0.29,
@@ -800,6 +862,7 @@
   },
   "Trabzon": {
    "depremRiski": 24,
+   "pgaNufus": 0.09,
    "pgaBaskin": 0.09,
    "pgaMax": 0.11,
    "pgaOrt": 0.09,
@@ -812,7 +875,8 @@
    "enerjiIndeksi": 31
   },
   "Tunceli": {
-   "depremRiski": 67,
+   "depremRiski": 66,
+   "pgaNufus": 0.21,
    "pgaBaskin": 0.22,
    "pgaMax": 0.48,
    "pgaOrt": 0.23,
@@ -826,6 +890,7 @@
   },
   "Şanlıurfa": {
    "depremRiski": 18,
+   "pgaNufus": 0.02,
    "pgaBaskin": 0.02,
    "pgaMax": 0.13,
    "pgaOrt": 0.03,
@@ -839,6 +904,7 @@
   },
   "Uşak": {
    "depremRiski": 44,
+   "pgaNufus": 0.16,
    "pgaBaskin": 0.16,
    "pgaMax": 0.3,
    "pgaOrt": 0.18,
@@ -852,6 +918,7 @@
   },
   "Van": {
    "depremRiski": 39,
+   "pgaNufus": 0.16,
    "pgaBaskin": 0.16,
    "pgaMax": 0.25,
    "pgaOrt": 0.17,
@@ -865,6 +932,7 @@
   },
   "Yozgat": {
    "depremRiski": 20,
+   "pgaNufus": 0.04,
    "pgaBaskin": 0.05,
    "pgaMax": 0.12,
    "pgaOrt": 0.05,
@@ -877,7 +945,8 @@
    "enerjiIndeksi": 35
   },
   "Zonguldak": {
-   "depremRiski": 32,
+   "depremRiski": 31,
+   "pgaNufus": 0.11,
    "pgaBaskin": 0.12,
    "pgaMax": 0.19,
    "pgaOrt": 0.13,
@@ -891,6 +960,7 @@
   },
   "Aksaray": {
    "depremRiski": 14,
+   "pgaNufus": 0.03,
    "pgaBaskin": 0.03,
    "pgaMax": 0.05,
    "pgaOrt": 0.02,
@@ -904,6 +974,7 @@
   },
   "Bayburt": {
    "depremRiski": 30,
+   "pgaNufus": 0.12,
    "pgaBaskin": 0.12,
    "pgaMax": 0.16,
    "pgaOrt": 0.11,
@@ -917,6 +988,7 @@
   },
   "Karaman": {
    "depremRiski": 12,
+   "pgaNufus": 0.01,
    "pgaBaskin": 0.01,
    "pgaMax": 0.05,
    "pgaOrt": 0.02,
@@ -930,6 +1002,7 @@
   },
   "Kırıkkale": {
    "depremRiski": 23,
+   "pgaNufus": 0.09,
    "pgaBaskin": 0.09,
    "pgaMax": 0.1,
    "pgaOrt": 0.08,
@@ -942,7 +1015,8 @@
    "enerjiIndeksi": 38
   },
   "Batman": {
-   "depremRiski": 29,
+   "depremRiski": 28,
+   "pgaNufus": 0.04,
    "pgaBaskin": 0.05,
    "pgaMax": 0.26,
    "pgaOrt": 0.1,
@@ -955,7 +1029,8 @@
    "enerjiIndeksi": 30
   },
   "Şırnak": {
-   "depremRiski": 40,
+   "depremRiski": 41,
+   "pgaNufus": 0.18,
    "pgaBaskin": 0.17,
    "pgaMax": 0.24,
    "pgaOrt": 0.15,
@@ -969,6 +1044,7 @@
   },
   "Bartın": {
    "depremRiski": 27,
+   "pgaNufus": 0.11,
    "pgaBaskin": 0.11,
    "pgaMax": 0.13,
    "pgaOrt": 0.11,
@@ -982,6 +1058,7 @@
   },
   "Ardahan": {
    "depremRiski": 36,
+   "pgaNufus": 0.14,
    "pgaBaskin": 0.14,
    "pgaMax": 0.22,
    "pgaOrt": 0.14,
@@ -995,6 +1072,7 @@
   },
   "Iğdır": {
    "depremRiski": 32,
+   "pgaNufus": 0.13,
    "pgaBaskin": 0.13,
    "pgaMax": 0.18,
    "pgaOrt": 0.13,
@@ -1007,7 +1085,8 @@
    "enerjiIndeksi": 46
   },
   "Yalova": {
-   "depremRiski": 80,
+   "depremRiski": 84,
+   "pgaNufus": 0.39,
    "pgaBaskin": 0.36,
    "pgaMax": 0.44,
    "pgaOrt": 0.35,
@@ -1020,7 +1099,8 @@
    "enerjiIndeksi": 53
   },
   "Karabük": {
-   "depremRiski": 61,
+   "depremRiski": 62,
+   "pgaNufus": 0.19,
    "pgaBaskin": 0.18,
    "pgaMax": 0.47,
    "pgaOrt": 0.22,
@@ -1034,6 +1114,7 @@
   },
   "Kilis": {
    "depremRiski": 33,
+   "pgaNufus": 0.11,
    "pgaBaskin": 0.11,
    "pgaMax": 0.23,
    "pgaOrt": 0.12,
@@ -1047,6 +1128,7 @@
   },
   "Osmaniye": {
    "depremRiski": 47,
+   "pgaNufus": 0.18,
    "pgaBaskin": 0.18,
    "pgaMax": 0.31,
    "pgaOrt": 0.19,
@@ -1059,7 +1141,8 @@
    "enerjiIndeksi": 59
   },
   "Düzce": {
-   "depremRiski": 77,
+   "depremRiski": 82,
+   "pgaNufus": 0.35,
    "pgaBaskin": 0.31,
    "pgaMax": 0.47,
    "pgaOrt": 0.32,

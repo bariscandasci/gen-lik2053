@@ -12,7 +12,7 @@
  *   node scripts/process-earthquake-data.mjs [afad.csv] [çıktı.json]
  *   Varsayılan CSV: data/afad_depremler.csv (591 bin satır, depoya eklenmez; bkz. .gitignore)
  *
- * Deprem Riski (0–100): ilin AFAD tehlike bölgesindeki baskın (medyan) ve maksimum PGA değerinden, bkz. scripts/lib/eq-pga.mjs.
+ * Deprem Riski (0–100): ilin AFAD tehlike bölgesindeki yerleşim ağırlıklı (nüfus vekili) medyan ve maksimum PGA değerinden, bkz. scripts/lib/eq-pga.mjs.
  *   Katalog sayıları (M≥4, M≥5, M≥6, en büyük deprem) bilgi amaçlıdır; skora girmez.
  *   --pga-only: ham CSV olmadan, katalog sayıları mevcut earthquakeStats.json'dan alınır.
  */
@@ -198,7 +198,8 @@ for (const p of provinces) {
   const s = stats.get(p.key);
   const g = pga[p.name];
   iller[p.name] = {
-    depremRiski: riskFromPga(g.pgaBaskin, g.pgaMax),
+    depremRiski: riskFromPga(g.pgaNufus, g.pgaMax),
+    pgaNufus: g.pgaNufus,
     pgaBaskin: g.pgaBaskin,
     pgaMax: g.pgaMax,
     pgaOrt: g.pgaOrt,
@@ -220,7 +221,7 @@ const out = {
     katalogYillari: [yearMin, yearMax],
     katalogKayit: rows,
     ileEslesenKayit: matched,
-    pga: { periyot: 475, asilmaOlasiligi: "50 yılda %10", baskinAgirlik: 0.6, maxAgirlik: 0.4 },
+    pga: { periyot: 475, asilmaOlasiligi: "50 yılda %10", baskinAgirlik: 0.6, maxAgirlik: 0.4, nufusAgirlikli: true, nufusVekili: "il merkezine Gauss uzaklık ağırlığı (σ 20 km, taban %10)" },
   },
   iller,
 };

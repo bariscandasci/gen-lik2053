@@ -16,7 +16,7 @@ describe("deprem verisi (AFAD tehlike haritası PGA + katalog)", () => {
       expect(q.pgaBaskin).toBeGreaterThanOrEqual(0);
       expect(q.pgaMax).toBeGreaterThanOrEqual(q.pgaBaskin);
       expect(q.pgaMax).toBeLessThanOrEqual(0.6);
-      expect(q.depremRiski).toBe(riskFromPga(q.pgaBaskin, q.pgaMax));
+      expect(q.depremRiski).toBe(riskFromPga(q.pgaNufus, q.pgaMax));
       expect(q.m4).toBeGreaterThanOrEqual(q.m5);
       expect(q.toplam).toBeGreaterThanOrEqual(q.m4);
     }

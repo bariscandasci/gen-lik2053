@@ -515,7 +515,7 @@ export function airRisk(ref: CityReference, m: ScenarioModifiers): RiskBreakdown
 export function quakeRisk(ref: CityReference): RiskBreakdown {
   const q = quakeFor(ref.air?.province ?? null);
   if (!q) return { baseline: QUAKE_MEDIAN_RISK, live: QUAKE_MEDIAN_RISK, value: QUAKE_MEDIAN_RISK };
-  return { baseline: riskFromPga(q.pgaBaskin, q.pgaBaskin), live: riskFromPga(q.pgaMax, q.pgaMax), value: q.depremRiski };
+  return { baseline: riskFromPga(q.pgaNufus, q.pgaNufus), live: riskFromPga(q.pgaMax, q.pgaMax), value: q.depremRiski };
 }
 
 function computeRisks(ref: CityReference, ind: ClimateIndicators, m: ScenarioModifiers): Record<RiskKey, RiskBreakdown> {

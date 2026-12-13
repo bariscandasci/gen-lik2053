@@ -498,7 +498,7 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
       const q = quakeFor(province);
       const v = hazardRef.current && grid ? pgaAt(grid, lon, lat) : null;
       const pt = v == null ? "" : `<div class="opacity-80">Bu nokta: ${escapeHtml(fmtG(v))} g · ${escapeHtml(hazardClass(v))}</div>`;
-      const il = q ? `<div class="opacity-80">AFAD Deprem Tehlike Bölgesi: ${escapeHtml(fmtG(q.pgaBaskin))} g (il içi maks. ${escapeHtml(fmtG(q.pgaMax))} g)</div>` : "";
+      const il = q ? `<div class="opacity-80">AFAD Deprem Tehlike Bölgesi: ${escapeHtml(fmtG(q.pgaNufus))} g (il içi maks. ${escapeHtml(fmtG(q.pgaMax))} g)</div>` : "";
       return `${il}${pt}<div class="opacity-60" style="font-size:10px">50 yılda %10 aşılma olasılığı · AFAD</div>`;
     };
     const onMove = (e: MapLayerMouseEvent) => {
