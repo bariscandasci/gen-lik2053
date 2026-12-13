@@ -7,11 +7,9 @@ import { estimateCosts, workBreakdown } from "@/lib/costModel";
 import type { CostLine, WorkLine } from "@/lib/costModel";
 import { downloadPlanJson } from "@/lib/planExport";
 import { PRESET_BY_ID } from "@/data/presetCities";
-import CarbonCard from "@/components/CarbonCard";
-import { profileFor } from "@/lib/planProfile";
 import { LongTermCostCard, PlanChecksCard, SustainabilityRow, WaterLine } from "@/components/SustainabilityParts";
 import { planChecks } from "@/lib/planChecks";
-import { ACTION_CARBON_SOURCES, actionCarbon, parsePopulation } from "@/data/carbon";
+import { ACTION_CARBON_SOURCES, actionCarbon } from "@/data/carbon";
 import { SOURCE_BY_ID } from "@/data/sources";
 import { ActionAsk, BilgeBadge, BilgeStatusLine, useBilgeStrategy } from "@/components/BilgeUi";
 import type { ActionAskContext } from "@/lib/bilgePrompt";
@@ -235,26 +233,7 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
   const applied = time.year > 2026 && time.path === "resilient";
   const preset = PRESET_BY_ID[analysis.id];
   const plan = analysis.plan;
-  const carbonPeople = (() => {
-    const preset = analysis.isPreset ? parsePopulation(PRESET_BY_ID[analysis.id]?.population) : null;
-    if (preset) return { people: preset, basis: "şehir nüfusu" };
-    const prov = analysis.reference.air?.province ?? null;
-    const prof = profileFor(prov);
-    if (prof) return { people: prof.population, basis: `${prov} ili nüfusu` };
-    return { people: null as number | null, basis: "" };
-  })();
   const checks = useMemo(() => planChecks(analysis, costs), [analysis, costs]);
-  const planCarbon = useMemo(() => {
-    let lowT = 0;
-    let highT = 0;
-    for (const a of analysis.plan.actions) {
-      const bill = workBreakdown(a.id, a.amountM, analysis.costIndex, a.intensity);
-      const c = actionCarbon(bill?.lines ?? []);
-      lowT += c.lowT;
-      highT += c.highT;
-    }
-    return { lowT, highT };
-  }, [analysis]);
   const perAnalysis = greenAISavings(1);
   const crisis = analysis.scenarios["2053-crisis"].score;
   const resilient = analysis.scenarios["2053-resilient"].score;
@@ -315,8 +294,6 @@ export default function DefensePlanCard({ analysis, history, offline, scenario, 
       </ol>
 
       <PlanChecksCard checks={checks} />
-
-      <CarbonCard cityId={analysis.isPreset ? analysis.id : undefined} cityName={analysis.name} people={carbonPeople.people} peopleBasis={carbonPeople.basis} province={analysis.reference.air?.province ?? null} planLowT={planCarbon.lowT} planHighT={planCarbon.highT} />
 
       <LongTermCostCard costs={costs} />
 

@@ -4,12 +4,13 @@ import DataUnavailable from "@/components/DataUnavailable";
 import { useRemoteStatus } from "@/lib/remoteData";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, ChevronDown, Crosshair, Download, FileText, Globe2, Landmark, Check, Layers, Loader2, Maximize2, MousePointerClick, RefreshCw, Satellite, Share2, ShieldCheck, Target, Wallet, Wifi, WifiOff, type LucideIcon } from "lucide-react";
+import { Activity, ChevronDown, Cloud, Crosshair, Download, FileText, Globe2, Landmark, Check, Layers, Loader2, Maximize2, MousePointerClick, RefreshCw, Satellite, Share2, ShieldCheck, Target, Wallet, Wifi, WifiOff, type LucideIcon } from "lucide-react";
 import Header, { SECTIONS, type Section } from "@/components/Header";
 import BilgeDrawer from "@/components/BilgeDrawer";
 import MapSummaryCard from "@/components/MapSummaryCard";
 import ResilienceScorePanel from "@/components/ResilienceScorePanel";
 import DefensePlanCard from "@/components/DefensePlanCard";
+import { CarbonSection } from "@/components/CarbonCard";
 import DisasterPlanCard from "@/components/DisasterPlanCard";
 import ComparisonArena from "@/components/ComparisonArena";
 import TimeMachine from "@/components/TimeMachine";
@@ -67,8 +68,8 @@ const DefenseMap = dynamic(() => import("@/components/DefenseMap"), {
 
 const CUSTOM_ID = "custom";
 
-type PlanKey = "plan" | "disaster" | "budget" | "cost";
-const PLAN_KEYS: PlanKey[] = ["plan", "disaster", "budget", "cost"];
+type PlanKey = "plan" | "carbon" | "disaster" | "budget" | "cost";
+const PLAN_KEYS: PlanKey[] = ["plan", "carbon", "disaster", "budget", "cost"];
 
 const MISSION_CARDS = [
   {
@@ -386,7 +387,7 @@ function CommandCenter() {
   );
 
   /* ---------- Paylaşılabilir URL ---------- */
-  // Açılışta: ?section=climate|plans|compare · ?city= | ?pt=lat,lon&label= · cmp=id,id[,id] · year · path · budget · view=focus · sat=1 · prov=0 · layer=heat|flood|drought|wind|air|landslide|pm25 · py=2013–2026 · pm=1–12 · pp=il · tab=plan|budget|cost|none
+  // Açılışta: ?section=climate|plans|compare · ?city= | ?pt=lat,lon&label= · cmp=id,id[,id] · year · path · budget · view=focus · sat=1 · prov=0 · layer=heat|flood|drought|wind|air|landslide|pm25 · py=2013–2026 · pm=1–12 · pp=il · tab=plan|carbon|disaster|budget|cost|none
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const y = Number(q.get("year"));
@@ -535,6 +536,13 @@ function CommandCenter() {
       hint: "Önceliklendirilmiş eylemler, SKH 11/13 uyumu, uygulama yol haritası",
       Icon: ShieldCheck,
       body: <DefensePlanCard analysis={selected} history={history} offline={demoMode} scenario={scenario} time={time} onActivatePlan={() => handleScenario("2053-resilient")} />,
+    },
+    {
+      key: "carbon",
+      label: "Karbon Ayak İzi",
+      hint: "Türkiye sera gazı serisi, şehrin tahmini payı ve planın gömülü karbonu",
+      Icon: Cloud,
+      body: <CarbonSection analysis={selected} />,
     },
     {
       key: "disaster",
@@ -810,7 +818,7 @@ function CommandCenter() {
         </section>
       </div>
 
-      {/* Sekme 2 · İklim Analizi & Tarihsel Simülasyon */}
+      {/* Sekme 2 · İklim ve Afet Analizi */}
       {section === "climate" && (
         <div id="section-climate" role="tabpanel" aria-labelledby="section-tab-climate" className="flex flex-col gap-4">
           <div className="grid gap-4 lg:grid-cols-5">

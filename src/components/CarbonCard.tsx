@@ -3,16 +3,20 @@
 import { Cloud } from "lucide-react";
 import { useMemo } from "react";
 import { CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { carbonPriorities, CARBON_PRIORITY_SOURCES } from "@/lib/carbonPriorities";
-import { CARBON_END_YEAR, CITY_CARBON_INTENSITY, NATIONAL_CARBON_INTENSITY, TR_GHG, carbonSeries, cityEmissionsMt, trendSlope } from "@/data/carbon";
+import { actionCarbon, carbonSeries, cityEmissionsMt, parsePopulation, trendSlope, CARBON_END_YEAR, CITY_CARBON_INTENSITY, NATIONAL_CARBON_INTENSITY, TR_GHG } from "@/data/carbon";
+import { PRESET_BY_ID } from "@/data/presetCities";
 import { SOURCE_BY_ID } from "@/data/sources";
 import type { SourceId } from "@/data/sources";
+import { carbonPriorities, CARBON_PRIORITY_SOURCES } from "@/lib/carbonPriorities";
+import { workBreakdown } from "@/lib/costModel";
+import { profileFor } from "@/lib/planProfile";
 import { useChartColors } from "@/lib/theme";
+import type { CityAnalysis } from "@/lib/types";
 
 const f = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: 0 });
 
 /** Türkiye sera gazı emisyonu: 1990–2024 gözlem (TÜİK) ve 2053'e iki şematik çizgi. */
-export default function CarbonCard({ cityId, cityName, people, peopleBasis, province, planLowT, planHighT }: { cityId?: string; cityName: string; peopleBasis?: string; province?: string | null; people: number | null; planLowT: number; planHighT: number }) {
+export default function CarbonCard({ cityId, cityName, people, peopleBasis, province, planLowT, planHighT, className = "mt-3" }: { cityId?: string; cityName: string; peopleBasis?: string; province?: string | null; people: number | null; planLowT: number; planHighT: number; className?: string }) {
   const cc = useChartColors();
   const rows = useMemo(() => carbonSeries(), []);
   const slope = trendSlope();
@@ -28,7 +32,7 @@ export default function CarbonCard({ cityId, cityName, people, peopleBasis, prov
   const tt = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: v < 10 ? 1 : 0 });
 
   return (
-    <section className="mt-3 rounded-xl border border-slate-700/60 bg-slate-900/50 p-3" aria-label="Türkiye karbon ayak izi">
+    <section className={`${className} rounded-xl border border-slate-700/60 bg-slate-900/50 p-3`} aria-label="Türkiye karbon ayak izi">
       <h3 className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-sky-200">
         <Cloud className="h-3.5 w-3.5" /> Karbon ayak izi · Türkiye (1990–{last.year} gözlem, 2053 senaryo)
       </h3>
@@ -151,5 +155,40 @@ export default function CarbonCard({ cityId, cityName, people, peopleBasis, prov
         </li>
       </ul>
     </section>
+  );
+}
+
+/** Savunma planından ayrı duran karbon ayak izi bölümü. */
+export function CarbonSection({ analysis }: { analysis: CityAnalysis }) {
+  const carbonPeople = useMemo(() => {
+    const preset = analysis.isPreset ? parsePopulation(PRESET_BY_ID[analysis.id]?.population) : null;
+    if (preset) return { people: preset, basis: "şehir nüfusu" };
+    const prov = analysis.reference.air?.province ?? null;
+    const prof = profileFor(prov);
+    if (prof) return { people: prof.population, basis: `${prov} ili nüfusu` };
+    return { people: null as number | null, basis: "" };
+  }, [analysis]);
+  const planCarbon = useMemo(() => {
+    let lowT = 0;
+    let highT = 0;
+    for (const a of analysis.plan.actions) {
+      const bill = workBreakdown(a.id, a.amountM, analysis.costIndex, a.intensity);
+      const c = actionCarbon(bill?.lines ?? []);
+      lowT += c.lowT;
+      highT += c.highT;
+    }
+    return { lowT, highT };
+  }, [analysis]);
+  return (
+    <CarbonCard
+      className="mt-0"
+      cityId={analysis.isPreset ? analysis.id : undefined}
+      cityName={analysis.name}
+      people={carbonPeople.people}
+      peopleBasis={carbonPeople.basis}
+      province={analysis.reference.air?.province ?? null}
+      planLowT={planCarbon.lowT}
+      planHighT={planCarbon.highT}
+    />
   );
 }

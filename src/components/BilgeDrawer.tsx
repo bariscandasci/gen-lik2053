@@ -10,7 +10,7 @@ export type BilgeContext = "map" | "climate" | "plans" | "compare";
 
 const CONTEXT_LABEL: Record<BilgeContext, string> = {
   map: "Harita",
-  climate: "İklim Analizi",
+  climate: "İklim ve Afet Analizi",
   plans: "Savunma Planları",
   compare: "Karşılaştırma",
 };

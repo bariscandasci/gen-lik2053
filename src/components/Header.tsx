@@ -14,7 +14,7 @@ export type Section = "map" | "climate" | "plans" | "compare";
 
 export const SECTIONS: { key: Section; label: string; short: string; Icon: LucideIcon }[] = [
   { key: "map", label: "Harita", short: "Harita", Icon: MapIcon },
-  { key: "climate", label: "İklim Analizi", short: "Analiz", Icon: LineChart },
+  { key: "climate", label: "İklim ve Afet Analizi", short: "İklim", Icon: LineChart },
   { key: "plans", label: "Savunma Planları", short: "Planlar", Icon: ShieldCheck },
   { key: "compare", label: "Karşılaştırma", short: "Karşılaştır", Icon: Swords },
 ];

@@ -26,7 +26,7 @@ test.describe("sekmeler ve durum", () => {
     await expect(tab(page, "Harita")).toHaveAttribute("aria-selected", "true");
 
     for (const [name, key] of [
-      ["İklim Analizi", "climate"],
+      ["İklim ve Afet Analizi", "climate"],
       ["Savunma Planları", "plans"],
       ["Karşılaştırma", "compare"],
     ] as const) {

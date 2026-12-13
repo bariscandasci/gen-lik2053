@@ -6,7 +6,7 @@
 ![SurHattı 2053 · Odak modu: 81 il, gerçek PM2.5 ölçümleriyle boyalı](docs/screenshot.png)
 
 <p align="center">
-  <img src="docs/screenshot-analiz.png" alt="İklim Analizi sekmesi: XAI skor motoru ve PM2.5 paneli" width="49%">
+  <img src="docs/screenshot-analiz.png" alt="İklim ve Afet Analizi sekmesi: XAI skor motoru ve PM2.5 paneli" width="49%">
   <img src="docs/screenshot-rapor.png" alt="PDF rapor sayfası (A4)" width="31%">
 </p>
 
@@ -117,13 +117,13 @@ Harita **MapLibre GL JS** ile çizilir; kendi `style` objesini (`DefenseMap.tsx`
 
 ### Sekmeli arayüz
 
-Üst çubukta (sabit) solda logo ve aktif il/skor, ortada dört sekme, sağda il/ilçe araması, Yeşil YZ rozeti, **Bilge AI** düğmesi ve tema anahtarı bulunur. Dar ekranlarda sekmeler alt gezinti çubuğuna dönüşür. Zaman Makinesi tüm sekmelerde ortak (kompakt) şerittir; *İklim Analizi*'nde tam hâliyle görünür.
+Üst çubukta (sabit) solda logo ve aktif il/skor, ortada dört sekme, sağda il/ilçe araması, Yeşil YZ rozeti, **Bilge AI** düğmesi ve tema anahtarı bulunur. Dar ekranlarda sekmeler alt gezinti çubuğuna dönüşür. Zaman Makinesi tüm sekmelerde ortak (kompakt) şerittir; *İklim ve Afet Analizi*'nde tam hâliyle görünür.
 
 | Sekme | İçerik |
 | --- | --- |
 | **Harita** | Türkiye haritası, katman seçici, şehir hapları, Odak modu; üstte daraltılabilir özet kart (skor + en kritik 4 risk). Harita sekme değişince kapatılmaz, yalnızca gizlenir: kamera, katman ve uydu durumu korunur |
-| **İklim Analizi** | XAI skor motoru (5 risk), PM2.5 paneli, 600 yıllık eğri ve tarihsel olaylar |
-| **Savunma Planları** | SKH 11 / SKH 13 / Yeşil YZ kartları; akordeon: *İklim Savunma Planı*, *Proje Bütçesi* (bütçe + mikro bölgeler), *Maliyet ve Fayda*; proje teklif özeti |
+| **İklim ve Afet Analizi** | XAI skor motoru, PM2.5 paneli, 600 yıllık eğri ve tarihsel olaylar |
+| **Savunma Planları** | SKH 11 / SKH 13 / Yeşil YZ kartları; akordeon: *İklim Savunma Planı*, *Karbon Ayak İzi*, *Proje Bütçesi* (bütçe + mikro bölgeler), *Maliyet ve Fayda*; proje teklif özeti |
 | **Karşılaştırma** | 2–3 şehir: radar, 2026 → 2053 projeksiyonu ve yan yana tablo (skor, 5 risk, 2053 önlem yok / plan, plan kazancı) |
 
 **Bilge AI** sağdan açılan çekmecedir (`BilgeDrawer.tsx`); her sekmede açılıp kapanır (`Esc`), seçili şehir, yıl, yol ve sekmeyi bağlam olarak gösterir ve sekmeye göre hızlı sorular önerir. Bilge istemi ve motor mantığı değişmedi.
