@@ -139,6 +139,68 @@ export const SUSTAINABILITY: Record<string, Sustainability> = {
 };
 SUSTAINABILITY["golden-horn-chain"] = SUSTAINABILITY["port-shield"];
 
+const NO_WATER = T("notr", "su etkisi yok", "Doğrudan su etkisi beklenmez.");
+const LOW_E = T("notr", "enerji etkisi küçük", "Doğrudan enerji tüketimi küçüktür.");
+/** Afet planı eylemleri: ekip değerlendirmesi. Betonarme/çelik işleri gömülü karbon üretir; hesaplanmadı. */
+SUSTAINABILITY["quake-retrofit"] = {
+  water: NO_WATER,
+  energy: T("iyi", "yalıtımla birlikte iyi", "Güçlendirme sırasında yalıtım yapılırsa ısıtma-soğutma enerjisi düşer; yapılmazsa fırsat kaçar."),
+  carbon: T("dikkat", "gömülü karbon", "Yıkıp yeniden yapma ve güçlendirme beton ve çelik kullanır; gömülü karbon hesaplanmadı. Güçlendirme, yıkıp yapmaktan genelde daha az malzeme kullanır."),
+  sideEffect: "Can ve mal kaybını azaltır. Kentsel dönüşümde kiracı/mülk sahibi mağduriyeti ve enkaz atığı yönetilmelidir.",
+  thirsty: false,
+  waterSaver: false,
+};
+SUSTAINABILITY["quake-lifelines"] = {
+  water: T("iyi", "su kaybını azaltır", "Otomatik kesme vanası ve esnek bağlantı, deprem sonrası boru patlaklarından su kaybını sınırlar."),
+  energy: T("dikkat", "yedek jeneratör", "Yedek jeneratör akaryakıt kullanabilir; güneş+batarya seçeneği değerlendirilmelidir."),
+  carbon: T("notr", "etkisi küçük", "Küçük ölçekli altyapı; karbon etkisi küçüktür, hesaplanmadı."),
+  sideEffect: "Acil toplanma alanları yeşil alan ve mahalle parkı olarak da kullanılabilir (çok amaçlı).",
+  thirsty: false,
+  waterSaver: true,
+};
+SUSTAINABILITY["quake-rural"] = {
+  water: NO_WATER,
+  energy: LOW_E,
+  carbon: T("notr", "etkisi küçük", "Küçük ölçekli güçlendirme; yerel malzeme tercih edilirse gömülü karbon düşer."),
+  sideEffect: "Köy yapı stokunu ve yerel ustaların kapasitesini artırır; kırsaldan göçü yavaşlatabilir.",
+  thirsty: false,
+  waterSaver: false,
+};
+SUSTAINABILITY["quake-industry"] = {
+  water: NO_WATER,
+  energy: LOW_E,
+  carbon: T("iyi", "kaçak salımı önler", "Gaz ve kimyasal hatların hasarında sızıntı ve yangın salımını önler; hesaplanmadı."),
+  sideEffect: "Deprem sonrası yangın, sızıntı ve çevre kirliliğini azaltır; tesis yönetimiyle ortak plan gerektirir.",
+  thirsty: false,
+  waterSaver: false,
+};
+SUSTAINABILITY["quake-zoning"] = {
+  water: NO_WATER,
+  energy: LOW_E,
+  carbon: T("iyi", "karbonu azaltabilir", "Riskli zeminden uzak yapılaşma, ileride yıkım ve yeniden yapım karbonunu azaltır; hesaplanmadı."),
+  sideEffect: "Fay ve zemin riski olan alanlar yeşil alan veya tarım olarak korunabilir. Arazi kullanımı ve mülkiyet gerektirir.",
+  thirsty: false,
+  waterSaver: false,
+};
+SUSTAINABILITY["quake-tsunami"] = {
+  water: NO_WATER,
+  energy: LOW_E,
+  carbon: T("notr", "etkisi küçük", "Küçük ölçekli işaret ve siren altyapısı."),
+  sideEffect: "Kıyı turizmi için de güvenlik katkısı sağlar. Yanlış alarm yorgunluğu yönetilmelidir.",
+  thirsty: false,
+  waterSaver: false,
+};
+SUSTAINABILITY["slope-stability"] = SUSTAINABILITY["slope-guard"];
+SUSTAINABILITY["disaster-readiness"] = {
+  water: NO_WATER,
+  energy: T("dikkat", "sensör ve iletim enerjisi", "Sensör ve iletim ağı sürekli çalışır; tüketim düşüktür."),
+  carbon: T("notr", "etkisi küçük", "Az ekipman; karbon etkisi küçüktür."),
+  sideEffect: "Can kaybını azaltır. Yanlış alarm yorgunluğu, tatbikat sürekliliği ve sensör bakımı yönetilmelidir.",
+  thirsty: false,
+  waterSaver: false,
+};
+
+
 /** Ağaç sulama aralığı (m³/ağaç/yıl, ilk ~3 yıl): düşük = PSU/UMN (2 inç çaplı ağaç, 2–3 galon, haftalık, ~30 hafta); yüksek = Boston (haftada ~20 galon). */
 export const TREE_WATER_M3_PER_YEAR = { low: 0.23, high: 3.9 };
 export const TREE_WATER_SOURCES: SourceId[] = ["water-psu-tree", "water-umn-tree", "water-boston-tree"];

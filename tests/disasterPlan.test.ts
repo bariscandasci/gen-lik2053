@@ -40,3 +40,39 @@ describe("afet planı seçimi", () => {
     expect(p.actions.reduce((s, x) => s + x.share, 0)).toBeCloseTo(1, 6);
   });
 });
+
+import { DISASTER_RECIPES, disasterWorkBreakdown } from "@/data/disasterCosts";
+import { SUSTAINABILITY } from "@/data/sustainability";
+import { disasterScore, historicQuakes } from "@/lib/disasterPlan";
+
+describe("afet planı: maliyet, puan, tarihçe", () => {
+  it("her tarifin payları 1'e eşittir ve keşif dökümü fona eşittir", () => {
+    for (const [id, r] of Object.entries(DISASTER_RECIPES)) {
+      expect(r.parts.reduce((s, p) => s + p.share, 0), id).toBeCloseTo(1, 6);
+      if (r.byBand?.orta) expect(r.byBand.orta.parts.reduce((s, p) => s + p.share, 0), id + ":orta").toBeCloseTo(1, 6);
+      const bill = disasterWorkBreakdown(id, 12.5, 0.6, "yuksek")!;
+      expect(bill.lines.reduce((s, l) => s + l.amountM, 0), id).toBeCloseTo(12.5, 6);
+      expect(SUSTAINABILITY[id], id).toBeDefined();
+    }
+  });
+  it("tutarlar bütçeye eşit, puan düşmez, her satırın dayanağı etiketli", () => {
+    for (const a of analyses) {
+      const p = buildDisasterPlan(a, 60);
+      if (p.actions.length === 0) continue;
+      expect(p.actions.reduce((s, x) => s + x.amountM, 0), a.id).toBeCloseTo(60, 1);
+      expect(p.scoreAfter, a.id).toBeGreaterThanOrEqual(p.scoreBefore);
+      expect(p.scoreBefore).toBe(Math.round(disasterScore(p.quake, p.landslide)));
+      for (const x of p.actions) {
+        expect(x.scoreGain).toBeGreaterThanOrEqual(0);
+        const bill = disasterWorkBreakdown(x.id, x.amountM, a.costIndex, x.intensity)!;
+        for (const l of bill.lines) expect(["kaynak", "turetme", "varsayim"]).toContain(l.basis);
+      }
+    }
+  });
+  it("daha büyük bütçe daha çok puan getirir; tarihsel deprem kayıtları il adıyla okunur", () => {
+    const a = analyses.find((x) => x.id === "izmir")!;
+    expect(buildDisasterPlan(a, 150).scoreAfter).toBeGreaterThanOrEqual(buildDisasterPlan(a, 10).scoreAfter);
+    expect(historicQuakes("İzmir").length).toBeGreaterThan(0);
+    expect(historicQuakes(null)).toEqual([]);
+  });
+});

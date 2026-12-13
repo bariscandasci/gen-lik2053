@@ -16,10 +16,10 @@ const EFFECT_CLS: Record<Effect, string> = {
 const m = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: v < 10 ? 1 : 0 });
 
 /** Eylem kartı: Su · Enerji · Karbon · Bakım yükü çipleri ve yan etki satırı (ekip değerlendirmesi). */
-export function SustainabilityRow({ actionId }: { actionId: string }) {
+export function SustainabilityRow({ actionId, opexPct }: { actionId: string; opexPct?: number }) {
   const s = SUSTAINABILITY[actionId];
   if (!s) return null;
-  const opex = COST_ITEMS[actionId]?.opexPct;
+  const opex = opexPct ?? COST_ITEMS[actionId]?.opexPct;
   const upkeep: { effect: Effect; label: string; note: string } =
     opex === undefined
       ? { effect: "notr", label: "bakım: belirsiz", note: "Bu eylem için işletme-bakım oranı tanımlı değil." }
