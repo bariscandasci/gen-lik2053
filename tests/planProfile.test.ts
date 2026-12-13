@@ -122,7 +122,7 @@ describe("hazır şehirler", () => {
 
 describe("eylem seçimi: yapay risk değerleriyle kural doğrulaması", () => {
   const high = { heat: 10, flood: 10, drought: 70, wind: 10, air: 10 };
-  const ids = (province: string, values: typeof high, wind = 3) => chooseIdeas(values, factsFor(province, wind)).map((c) => c.id);
+  const ids = (province: string, values: typeof high, wind = 3) => chooseIdeas({ ...values, quake: 10 }, factsFor(province, wind)).map((c) => c.id);
 
   it("kuraklıkta tarım ilinde damla sulama, tarım dışı ilde sarnıç", () => {
     expect(ids("Konya", high)).toContain("farm-irrigation");

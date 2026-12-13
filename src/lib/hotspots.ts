@@ -4,7 +4,7 @@ import type { HotspotDef, HotspotTarget, RiskKey } from "@/lib/types";
 export const PHASE1_SHARE = 0.7;
 const MAX_SEVERITY = 1.35;
 
-const GENERIC_TEMPLATES: Record<RiskKey, Omit<HotspotDef, "id" | "lat" | "lon">> = {
+const GENERIC_TEMPLATES: Record<Exclude<RiskKey, "quake">, Omit<HotspotDef, "id" | "lat" | "lon">> = {
   heat: {
     name: "Yoğun Yapılaşma Isı Adası",
     risk: "heat",
@@ -47,7 +47,7 @@ const GENERIC_TEMPLATES: Record<RiskKey, Omit<HotspotDef, "id" | "lat" | "lon">>
   },
 };
 
-const GENERIC_OFFSETS: Record<RiskKey, [number, number]> = {
+const GENERIC_OFFSETS: Record<Exclude<RiskKey, "quake">, [number, number]> = {
   heat: [0, 0],
   flood: [-0.035, 0.03],
   drought: [0.05, -0.04],
@@ -56,12 +56,14 @@ const GENERIC_OFFSETS: Record<RiskKey, [number, number]> = {
 };
 
 export function genericHotspots(lat: number, lon: number, risksByPriority: RiskKey[]): HotspotDef[] {
-  return risksByPriority.map((risk) => ({
-    ...GENERIC_TEMPLATES[risk],
-    id: `generic-${risk}`,
-    lat: lat + GENERIC_OFFSETS[risk][0],
-    lon: lon + GENERIC_OFFSETS[risk][1],
-  }));
+  return risksByPriority
+    .filter((r): r is Exclude<RiskKey, "quake"> => r !== "quake")
+    .map((risk) => ({
+      ...GENERIC_TEMPLATES[risk],
+      id: `generic-${risk}`,
+      lat: lat + GENERIC_OFFSETS[risk][0],
+      lon: lon + GENERIC_OFFSETS[risk][1],
+    }));
 }
 
 /** Öncelik = 2053 kriz riski × yerel şiddet / azami şiddet (0–100). İlk 3 bölge Faz-1 bütçesini önceliğe göre paylaşır. */

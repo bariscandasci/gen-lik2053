@@ -6,6 +6,7 @@ import InfoTip from "@/components/InfoTip";
 import { useInk } from "@/lib/theme";
 import { BASELINE_WEIGHT, LIVE_WEIGHT, RISK_KEYS, RISK_META, RISK_WEIGHTS, airEstimate, droughtEstimate, floodEstimate, heatEstimate, scenarioMeta, scoreBand } from "@/lib/climateEngine";
 import { estimateWind } from "@/lib/wind";
+import { QUAKE_META, quakeFor } from "@/data/earthquake";
 import { PM25_EU, PM25_WHO } from "@/lib/pm25";
 import type { CityAnalysis, RiskKey, ScenarioKey, TimeState } from "@/lib/types";
 
@@ -15,9 +16,10 @@ const RISK_ICONS: Record<RiskKey, typeof Flame> = {
   drought: Droplets,
   wind: Tornado,
   air: Wind,
+  quake: Activity,
 };
 
-const RISK_LETTER: Record<RiskKey, string> = { heat: "H", flood: "S", drought: "K", wind: "R", air: "A" };
+const RISK_LETTER: Record<RiskKey, string> = { heat: "H", flood: "S", drought: "K", wind: "R", air: "A", quake: "D" };
 
 interface Props {
   analysis: CityAnalysis;
@@ -80,6 +82,7 @@ export default function ResilienceScorePanel({ analysis, scenario, time, loading
   const windKind = wind.kind === "measured" ? "ölçüm" : wind.kind === "backcast" ? "geri tahmin" : "tahmin";
   const airKind = air.kind === "measured" ? "ölçüm" : air.kind === "backcast" ? "geri tahmin" : "tahmin";
   const airPlace = analysis.reference.air?.province ?? "Türkiye ortalaması";
+  const quake = quakeFor(analysis.reference.air?.province ?? null);
 
   return (
     <section className="panel p-5">
@@ -160,6 +163,10 @@ export default function ResilienceScorePanel({ analysis, scenario, time, loading
                         ? `${airPlace} · ${meta.year}: ${dr.months === null ? "senaryo parametresi (aşağıdaki ay sayısı kullanılmaz)" : `şiddetli kuraklık ${dr.months.toFixed(dr.months % 1 ? 1 : 0)} ay`} (${drKind}) · 2021–2025 ortalaması ${dr.base.toFixed(1)} ay. İklim normali: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · canlı sinyal: ${r.live.toFixed(0)} (×${LIVE_WEIGHT}). 1982–2025 CHIRPS SPI-12 il verisi gerçek; öncesi iklim normaline, sonrası senaryoya dayalı tahmindir.`
                       : k === "air"
                         ? `${airPlace} · ${meta.year}: yıllık PM2.5 ${air.annual.toFixed(1)} µg/m³ (${airKind}) · kış tepe ayı ${air.peak.toFixed(0)} µg/m³. Yıllık ortalama: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · tepe ay: ${r.live.toFixed(0)} (×${LIVE_WEIGHT}). DSÖ rehberi ${PM25_WHO}, AB sınırı ${PM25_EU} µg/m³. 2013–2026 gerçek ölçüm, diğer yıllar tahmindir.`
+                      : k === "quake"
+                        ? quake
+                          ? `${airPlace}: en yakın diri fay ${quake.enYakinFayKm.toFixed(1)} km${quake.fayIlIcinde ? " (il sınırından fay geçiyor)" : ""} · AFAD kataloğu ${QUAKE_META.katalogYillari[0]}–${QUAKE_META.katalogYillari[1]}: M≥4 ${quake.m4.toLocaleString("tr-TR")}, M≥5 ${quake.m5.toLocaleString("tr-TR")} deprem, en büyük M${quake.maxMagnitude.toFixed(1)}. Fay bileşeni: ${r.baseline.toFixed(0)} (×${QUAKE_META.agirlik.fay}) · katalog bileşeni: ${r.live.toFixed(0)} (×${QUAKE_META.agirlik.katalog}). Bağıl indekstir; tektonik tehlike iklim senaryosuna göre değişmez, plan eylemleriyle azaltılmaz.`
+                          : "İl bilinmiyor: Türkiye ortancası kullanıldı. Tektonik tehlike iklim senaryosuna göre değişmez."
                         : `İklim normali: ${r.baseline.toFixed(0)} (×${BASELINE_WEIGHT}) · canlı sinyal: ${r.live.toFixed(0)} (×${LIVE_WEIGHT})`}
                     <div className="mt-1 font-mono text-slate-400">
                       {r.value.toFixed(0)} × {RISK_WEIGHTS[k]} = −{result.contributions[k].toFixed(1)} puan

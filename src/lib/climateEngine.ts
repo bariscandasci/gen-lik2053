@@ -6,6 +6,7 @@ import { floodBase, floodCoverage, floodDelta, floodExpected, floodRecordsOrEsti
 import { droughtBase, droughtMonthsOrClimate, droughtStressDelta, isDroughtYear } from "@/lib/drought";
 import { TEMP_FIRST_YEAR, TEMP_LAST_YEAR, earlyDecadeDt, isTempYear, observedDt, tempBase } from "@/lib/temperature";
 import { factText, factsFor, WIND_TURBINE_MIN_10M, type PlanFacts } from "@/lib/planProfile";
+import { QUAKE_MEDIAN_RISK, quakeFor } from "@/data/earthquake";
 import { airProvinceFor, estimatePm25, pm25PeakToRisk, pm25ToRisk, type Pm25Estimate } from "@/lib/pm25";
 import type {
   CityAnalysis,
@@ -33,15 +34,19 @@ import type {
 /*  Sabitler                                                           */
 /* ------------------------------------------------------------------ */
 
-export const RISK_KEYS: RiskKey[] = ["heat", "flood", "drought", "wind", "air"];
+export const RISK_KEYS: RiskKey[] = ["heat", "flood", "drought", "wind", "air", "quake"];
+
+/** İklim eylem planına girebilen riskler. Deprem riski iklim eylemleriyle değişmediği için planın dışındadır (skora yine girer). */
+export const CLIMATE_RISK_KEYS: RiskKey[] = RISK_KEYS.filter((k) => k !== "quake");
 
 /** Skor = 100 − Σ (ağırlık × alt risk). Ağırlıkların toplamı 1'dir. */
 export const RISK_WEIGHTS: Record<RiskKey, number> = {
-  heat: 0.22,
-  flood: 0.25,
-  drought: 0.18,
-  wind: 0.2,
-  air: 0.15,
+  heat: 0.19,
+  flood: 0.21,
+  drought: 0.15,
+  wind: 0.17,
+  air: 0.13,
+  quake: 0.15,
 };
 
 /** Isı, sel ve kuraklık riskleri: %75 iklim normali + %25 canlı Open-Meteo sinyali. */
@@ -54,6 +59,7 @@ export const RISK_META: Record<RiskKey, { label: string; short: string; color: s
   drought: { label: "Kuraklık & Su Stresi", short: "Kuraklık", color: "#f5c451" },
   wind: { label: "Rüzgar Hızı", short: "Rüzgâr", color: "#a78bfa" },
   air: { label: "Hava Kirliliği", short: "Hava", color: "#94a3b8" },
+  quake: { label: "Deprem Riski", short: "Deprem", color: "#DC2626" },
 };
 
 export type PresetScenarioKey = Exclude<ScenarioKey, "year">;
@@ -480,6 +486,17 @@ export function airRisk(ref: CityReference, m: ScenarioModifiers): RiskBreakdown
   return { baseline, live, value: clamp((BASELINE_WEIGHT * baseline + LIVE_WEIGHT * live) * m.exposure) };
 }
 
+/**
+ * Deprem riski: ilin diri fay yakınlığı (%60) ve AFAD tarihsel sismisitesi (%40) bağıl indeksi (src/data/earthquake.ts).
+ * Tektonik tehlike iklim senaryosuna ve yıla göre değişmez; bu yüzden skora her senaryoda ve her yılda aynı değerle girer.
+ * `baseline` fay bileşeni, `live` katalog bileşenidir. İl bilinmiyorsa Türkiye ortancası kullanılır.
+ */
+export function quakeRisk(ref: CityReference): RiskBreakdown {
+  const q = quakeFor(ref.air?.province ?? null);
+  if (!q) return { baseline: QUAKE_MEDIAN_RISK, live: QUAKE_MEDIAN_RISK, value: QUAKE_MEDIAN_RISK };
+  return { baseline: q.fayBileseni, live: q.katalogBileseni, value: q.depremRiski };
+}
+
 function computeRisks(ref: CityReference, ind: ClimateIndicators, m: ScenarioModifiers): Record<RiskKey, RiskBreakdown> {
   return {
     heat: heatRisk(ref, ind, m),
@@ -487,6 +504,7 @@ function computeRisks(ref: CityReference, ind: ClimateIndicators, m: ScenarioMod
     drought: droughtRisk(ref, ind, m),
     wind: windRisk(ref, ind, m),
     air: airRisk(ref, m),
+    quake: quakeRisk(ref),
   };
 }
 
@@ -558,7 +576,8 @@ function inspirationOf(t: ActionTemplate, facts: PlanFacts | null): string {
   return GENERIC_INSPIRATION[t.id] ?? t.historicInspiration;
 }
 
-const ACTION_LIBRARY: Record<RiskKey | "warning", ActionTemplate> = {
+/** Deprem riski iklim eylemleriyle değişmediği için planda kendi eylem kartı yoktur. */
+const ACTION_LIBRARY: Record<Exclude<RiskKey, "quake"> | "warning", ActionTemplate> = {
   heat: {
     id: "cool-corridors",
     category: "Yeşil Altyapı",
@@ -1021,12 +1040,12 @@ function buildScenarios({ name, ref, ind, budgetM, costIndex, hotspotDefs, lat, 
   const crisisRisks = computeRisks(ref, ind, MODIFIERS.crisis);
   const nzRisks = computeRisks(ref, ind, MODIFIERS.netZero);
 
-  const byPriority = [...RISK_KEYS].sort((a, b) => crisisRisks[b].value - crisisRisks[a].value);
+  const byPriority = [...CLIMATE_RISK_KEYS].sort((a, b) => crisisRisks[b].value - crisisRisks[a].value);
   const values = Object.fromEntries(RISK_KEYS.map((k) => [k, crisisRisks[k].value])) as Record<RiskKey, number>;
   const province = ref.air?.province ?? null;
   const facts = factsFor(province, estimateWind(province, TODAY_YEAR).mean);
   const picked = chooseIdeas(values, facts);
-  const active = RISK_KEYS.filter((k) => values[k] >= RISK_QUIET);
+  const active = CLIMATE_RISK_KEYS.filter((k) => values[k] >= RISK_QUIET);
   const chosen = picked.flatMap((p) => {
     const template = makeTemplate(p.id, p.intensity, active, facts);
     return template ? [{ ...p, template }] : [];

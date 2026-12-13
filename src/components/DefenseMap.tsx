@@ -11,6 +11,7 @@ import { runSkyZoom, type CameraPhase } from "@/lib/cameraSequence";
 import { RISK_META, scoreBand } from "@/lib/climateEngine";
 import { layerBand, layerMetric, layerValueText, type ProvinceLayer } from "@/lib/provinceScores";
 import { sfxTick, sfxWhoosh } from "@/lib/sfx";
+import { FAULT_MAIN_COLOR, FAULT_MINOR_COLOR, MAIN_FAULT_RATE, ensureFaultLayers, slipTypeTr } from "@/lib/faults";
 import type { CityAnalysis, HotspotTarget, ScenarioKey } from "@/lib/types";
 
 export interface MapFocus {
@@ -44,6 +45,8 @@ interface Props {
   /** Koroplet katmanı görünür mü. */
   showProvinces?: boolean;
   provinceLayer?: ProvinceLayer;
+  /** Diri fay hatları katmanı görünür mü (TUCBS / MTA). */
+  showFaults?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -235,7 +238,7 @@ function hotspotElement(h: HotspotTarget) {
 /*  Bileşen                                                            */
 /* ------------------------------------------------------------------ */
 
-export default function DefenseMap({ cities, selectedId, scenario, focus, pendingPoint, hotspots, onSelect, onMapClick, onPhase, isDark, satellite, provinceScores, showProvinces = true, provinceLayer = "score" }: Props) {
+export default function DefenseMap({ cities, selectedId, scenario, focus, pendingPoint, hotspots, onSelect, onMapClick, onPhase, isDark, satellite, provinceScores, showProvinces = true, provinceLayer = "score", showFaults = true }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<GLMap | null>(null);
   const [ready, setReady] = useState(false);
@@ -274,6 +277,8 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
   }, []);
   const scoresRef = useRef(provinceScores);
   const showRef = useRef(showProvinces);
+  const faultsRef = useRef(showFaults);
+  faultsRef.current = showFaults;
   const layerRef = useRef(provinceLayer);
   layerRef.current = provinceLayer;
   scoresRef.current = provinceScores;
@@ -354,6 +359,7 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
         filter: ["==", ["get", "ring"], "inner"],
         paint: { "line-color": ["get", "color"], "line-width": 1, "line-opacity": 0.55 },
       });
+      ensureFaultLayers(map, faultsRef.current);
       applyProvinceState(map, scoresRef.current, layerRef.current);
       setReady(true);
       // Gömülü düşük çözünürlüklü sınırlar ilk boyamayı verir; ayrıntılı kıyı/il sınırları gelince kaynaklar bir kez değiştirilir.
@@ -366,7 +372,11 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
         })
         .catch(() => undefined);
     });
-    map.on("click", (e) => clickRef.current(e.lngLat.lat, e.lngLat.wrap().lng));
+    map.on("click", (e) => {
+      // Görünür fay çizgisine tıklama analiz başlatmaz; fay balonu (aşağıdaki efekt) açılır.
+      if (faultsRef.current && map.getLayer("faults-hit") && map.queryRenderedFeatures(e.point, { layers: ["faults-hit"] }).length) return;
+      clickRef.current(e.lngLat.lat, e.lngLat.wrap().lng);
+    });
     map.on("zoom", () => {
       const z = map.getZoom() >= HOTSPOT_MIN_ZOOM;
       setZoomedIn((prev) => (prev === z ? prev : z));
@@ -452,6 +462,58 @@ export default function DefenseMap({ cities, selectedId, scenario, focus, pendin
     if (!map || !ready) return;
     for (const id of ["prov-fill", "prov-line"]) map.setLayoutProperty(id, "visibility", showProvinces ? "visible" : "none");
   }, [ready, showProvinces]);
+
+  // 1c') Diri fay katmanı: aç/kapa, stil değişiminde yeniden yükleme ve fay balonu (üzerine gelince / tıklayınca)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    ensureFaultLayers(map, showFaults);
+    // Altlık/stil değişse bile katman kaybolmaz: eksikse yeniden eklenir.
+    const restore = () => {
+      if (!map.getLayer("faults-hit")) ensureFaultLayers(map, faultsRef.current);
+    };
+    map.on("styledata", restore);
+
+    const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 8, className: "sur-popup", maxWidth: "240px" });
+    const show = (e: { lngLat: { lng: number; lat: number }; features?: GeoJSON.Feature[] }) => {
+      const p = e.features?.[0]?.properties;
+      if (!p || !faultsRef.current) return closePopup(popup);
+      const rate = Number(p.rate);
+      const main = rate >= MAIN_FAULT_RATE;
+      const rateText = p.net_slip_rate && p.net_slip_rate !== "None" ? `${rate.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} mm/yıl` : "belirsiz";
+      openPopup(
+        map,
+        popup,
+        [e.lngLat.lng, e.lngLat.lat],
+        `<div class="text-xs"><div class="font-bold" style="color:color-mix(in srgb, ${main ? FAULT_MAIN_COLOR : FAULT_MINOR_COLOR} var(--pop-mix), #000)">Diri fay segmenti${main ? " · ana fay" : ""}</div>` +
+          `<div>${escapeHtml(slipTypeTr(String(p.slip_type)))}</div><div class="opacity-80">Kayma hızı: ${escapeHtml(rateText)}</div>` +
+          `<div class="opacity-60">${escapeHtml(String(p.catalog_id ?? ""))} · MTA / TUCBS</div></div>`,
+      );
+    };
+    const onEnter = (e: MapLayerMouseEvent) => {
+      overMarkerRef.current = true;
+      map.getCanvas().style.cursor = "pointer";
+      show(e);
+    };
+    const onLeave = () => {
+      overMarkerRef.current = false;
+      map.getCanvas().style.cursor = "crosshair";
+      closePopup(popup);
+    };
+    map.on("mouseenter", "faults-hit", onEnter);
+    map.on("mousemove", "faults-hit", show);
+    map.on("mouseleave", "faults-hit", onLeave);
+    map.on("click", "faults-hit", show);
+    return () => {
+      map.off("styledata", restore);
+      map.off("mouseenter", "faults-hit", onEnter);
+      map.off("mousemove", "faults-hit", show);
+      map.off("mouseleave", "faults-hit", onLeave);
+      map.off("click", "faults-hit", show);
+      overMarkerRef.current = false;
+      closePopup(popup);
+    };
+  }, [ready, showFaults, openPopup, closePopup]);
 
   // 1d) İl üzerine gelince ad + skor balonu
   useEffect(() => {

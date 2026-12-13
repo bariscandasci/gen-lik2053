@@ -20,3 +20,6 @@ public/maplibre/
 # Playwright
 /test-results/
 /playwright-report/
+
+# AFAD ham katalog (büyük; scripts/process-earthquake-data.mjs ile işlenir)
+/data/afad_depremler.csv
