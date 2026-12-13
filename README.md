@@ -123,7 +123,7 @@ Harita **MapLibre GL JS** ile çizilir; kendi `style` objesini (`DefenseMap.tsx`
 | --- | --- |
 | **Harita** | Türkiye haritası, katman seçici, şehir hapları, Odak modu; üstte daraltılabilir özet kart (skor + en kritik 4 risk). Harita sekme değişince kapatılmaz, yalnızca gizlenir: kamera, katman ve uydu durumu korunur |
 | **İklim ve Afet Analizi** | XAI skor motoru, PM2.5 paneli, 600 yıllık eğri ve tarihsel olaylar |
-| **Savunma Planları** | SKH 11 / SKH 13 / Yeşil YZ kartları; akordeon: *İklim Savunma Planı*, *Karbon Ayak İzi*, *Proje Bütçesi* (bütçe + mikro bölgeler), *Maliyet ve Fayda*; proje teklif özeti |
+| **Savunma Planları** | SKH 11 ve SKH 13 kartları; akordeon: *İklim Savunma Planı*, *Karbon Ayak İzi*, *Afet Savunma Planı*, *Proje Bütçesi* (bütçe + mikro bölgeler), *Maliyet ve Fayda*; proje teklif özeti |
 | **Karşılaştırma** | 2–3 şehir: radar, 2026 → 2053 projeksiyonu ve yan yana tablo (skor, 5 risk, 2053 önlem yok / plan, plan kazancı) |
 
 **Bilge AI** sağdan açılan çekmecedir (`BilgeDrawer.tsx`); her sekmede açılıp kapanır (`Esc`), seçili şehir, yıl, yol ve sekmeyi bağlam olarak gösterir ve sekmeye göre hızlı sorular önerir. Bilge istemi ve motor mantığı değişmedi.
