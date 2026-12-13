@@ -3,6 +3,7 @@
 import { Activity, Check, FileText, Gauge, GitCompareArrows, Hourglass, Landmark, Layers, ListOrdered, Minimize2, Crosshair, Pause, Play, Share2, ShieldCheck, Wind, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import LayerPicker from "@/components/LayerPicker";
+import FaultToggle from "@/components/FaultToggle";
 import ThemeToggle from "@/components/ThemeToggle";
 import { layerLegend, type ProvinceLayer } from "@/lib/provinceScores";
 import { useYearPlayer } from "@/lib/useYearPlayer";
@@ -31,6 +32,8 @@ interface Props {
   provinceLayer: ProvinceLayer;
   onLayerChange: (l: ProvinceLayer) => void;
   onToggleProvinces: () => void;
+  showFaults: boolean;
+  onFaultsChange: (on: boolean) => void;
   /** PM2.5 katmanı seçiliyken yıl/ay seçici. */
   pm25Controls?: ReactNode;
   renderDrawer: (key: DrawerKey) => ReactNode;
@@ -198,6 +201,9 @@ export default function MapFocusHud(p: Props) {
           <div className={`mt-2 ${p.showProvinces ? "" : "hidden"}`}>
             <LayerPicker value={p.provinceLayer} onChange={p.onLayerChange} compact />
             {p.provinceLayer === "pm25" && <div className="mt-1.5">{p.pm25Controls}</div>}
+          </div>
+          <div className="mt-2">
+            <FaultToggle checked={p.showFaults} onChange={p.onFaultsChange} compact />
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
             <Activity className="h-3 w-3" />

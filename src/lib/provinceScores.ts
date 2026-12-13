@@ -179,6 +179,7 @@ export const PROVINCE_LAYERS: { key: ProvinceLayer; label: string; short: string
   { key: "drought", label: RISK_META.drought.label, short: RISK_META.drought.short },
   { key: "wind", label: RISK_META.wind.label, short: RISK_META.wind.short },
   { key: "air", label: RISK_META.air.label, short: RISK_META.air.short },
+  { key: "quake", label: RISK_META.quake.label, short: RISK_META.quake.short },
   { key: "landslide", label: RISK_META.landslide.label, short: RISK_META.landslide.short },
   { key: "pm25", label: "PM2.5 ölçümü (2013–2026)", short: "PM2.5" },
 ];

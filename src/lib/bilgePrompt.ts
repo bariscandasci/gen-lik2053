@@ -1,10 +1,21 @@
 import { RISK_META, scoreBand } from "@/lib/climateEngine";
+import { quakeFor } from "@/data/earthquake";
 import { PRESET_BY_ID } from "@/data/presetCities";
 import type { CostEstimate } from "@/lib/costModel";
 import type { CityAnalysis, CityHistory, TimelineSummary } from "@/lib/types";
 
 const n = (v: number, d = 0) => v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const signed = (v: number, d = 1) => `${v >= 0 ? "+" : "−"}${n(Math.abs(v), d)}`;
+
+/** Seçili ilin deprem verisi (AFAD kataloğu + MTA/TUCBS diri fay); il bilinmiyorsa null. Rakamlar src/data/earthquakeStats.json'dan gelir. */
+export function quakeFact(a: CityAnalysis): string | null {
+  const q = quakeFor(a.reference.air?.province ?? null);
+  if (!q) return null;
+  return (
+    `Deprem riski (0–100 bağıl indeks, AFAD kataloğu ve MTA/TUCBS diri fay verisi): ${n(q.depremRiski)}/100; ` +
+    `en yakın diri fay ${n(q.enYakinFayKm, 1)} km; M≥4 deprem sayısı ${n(q.m4)}; M≥5 deprem sayısı ${n(q.m5)}; en büyük deprem M${n(q.maxMagnitude, 1)}`
+  );
+}
 
 /**
  * Bilge-9B'ye gidecek yönetici özeti istemi. Tüm rakamlar SurHattı motorundan gelir;
@@ -26,6 +37,7 @@ export function buildExecutiveSummaryPrompt(a: CityAnalysis, history: CityHistor
     `Şehir: ${a.name} (${a.country})`,
     `2026 dayanıklılık skoru: ${s0}/100 (${scoreBand(s0).label})`,
     `En yüksek riskler: ${topRisks.map((r) => `${r.label} ${n(r.value)}/100`).join(", ")}`,
+    ...(quakeFact(a) ? [quakeFact(a) as string] : []),
     `Önlem alınmazsa 2053 skoru (SSP5-8.5): ${sc}/100`,
     `Talep edilen uyum bütçesi: ${f.budgetM} milyon dolar`,
     `Fonun ana kalemleri: ${allocations.map((x) => `${x.title} ${n(x.amountM, 1)} milyon dolar`).join("; ")}`,
@@ -91,6 +103,7 @@ function cityFacts(a: CityAnalysis, history: CityHistory) {
     `Şehir: ${a.name} (${a.country})`,
     `2026 dayanıklılık skoru: ${now.score}/100 (${scoreBand(now.score).label})`,
     `Riskler: ${risks.map((r) => `${r.label} ${n(r.value)}/100`).join(", ")}`,
+    ...(quakeFact(a) ? [quakeFact(a) as string] : []),
     `Önlem alınmazsa 2053 skoru: ${a.scenarios["2053-crisis"].score}/100; plan ve Net Sıfır ile: ${a.scenarios["2053-resilient"].score}/100`,
     `Seçilen proje bütçesi: ${f.budgetM} milyon dolar (önlenen hasar ${n(f.avoidedDamageM)} milyon dolar, getiri ${n(f.roi, 1)} kat)`,
     `Bütçe kalemleri: ${alloc.map((x) => `${x.title} ${n(x.amountM, 1)} M$`).join("; ")}`,
@@ -150,7 +163,7 @@ const QA_FEWSHOT =
   "Soru: Kıyı kenti sel riskine karşı ilk adım olarak ne yapmalı?\n" +
   "Cevap: Önce en riskli mahalleleri gösteren bir taşkın haritası çıkarmalı, ardından geçirgen yüzeyler gibi düşük maliyetli önlemlere öncelik vermelidir.\n\n";
 
-const CITY_TOPIC = /iklim|risk|bütçe|butce|plan|sel\b|taşkın|sıcak|kuraklık|kıyı|maliyet|cop|skor|2053|eylem|jüri|argüman|tehdit|ısı|yağış|deniz|fon\b|yatırım|dayanıklılık|şehir|kent|belediye/i;
+const CITY_TOPIC = /deprem|fay\b|iklim|risk|bütçe|butce|plan|sel\b|taşkın|sıcak|kuraklık|kıyı|maliyet|cop|skor|2053|eylem|jüri|argüman|tehdit|ısı|yağış|deniz|fon\b|yatırım|dayanıklılık|şehir|kent|belediye/i;
 
 /** Yalnızca soru şehir/iklimle ilgiliyse eklenen, iki satırlık kompakt bağlam. */
 function qaContext(a: CityAnalysis) {
@@ -165,6 +178,7 @@ function qaContext(a: CityAnalysis) {
   const items = [...f.allocations].sort((x, y) => y.amountM - x.amountM).slice(0, 3).map((x) => `${x.title} ${n(x.amountM, 1)} M$`).join("; ");
   return (
     `[Bağlam: ${a.name} · 2026 skoru ${now.score}/100 · en yüksek riskler: ${risks} · 2053 skoru önlemsiz ${a.scenarios["2053-crisis"].score}, planla ${a.scenarios["2053-resilient"].score}]\n` +
+    (quakeFact(a) ? `[${quakeFact(a)}]\n` : "") +
     `[Seçilen bütçe ${f.budgetM} M$: ${items}]\n\n`
   );
 }

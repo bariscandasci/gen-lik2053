@@ -24,8 +24,8 @@ import {
 const analyses = PRESET_CITIES.map((c) => analyzePresetOffline(c));
 
 describe("skor ağırlıkları", () => {
-  it("6 riskin ağırlık toplamı 1'dir", () => {
-    expect(RISK_KEYS).toHaveLength(6);
+  it("7 riskin ağırlık toplamı 1'dir", () => {
+    expect(RISK_KEYS).toHaveLength(7);
     expect(RISK_KEYS.reduce((s, k) => s + RISK_WEIGHTS[k], 0)).toBeCloseTo(1, 10);
   });
   it("iklim normali + canlı sinyal ağırlıkları 1'e tamamlanır", () => {

@@ -20,6 +20,7 @@ import {
   YAxis,
 } from "recharts";
 import { RISK_KEYS, RISK_META, projectTrajectory, scenarioMeta, scoreBand } from "@/lib/climateEngine";
+import { quakeFor } from "@/data/earthquake";
 import type { CityAnalysis, ScenarioKey, TimeState } from "@/lib/types";
 
 export const ARENA_MIN = 2;
@@ -125,10 +126,19 @@ export default function ComparisonArena({ options, ids, onIdsChange, scenario, t
   const planOpacity = emphasizeCrisis ? 0.25 : 1;
   const crisisOpacity = emphasizePlan ? 0.25 : 1;
 
+  const quakes = cities.map((c) => quakeFor(c.reference.air?.province ?? null));
+
   // Karşılaştırma tablosu: satır başına en iyi hücre vurgulanır (skorda yüksek, riskte düşük iyi).
   const rows: { label: string; values: number[]; better: "high" | "low"; unit?: string; sub?: string }[] = [
     { label: `Dayanıklılık skoru`, sub: meta.label, values: cities.map((c) => c.scenarios[scenario].score), better: "high" },
     ...RISK_KEYS.map((k) => ({ label: RISK_META[k].label, values: cities.map((c) => Math.round(c.scenarios[scenario].risks[k].value)), better: "low" as const })),
+    ...(quakes.every((q) => q)
+      ? [
+          { label: "En yakın diri fay", values: quakes.map((q) => Math.round(q!.enYakinFayKm * 10) / 10), better: "high" as const, unit: " km", sub: "il merkezine uzaklık" },
+          { label: "M≥4 deprem sayısı", values: quakes.map((q) => q!.m4), better: "low" as const, sub: "AFAD kataloğu" },
+          { label: "En büyük deprem", values: quakes.map((q) => q!.maxMagnitude), better: "low" as const, unit: " M", sub: "AFAD kataloğu" },
+        ]
+      : []),
     { label: "2053 · önlem yok", values: cities.map((c) => c.scenarios["2053-crisis"].score), better: "high" },
     { label: "2053 · SurHattı planı", values: cities.map((c) => c.scenarios["2053-resilient"].score), better: "high" },
     { label: "Plan kazancı (hazırlık)", values: cities.map((c) => c.scenarios["2053-resilient"].score - c.scenarios["2053-crisis"].score), better: "high", unit: " puan" },

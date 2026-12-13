@@ -22,6 +22,8 @@ import MapSearch from "@/components/MapSearch";
 import MapFocusHud, { type DrawerKey } from "@/components/MapFocusHud";
 import ProvinceRanking from "@/components/ProvinceRanking";
 import LayerPicker from "@/components/LayerPicker";
+import FaultToggle from "@/components/FaultToggle";
+import { useFaultLayerPref } from "@/lib/faults";
 import Pm25Controls from "@/components/Pm25Controls";
 import Pm25Panel from "@/components/Pm25Panel";
 import { PM25_LAST_YEAR, PM25_PROVINCES, isPm25Year, pm25PeriodLabel, pm25Scores, provinceAt } from "@/lib/pm25";
@@ -116,6 +118,7 @@ function CommandCenter() {
   const [focusMode, setFocusMode] = useState(false);
   const [showProvinces, setShowProvinces] = useState(true);
   const [provinceLayer, setProvinceLayer] = useState<ProvinceLayer>("score");
+  const [showFaults, setShowFaults] = useFaultLayerPref();
   const [pm25Year, setPm25Year] = useState(PM25_LAST_YEAR);
   const [pm25Month, setPm25Month] = useState(0);
   const [pm25Province, setPm25Province] = useState("İstanbul");
@@ -660,10 +663,13 @@ function CommandCenter() {
               </button>
             </div>
           </div>
-          <div className={`flex flex-wrap items-center gap-2 px-4 pb-3 text-[11px] text-slate-400 ${showProvinces ? "" : "hidden"}`}>
-            <span className="font-semibold">Katman</span>
-            <LayerPicker value={provinceLayer} onChange={setProvinceLayer} />
-            {provinceLayer === "pm25" && <Pm25Controls year={pm25Year} month={pm25Month} onYear={setPm25Year} onMonth={setPm25Month} />}
+          <div className="flex flex-wrap items-center gap-2 px-4 pb-3 text-[11px] text-slate-400">
+            <span className={showProvinces ? "contents" : "hidden"}>
+              <span className="font-semibold">Katman</span>
+              <LayerPicker value={provinceLayer} onChange={setProvinceLayer} />
+              {provinceLayer === "pm25" && <Pm25Controls year={pm25Year} month={pm25Month} onYear={setPm25Year} onMonth={setPm25Month} />}
+            </span>
+            <FaultToggle checked={showFaults} onChange={setShowFaults} />
           </div>
 
           <div className="flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Şehir seçimi">
@@ -713,6 +719,7 @@ function CommandCenter() {
               provinceScores={provinceScores}
               provinceLayer={provinceLayer}
               showProvinces={showProvinces}
+              showFaults={showFaults}
             />
             {focusMode && (
               <>
@@ -740,6 +747,8 @@ function CommandCenter() {
                   onShare={shareLink}
                   shared={copied}
                   showProvinces={showProvinces}
+                  showFaults={showFaults}
+                  onFaultsChange={setShowFaults}
                   provinceLayer={provinceLayer}
                   onLayerChange={setProvinceLayer}
                   onToggleProvinces={() => setShowProvinces((v) => !v)}
@@ -882,7 +891,19 @@ function CommandCenter() {
         <a className="text-emerald-400 hover:underline" href="https://open-meteo.com" target="_blank" rel="noreferrer">
           Open-Meteo
         </a>{" "}
-        · Sıcaklık: ERA5 · Kuraklık: CHIRPS SPI-12 · Sel: il bazlı kayıtlar · Hava: PM2.5 il verisi · Harita: Esri · Arazi: AWS / Mapzen · BM SKH 11 & 13 · İlham: COP31 Antalya ·{" "}
+        · Sıcaklık: ERA5 · Kuraklık: CHIRPS SPI-12 · Sel: il bazlı kayıtlar · Hava: PM2.5 il verisi · Deprem:{" "}
+        <a className="text-emerald-400 hover:underline" href="https://deprem.afad.gov.tr/event-catalog" target="_blank" rel="noreferrer">
+          AFAD Deprem Kataloğu
+        </a>{" "}
+        ve Diri Fay Haritası (
+        <a className="text-emerald-400 hover:underline" href="https://tucbs.gov.tr" target="_blank" rel="noreferrer">
+          TUCBS
+        </a>{" "}
+        /{" "}
+        <a className="text-emerald-400 hover:underline" href="https://yerbilimleri.mta.gov.tr" target="_blank" rel="noreferrer">
+          MTA
+        </a>
+        ) · Harita: Esri · Arazi: AWS / Mapzen · BM SKH 11 & 13 · İlham: COP31 Antalya ·{" "}
         <Link href="/kaynaklar" className="font-semibold text-emerald-400 hover:underline">
           Tüm kaynaklar ve varsayımlar →
         </Link>
