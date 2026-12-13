@@ -30,7 +30,7 @@ import {
 } from "@/lib/climateEngine";
 import { estimateCosts } from "@/lib/costModel";
 import { PM25_WHO, pm25Annual } from "@/lib/pm25";
-import { QUAKE_META, quakeFor } from "@/data/earthquake";
+import { QUAKE_META, pgaText, quakeFor } from "@/data/earthquake";
 import DataUnavailable from "@/components/DataUnavailable";
 import { useRemoteStatus } from "@/lib/remoteData";
 import { estimateWind } from "@/lib/wind";
@@ -41,7 +41,7 @@ const n = (v: number, d = 0) => v.toLocaleString("tr-TR", { minimumFractionDigit
 const signed = (v: number, d = 1) => `${v >= 0 ? "+" : "−"}${n(Math.abs(v), d)}`;
 
 /** Skoru besleyen veri kaynakları; tarihsel olay ve çizelge atıfları /kaynaklar sayfasında kalır. */
-const SCORE_SOURCE_IDS = new Set(["open-meteo", "era5", "era5-temp-il", "chirps-spi12-il", "sel-kayit-il", "pm25-il", "who-aqg-2021", "ruzgar-il", "afad-deprem", "tucbs-mta-fay", "cem-heyelan-2016", "afad-demir-2016", "kapsam-heyelan-2019", "nasa-glc", "wri-aqueduct", "wmo-normals", "ipcc-ar6"]);
+const SCORE_SOURCE_IDS = new Set(["open-meteo", "era5", "era5-temp-il", "chirps-spi12-il", "sel-kayit-il", "pm25-il", "who-aqg-2021", "ruzgar-il", "afad-deprem", "afad-tehlike", "cem-heyelan-2016", "afad-demir-2016", "kapsam-heyelan-2019", "nasa-glc", "wri-aqueduct", "wmo-normals", "ipcc-ar6"]);
 
 const KIND_LABEL: Record<string, string> = {
   measured: "Ölçüm",
@@ -181,7 +181,7 @@ function Report({ a, q, ready }: { a: CityAnalysis; q: Query; ready: boolean }) 
   const quake = quakeFor(province);
   const quakeNote = {
     text: quake
-      ? `En yakın diri fay ${n(quake.enYakinFayKm, 1)} km · M≥4 deprem ${n(quake.m4)} · en büyük deprem M${n(quake.maxMagnitude, 1)} (AFAD ${QUAKE_META.katalogYillari[0]}–${QUAKE_META.katalogYillari[1]}, MTA diri fay)`
+      ? `${pgaText(quake)} · M≥4 deprem ${n(quake.m4)} · en büyük deprem M${n(quake.maxMagnitude, 1)} (AFAD ${QUAKE_META.katalogYillari[0]}–${QUAKE_META.katalogYillari[1]})`
       : "İl bilinmiyor; Türkiye ortancası kullanıldı",
     kind: quake ? "measured" : "estimate",
   };

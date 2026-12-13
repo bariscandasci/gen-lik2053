@@ -5,51 +5,29 @@
  * Girdiler:
  *   1) AFAD Deprem Kataloğu CSV (https://deprem.afad.gov.tr/event-catalog), sütunlar:
  *      Date, Longitude, Latitude, Depth, Rms, Type, Magnitude, Location, EventID
- *   2) public/data/turkiye_fay_hatlari.geojson (diri fay segmentleri; net_slip_rate = "(ortalama,min,maks)" mm/yıl)
+ *   2) public/data/afad-pga-grid.json (AFAD Deprem Tehlike Haritası, PGA g, 475 yıl; scripts/digitize-afad-pga.py)
  *   3) public/data/tr-provinces.json (il sınırları, bkz. src/lib/trGeometry.ts) ve src/data/trPlaces.ts (il merkezleri)
  *
  * Kullanım:
  *   node scripts/process-earthquake-data.mjs [afad.csv] [çıktı.json]
  *   Varsayılan CSV: data/afad_depremler.csv (591 bin satır, depoya eklenmez; bkz. .gitignore)
  *
- * Deprem Riski (0–100) = %60 fay bileşeni + %40 AFAD katalog bileşeni:
- *   Fay bileşeni: ilin sınırına (içinden geçiyorsa 0 km) yakın, kayma hızıyla ağırlıklı fay segmentinin
- *     yakınlık puanı (%75) + il çevresindeki ağırlıklı fay uzunluğu (%25).
- *   Ham puan iller arasında [12, 98] bandına doğrusal yayılır (bağıl indeks).
- *   Katalog bileşeni: M≥4 sayısı (%40) + M≥5 sayısı (%30) + en büyük deprem (%30); sayılar log ölçeğinde,
- *     iller arası en büyük değere göre normalleştirilir.
+ * Deprem Riski (0–100): ilin AFAD tehlike bölgesindeki baskın (medyan) ve maksimum PGA değerinden, bkz. scripts/lib/eq-pga.mjs.
+ *   Katalog sayıları (M≥4, M≥5, M≥6, en büyük deprem) bilgi amaçlıdır; skora girmez.
+ *   --pga-only: ham CSV olmadan, katalog sayıları mevcut earthquakeStats.json'dan alınır.
  */
 import { createReadStream, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
 import { resolve } from "node:path";
-import { applyBands } from "./lib/eq-score.mjs";
+import { loadGrid, provincePga, riskFromPga } from "./lib/eq-pga.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 
-/** --rescore: ham CSV olmadan, mevcut earthquakeStats.json üzerinde yalnızca bant/skor adımını yeniden çalıştırır. */
-if (process.argv.includes("--rescore")) {
-  const f = resolve(ROOT, "src/data/earthquakeStats.json");
-  const j = JSON.parse(readFileSync(f, "utf8"));
-  applyBands(j.iller, j.meta.agirlik.fay);
-  writeFileSync(f, JSON.stringify(j, null, 1) + "\n");
-  const r = Object.entries(j.iller).sort((a, b) => b[1].depremRiski - a[1].depremRiski);
-  console.log("En yüksek 10:", r.slice(0, 10).map(([n, v]) => `${n} ${v.depremRiski}`).join(", "));
-  console.log("En düşük 10:", r.slice(-10).map(([n, v]) => `${n} ${v.depremRiski}`).join(", "));
-  process.exit(0);
-}
 const CSV = process.argv[2] ?? resolve(ROOT, "data/afad_depremler.csv");
 const OUT = process.argv[3] ?? resolve(ROOT, "src/data/earthquakeStats.json");
-const FAULTS = resolve(ROOT, "public/data/turkiye_fay_hatlari.geojson");
 const PROVS = resolve(ROOT, "public/data/tr-provinces.json");
 const PLACES = resolve(ROOT, "src/data/trPlaces.ts");
-
-const FAULT_W = 0.75;
-const CATALOG_W = 0.4;
-const FAULT_SHARE = 0.6;
-const DECAY_KM = 30;
-const NEIGHBOUR_KM = 25;
-const STEP_KM = 2;
 
 const FOLD = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i", û: "u" };
 const fold = (s) =>
@@ -116,54 +94,8 @@ const inProvince = (p, x, y) =>
   x >= p.bbox[0] && x <= p.bbox[2] && y >= p.bbox[1] && y <= p.bbox[3] &&
   p.polys.some((rings) => inRing(x, y, rings[0]) && !rings.slice(1).some((h) => inRing(x, y, h)));
 
-/* ----------------------------- fay noktaları (2 km aralıklı, ağırlıklı) ----------------------------- */
-const geo = JSON.parse(readFileSync(FAULTS, "utf8"));
-const slipW = (rate) => Math.min(1, 0.55 + (0.45 * Math.min(rate, 15)) / 15);
-const faultPts = [];
-for (const f of geo.features) {
-  const rate = parseFloat(String(f.properties.net_slip_rate ?? "").replace(/[()]/g, "").split(",")[0]);
-  const w = slipW(Number.isFinite(rate) ? rate : 0.5);
-  const c = f.geometry.coordinates;
-  for (let i = 0; i < c.length - 1; i++) {
-    const [x1, y1] = c[i];
-    const [x2, y2] = c[i + 1];
-    const n = Math.max(1, Math.round(haversine(y1, x1, y2, x2) / STEP_KM));
-    for (let k = 0; k < n; k++) faultPts.push({ x: x1 + ((x2 - x1) * k) / n, y: y1 + ((y2 - y1) * k) / n, w });
-  }
-  const last = c[c.length - 1];
-  faultPts.push({ x: last[0], y: last[1], w });
-}
-
-const MARGIN_DEG = 1.5;
-for (const p of provinces) {
-  const [x0, y0, x1, y1] = p.bbox;
-  let nearest = Infinity;
-  let nearW = 0;
-  let lenW = 0;
-  let crossing = false;
-  for (const f of faultPts) {
-    if (f.x < x0 - MARGIN_DEG || f.x > x1 + MARGIN_DEG || f.y < y0 - MARGIN_DEG || f.y > y1 + MARGIN_DEG) continue;
-    // Merkeze uzaklık (rapor edilen enYakinFayKm)
-    const dc = haversine(p.lat, p.lon, f.y, f.x);
-    if (dc < nearest) nearest = dc;
-    // Sınıra uzaklık (içindeyse 0)
-    let d = 0;
-    if (inProvince(p, f.x, f.y)) crossing = true;
-    else {
-      d = Infinity;
-      for (const v of p.thin) {
-        const dd = haversine(f.y, f.x, v[1], v[0]);
-        if (dd < d) d = dd;
-      }
-    }
-    nearW = Math.max(nearW, f.w * Math.exp(-d / DECAY_KM));
-    if (d <= NEIGHBOUR_KM) lenW += f.w * STEP_KM;
-  }
-  const dens = 1 - Math.exp(-lenW / 120);
-  p.faultScore = 100 * (FAULT_W * nearW + (1 - FAULT_W) * dens);
-  p.enYakinFayKm = Number.isFinite(nearest) ? Math.round(nearest * 10) / 10 : 999;
-  p.fayIlIcinde = crossing;
-}
+/* ----------------------------- PGA (AFAD tehlike haritası) ----------------------------- */
+const pga = provincePga(provinces, loadGrid(ROOT), inProvince);
 
 /* ----------------------------- AFAD kataloğu ----------------------------- */
 function parseCsvLine(line) {
@@ -189,10 +121,10 @@ let matched = 0;
 let yearMin = 9999;
 let yearMax = 0;
 
-/** --faults-only: ham CSV yoksa katalog sayıları mevcut earthquakeStats.json'dan alınır, yalnızca fay bileşeni yeniden hesaplanır. */
-const FAULTS_ONLY = process.argv.includes("--faults-only");
+/** --pga-only: ham CSV yoksa katalog sayıları mevcut earthquakeStats.json'dan alınır; yalnızca PGA ve skor yeniden hesaplanır. */
+const PGA_ONLY = process.argv.includes("--pga-only");
 let prev = null;
-if (FAULTS_ONLY) {
+if (PGA_ONLY) {
   prev = JSON.parse(readFileSync(OUT, "utf8"));
   for (const p of provinces) {
     const o = prev.iller[p.name];
@@ -202,7 +134,7 @@ if (FAULTS_ONLY) {
   matched = prev.meta.ileEslesenKayit;
   [yearMin, yearMax] = prev.meta.katalogYillari;
 }
-const rl = createInterface({ input: FAULTS_ONLY ? Readable.from([]) : createReadStream(CSV, { encoding: "utf8" }), crlfDelay: Infinity });
+const rl = createInterface({ input: PGA_ONLY ? Readable.from([]) : createReadStream(CSV, { encoding: "utf8" }), crlfDelay: Infinity });
 let header = true;
 for await (const raw of rl) {
   if (header) {
@@ -259,25 +191,17 @@ for await (const raw of rl) {
   }
 }
 
-const maxLog4 = Math.log1p(Math.max(...[...stats.values()].map((s) => s.m4)));
-const maxLog5 = Math.log1p(Math.max(...[...stats.values()].map((s) => s.m5)));
 const maxEnergy = Math.log10(1 + Math.max(...[...stats.values()].map((s) => s.enerjiLog)));
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 const iller = {};
 for (const p of provinces) {
   const s = stats.get(p.key);
-  const s4 = maxLog4 ? Math.log1p(s.m4) / maxLog4 : 0;
-  const s5 = maxLog5 ? Math.log1p(s.m5) / maxLog5 : 0;
-  const sM = clamp((s.maxMagnitude - 4) / (7.8 - 4), 0, 1);
-  const katalog = 100 * (CATALOG_W * s4 + 0.3 * s5 + 0.3 * sM);
-  const fay = clamp(p.faultScore, 0, 100);
+  const g = pga[p.name];
   iller[p.name] = {
-    depremRiski: 0,
-    fayBileseni: Math.round(fay),
-    katalogBileseni: Math.round(katalog),
-    enYakinFayKm: p.enYakinFayKm,
-    fayIlIcinde: p.fayIlIcinde,
+    depremRiski: riskFromPga(g.pgaBaskin, g.pgaMax),
+    pgaBaskin: g.pgaBaskin,
+    pgaMax: g.pgaMax,
+    pgaOrt: g.pgaOrt,
     toplam: s.toplam,
     m4: s.m4,
     m5: s.m5,
@@ -288,17 +212,15 @@ for (const p of provinces) {
   };
 }
 
-if (FAULTS_ONLY) for (const [n, v] of Object.entries(iller)) v.enerjiIndeksi = prev.iller[n].enerjiIndeksi;
-applyBands(iller, FAULT_SHARE);
+if (PGA_ONLY) for (const [n, v] of Object.entries(iller)) v.enerjiIndeksi = prev.iller[n].enerjiIndeksi;
 
 const out = {
   meta: {
-    kaynak: ["AFAD Deprem Kataloğu (deprem.afad.gov.tr/event-catalog)", "TUCBS / MTA Türkiye Diri Fay Haritası"],
+    kaynak: ["AFAD Türkiye Deprem Tehlike Haritası (PGA, 475 yıl)", "AFAD Deprem Kataloğu (deprem.afad.gov.tr/event-catalog)"],
     katalogYillari: [yearMin, yearMax],
     katalogKayit: rows,
     ileEslesenKayit: matched,
-    fayParcasi: geo.features.length,
-    agirlik: { fay: FAULT_SHARE, katalog: 1 - FAULT_SHARE },
+    pga: { periyot: 475, asilmaOlasiligi: "50 yılda %10", baskinAgirlik: 0.4, maxAgirlik: 0.6 },
   },
   iller,
 };
@@ -308,6 +230,7 @@ const top = [...unmatched.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12);
 console.log(`Satır: ${rows} · ile eşleşen: ${matched} · eşleşmeyen (deniz/yurt dışı): ${rows - matched}`);
 console.log("Eşleşmeyen en sık konumlar:", top.map(([k, v]) => `${k} (${v})`).join("; "));
 console.log("Deprem sayıları (en çok M≥4):", Object.entries(iller).sort((a, b) => b[1].m4 - a[1].m4).slice(0, 10).map(([n, v]) => `${n} toplam ${v.toplam}, M4+ ${v.m4}, M5+ ${v.m5}, M6+ ${v.m6}, max ${v.maxMagnitude}`).join("\n  "));
+console.log("PGA en yüksek 10:", Object.entries(iller).sort((a, b) => b[1].pgaBaskin - a[1].pgaBaskin).slice(0, 10).map(([n, v]) => `${n} baskın ${v.pgaBaskin} max ${v.pgaMax}`).join("; "));
 const rank = Object.entries(iller).sort((a, b) => b[1].depremRiski - a[1].depremRiski);
 console.log("En yüksek 12:", rank.slice(0, 12).map(([n, v]) => `${n} ${v.depremRiski}`).join(", "));
 console.log("En düşük 12:", rank.slice(-12).map(([n, v]) => `${n} ${v.depremRiski}`).join(", "));

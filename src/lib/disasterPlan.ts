@@ -14,8 +14,8 @@ import type { CityAnalysis } from "@/lib/types";
  */
 export const RISK_QUIET = 25;
 export const RISK_SEVERE = 55;
-/** Diri fay "yakın" sayılan uzaklık (km). Eşik ekip varsayımıdır. */
-export const NEAR_FAULT_KM = 10;
+/** Mikrobölgeleme eylemi için baskın PGA eşiği (g): AFAD "yüksek tehlike" sınırı. Eşik ekip varsayımıdır. */
+export const ZONING_PGA_G = 0.3;
 /** Erken uyarı ve hazırlık kartına ayrılan sabit pay (%). */
 export const WARNING_SHARE = 0.1;
 
@@ -46,14 +46,14 @@ export interface DisasterPlan {
   summary: string;
 }
 
-export const DISASTER_SOURCES: SourceId[] = ["afad-deprem", "tucbs-mta-fay", "afad-demir-2016", "cem-heyelan-2016", "dis-sendai", "dis-6306", "dis-tbdy-2018"];
+export const DISASTER_SOURCES: SourceId[] = ["afad-deprem", "afad-tehlike", "afad-demir-2016", "cem-heyelan-2016", "dis-sendai", "dis-6306", "dis-tbdy-2018"];
 
 const bandOf = (v: number): DisasterIntensity | null => (v < RISK_QUIET ? null : v >= RISK_SEVERE ? "yuksek" : "orta");
 const n1 = (v: number) => v.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
 
 function quakeFacts(q: QuakeStats | null) {
   if (!q) return "";
-  const fay = q.fayIlIcinde ? "il sınırından diri fay geçiyor" : `en yakın diri fay ${n1(q.enYakinFayKm)} km`;
+  const fay = `AFAD deprem tehlike bölgesi ${q.pgaBaskin.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} g (50 yılda %10 aşılma olasılığı)`;
   return `${fay}; AFAD kataloğunda M≥4 deprem ${q.m4.toLocaleString("tr-TR")}, en büyüğü M${n1(q.maxMagnitude)}${q.maxMagnitudeYili ? ` (${q.maxMagnitudeYili})` : ""}`;
 }
 
@@ -73,7 +73,7 @@ export function chooseDisasterIdeas(quake: number, landslide: number, q: QuakeSt
   if (qb) {
     picks.push({ id: "quake-retrofit", intensity: qb, priority: quake, weight: quake });
     if (facts?.dense) picks.push({ id: "quake-lifelines", intensity: qb, priority: quake - 1, weight: quake * 0.7 });
-    if (q && (q.fayIlIcinde || q.enYakinFayKm <= NEAR_FAULT_KM)) picks.push({ id: "quake-zoning", intensity: qb, priority: quake - 2, weight: quake * 0.5 });
+    if (q && q.pgaBaskin >= ZONING_PGA_G) picks.push({ id: "quake-zoning", intensity: qb, priority: quake - 2, weight: quake * 0.5 });
   }
   if (sb) picks.push({ id: "slope-stability", intensity: sb, priority: landslide, weight: landslide });
   const sorted = picks.sort((a, b) => b.priority - a.priority);
@@ -120,15 +120,15 @@ function describe(id: DisasterAction["id"], intensity: DisasterIntensity, name: 
       };
     case "quake-zoning":
       return {
-        title: "Fay Hattı Arazi Kullanımı ve Mikrobölgeleme",
+        title: "Yüksek Tehlike Bölgesinde Arazi Kullanımı ve Mikrobölgeleme",
         category: "Arazi Planlama · Deprem",
-        description: `${name}: ${q?.fayIlIcinde ? "İl sınırından diri fay geçiyor" : `Diri fay il merkezine ${n1(q?.enYakinFayKm ?? 0)} km`}. Fay izine yakın alanda yeni yapılaşmayı sınırlama, zemin etüdü ve mikrobölgeleme ile imar planını riske göre güncelleme.`,
-        steps: ["Fay çevresinde yapı yasağı/geri çekme mesafesi ve zemin etüdü zorunluluğu", "Zemin sınıfına göre mikrobölgeleme haritası ve imar planı güncellemesi", "Fay üzerindeki mevcut kritik tesislerin envanteri"],
+        description: `${name}: AFAD deprem tehlike bölgesi ${n1(q?.pgaBaskin ?? 0)} g (50 yılda %10 aşılma olasılığı). Yüksek ivmeli bölgede yeni yapılaşmayı sınırlama, zemin etüdü ve mikrobölgeleme ile imar planını riske göre güncelleme.`,
+        steps: ["Yüksek PGA bölgesinde zemin etüdü zorunluluğu ve yapı yüksekliği/yoğunluğu sınırları", "Zemin sınıfına göre mikrobölgeleme haritası ve imar planı güncellemesi", "Yüksek tehlike bölgesindeki mevcut kritik tesislerin envanteri"],
         tags: [
           { tag: "SKH 11" as const, detail: "11.3 Katılımcı ve sürdürülebilir planlama" },
           { tag: "Sendai" as const, detail: "Öncelik 1: afet riskini anlama" },
         ],
-        sources: ["tucbs-mta-fay", "dis-6306"] as SourceId[],
+        sources: ["afad-tehlike", "dis-6306"] as SourceId[],
         targets: ["quake"] as DisasterRisk[],
       };
     case "slope-stability":

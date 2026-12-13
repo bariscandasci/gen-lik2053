@@ -6,7 +6,7 @@ import { floodBase, floodCoverage, floodDelta, floodExpected, floodRecordsOrEsti
 import { droughtBase, droughtMonthsOrClimate, droughtStressDelta, isDroughtYear } from "@/lib/drought";
 import { TEMP_FIRST_YEAR, TEMP_LAST_YEAR, earlyDecadeDt, isTempYear, observedDt, tempBase } from "@/lib/temperature";
 import { factText, factsFor, WIND_TURBINE_MIN_10M, type PlanFacts } from "@/lib/planProfile";
-import { QUAKE_MEDIAN_RISK, quakeFor } from "@/data/earthquake";
+import { QUAKE_MEDIAN_RISK, quakeFor, riskFromPga } from "@/data/earthquake";
 import { airProvinceFor, estimatePm25, pm25PeakToRisk, pm25ToRisk, type Pm25Estimate } from "@/lib/pm25";
 import { landslideCount, landslideCountToRisk } from "@/lib/landslide";
 import type {
@@ -44,7 +44,7 @@ export const CLIMATE_RISK_KEYS: RiskKey[] = RISK_KEYS.filter((k) => k !== "quake
  * Skor = 100 − Σ (ağırlık × alt risk). Ağırlıkların toplamı 1'dir.
  * Önceki altı riskli dağılım (ısı 0,18 · sel 0,21 · kuraklık 0,15 · rüzgar 0,17 · hava 0,13 · heyelan 0,16; heyelan payı
  * AFAD yerleşim kayıtlarında olayların %45'i, hasarlı yapıların %21'i heyelan olmasına dayanır) deprem riskine 0,15
- * ayrılınca 0,85 ile ölçeklenip iki ondalığa yuvarlandı. Deprem: %60 diri fay yakınlığı + %40 AFAD sismisitesi
+ * ayrılınca 0,85 ile ölçeklenip iki ondalığa yuvarlandı. Deprem: AFAD tehlike haritası PGA (baskın %40 + maksimum %60)
  * (bkz. src/data/earthquake.ts).
  */
 export const RISK_WEIGHTS: Record<RiskKey, number> = {
@@ -508,14 +508,14 @@ export function airRisk(ref: CityReference, m: ScenarioModifiers): RiskBreakdown
 }
 
 /**
- * Deprem riski: ilin diri fay yakınlığı (%60) ve AFAD tarihsel sismisitesi (%40) bağıl indeksi (src/data/earthquake.ts).
+ * Deprem riski: ilin AFAD Deprem Tehlike Haritası'ndaki (PGA, 50 yılda %10 aşılma) baskın ve maksimum ivmesinden (src/data/earthquake.ts).
  * Tektonik tehlike iklim senaryosuna ve yıla göre değişmez; bu yüzden skora her senaryoda ve her yılda aynı değerle girer.
- * `baseline` fay bileşeni, `live` katalog bileşenidir. İl bilinmiyorsa Türkiye ortancası kullanılır.
+ * `baseline` baskın PGA'dan, `live` maksimum PGA'dan türetilen risktir. İl bilinmiyorsa Türkiye ortancası kullanılır.
  */
 export function quakeRisk(ref: CityReference): RiskBreakdown {
   const q = quakeFor(ref.air?.province ?? null);
   if (!q) return { baseline: QUAKE_MEDIAN_RISK, live: QUAKE_MEDIAN_RISK, value: QUAKE_MEDIAN_RISK };
-  return { baseline: q.fayBileseni, live: q.katalogBileseni, value: q.depremRiski };
+  return { baseline: riskFromPga(q.pgaBaskin, q.pgaBaskin), live: riskFromPga(q.pgaMax, q.pgaMax), value: q.depremRiski };
 }
 
 function computeRisks(ref: CityReference, ind: ClimateIndicators, m: ScenarioModifiers): Record<RiskKey, RiskBreakdown> {

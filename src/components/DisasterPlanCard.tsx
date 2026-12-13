@@ -109,7 +109,7 @@ export default function DisasterPlanCard({ analysis, offline }: { analysis: City
       )}
 
       <p className="text-[10px] leading-snug text-slate-500">
-        Deprem tehlikesi iklim senaryosuyla değişmez (AFAD kataloğu + MTA/TUCBS diri fay); plan tehlikeyi değil kaybı azaltır. Skor katkısı ve tutar hesaplanmaz: il bazında kaynaklı birim maliyet ve kayıp verisi yok. Bütçe payı, risk puanlarından orantılı hesaplanan ekip varsayımıdır; hazırlık kartı sabit %10&apos;dur. Heyelan iklim planında (yağış tetiklemeli yamaç drenajı) da yer alır; iki plan aynı bütçeden çift sayılmamalıdır. Kaynaklar:{" "}
+        Deprem tehlikesi iklim senaryosuyla değişmez (AFAD Deprem Tehlike Haritası PGA); plan tehlikeyi değil kaybı azaltır. Skor katkısı ve tutar hesaplanmaz: il bazında kaynaklı birim maliyet ve kayıp verisi yok. Bütçe payı, risk puanlarından orantılı hesaplanan ekip varsayımıdır; hazırlık kartı sabit %10&apos;dur. Heyelan iklim planında (yağış tetiklemeli yamaç drenajı) da yer alır; iki plan aynı bütçeden çift sayılmamalıdır. Kaynaklar:{" "}
         {DISASTER_SOURCES.map((id, i) => (
           <span key={id}>
             {i > 0 && " · "}

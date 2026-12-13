@@ -3,16 +3,20 @@ import { PRESET_CITIES } from "@/data/presetCities";
 import { PROVINCE_NAMES } from "@/data/provinces";
 import { QUAKE_MEDIAN_RISK, QUAKE_META, QUAKE_STATS, quakeBand, quakeFor } from "@/data/earthquake";
 import { RISK_KEYS, RISK_META, RISK_WEIGHTS, analyzePresetOffline } from "@/lib/climateEngine";
-import { slipTypeTr } from "@/lib/faults";
+import { hazardClass } from "@/lib/hazard";
+import { riskFromPga } from "@/data/earthquake";
 
-describe("deprem verisi (AFAD + MTA/TUCBS)", () => {
+describe("deprem verisi (AFAD tehlike haritası PGA + katalog)", () => {
   it("81 ilin tamamı için tutarlı alanlar içerir", () => {
     expect(Object.keys(QUAKE_STATS).sort()).toEqual([...PROVINCE_NAMES].sort());
     for (const q of Object.values(QUAKE_STATS)) {
       expect(Number.isInteger(q.depremRiski)).toBe(true);
       expect(q.depremRiski).toBeGreaterThanOrEqual(0);
       expect(q.depremRiski).toBeLessThanOrEqual(100);
-      expect(q.enYakinFayKm).toBeGreaterThanOrEqual(0);
+      expect(q.pgaBaskin).toBeGreaterThanOrEqual(0);
+      expect(q.pgaMax).toBeGreaterThanOrEqual(q.pgaBaskin);
+      expect(q.pgaMax).toBeLessThanOrEqual(0.6);
+      expect(q.depremRiski).toBe(riskFromPga(q.pgaBaskin, q.pgaMax));
       expect(q.m4).toBeGreaterThanOrEqual(q.m5);
       expect(q.toplam).toBeGreaterThanOrEqual(q.m4);
     }
@@ -21,27 +25,27 @@ describe("deprem verisi (AFAD + MTA/TUCBS)", () => {
   it("katalog özeti ham kayıtların büyük çoğunluğunu illere eşler", () => {
     expect(QUAKE_META.katalogKayit).toBeGreaterThan(500_000);
     expect(QUAKE_META.ileEslesenKayit / QUAKE_META.katalogKayit).toBeGreaterThan(0.95);
-    expect(QUAKE_META.agirlik.fay + QUAKE_META.agirlik.katalog).toBeCloseTo(1, 10);
+    expect(QUAKE_META.pga.baskinAgirlik + QUAKE_META.pga.maxAgirlik).toBeCloseTo(1, 10);
   });
 
-  it("fay hattı üzerindeki iller iç kesimlerden daha yüksek risklidir", () => {
+  it("yüksek PGA bölgesindeki iller iç kesimlerden daha yüksek risklidir", () => {
     const risk = (p: string) => quakeFor(p)!.depremRiski;
-    for (const hot of ["Erzincan", "Bingöl", "Kahramanmaraş", "Düzce"]) expect(risk(hot)).toBeGreaterThanOrEqual(80);
-    for (const calm of ["Zonguldak", "Bartın", "Trabzon"]) expect(risk(calm)).toBeLessThan(40);
-    expect(risk("Erzincan")).toBeGreaterThan(risk("Kayseri"));
+    for (const hot of ["Bingöl", "Muş", "Düzce", "Sakarya", "Kocaeli"]) expect(risk(hot)).toBeGreaterThanOrEqual(80);
+    for (const calm of ["Nevşehir", "Aksaray", "Karaman", "Mardin"]) expect(risk(calm)).toBeLessThan(20);
+    expect(risk("Bingöl")).toBeGreaterThan(risk("Kayseri"));
   });
 
-  it("risk bantları: ana fay kuşağı 82–98, sakin iller 12–38", () => {
-    const risk = (p: string) => quakeFor(p)!.depremRiski;
-    for (const hot of ["Hatay", "Kahramanmaraş", "Erzincan", "Bingöl", "Kocaeli", "Düzce", "Sakarya", "İzmir", "Malatya", "Elazığ", "Adıyaman", "Balıkesir", "Manisa", "Denizli", "Van", "Bolu"]) {
-      expect(risk(hot)).toBeGreaterThanOrEqual(82);
-      expect(risk(hot)).toBeLessThanOrEqual(98);
+  it("risk, PGA ile tekdüze artar; 0,4 g ve üzeri ≥ 82, 0,2 g altı < 40", () => {
+    expect(riskFromPga(0.5, 0.5)).toBe(98);
+    expect(riskFromPga(0.4, 0.4)).toBe(82);
+    expect(riskFromPga(0.2, 0.2)).toBe(40);
+    expect(riskFromPga(0.05, 0.05)).toBeLessThan(24);
+    let prev = -1;
+    for (let g = 0; g <= 0.6; g += 0.02) {
+      const r = riskFromPga(g, g);
+      expect(r).toBeGreaterThanOrEqual(prev);
+      prev = r;
     }
-    for (const calm of ["Konya", "Karaman", "Aksaray", "Sinop", "Artvin", "Giresun", "Trabzon", "Rize", "Mardin", "Şanlıurfa"]) {
-      expect(risk(calm)).toBeGreaterThanOrEqual(12);
-      expect(risk(calm)).toBeLessThanOrEqual(38);
-    }
-    expect(risk("İstanbul")).toBeGreaterThan(risk("Karabük"));
   });
 
   it("bilinmeyen il için ortanca değer kullanılır, bantlar sıralıdır", () => {
@@ -70,10 +74,12 @@ describe("deprem riski skor motorunda", () => {
   });
 });
 
-describe("fay çizgisi yardımcıları", () => {
-  it("kayma türlerini Türkçeye çevirir", () => {
-    expect(slipTypeTr("Dextral")).toBe("Sağ yanal doğrultu atımlı");
-    expect(slipTypeTr("Sinistral-Normal")).toContain("Sol yanal");
-    expect(slipTypeTr(undefined)).toBe("Diri fay");
+describe("PGA bölge sınıfları", () => {
+  it("AFAD sınıflarına göre adlandırır", () => {
+    expect(hazardClass(0.45)).toBe("Çok yüksek tehlike");
+    expect(hazardClass(0.35)).toBe("Yüksek tehlike");
+    expect(hazardClass(0.25)).toBe("Orta tehlike");
+    expect(hazardClass(0.15)).toBe("Düşük-orta tehlike");
+    expect(hazardClass(0.05)).toBe("Çok düşük tehlike");
   });
 });
