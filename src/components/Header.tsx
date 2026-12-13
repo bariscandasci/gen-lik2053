@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Leaf, LineChart, Map as MapIcon, MapPin, ShieldCheck, ShieldHalf, Swords, type LucideIcon } from "lucide-react";
+import { Bot, Leaf, LineChart, Map as MapIcon, MapPin, ShieldCheck, Swords, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import MapSearch from "@/components/MapSearch";
@@ -94,8 +94,11 @@ export default function Header({ analysisCount, section, onSection, selected, sc
     <>
       <header className="panel sticky top-2 z-[60] grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4 md:grid-cols-[auto_1fr_auto]">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300">
-            <ShieldHalf className="h-5 w-5" />
+          <div className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300" title="BCD Technologies">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/bcd-mark-light.png" alt="BCD Technologies logosu" className="h-8 w-8 object-contain dark:hidden" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/bcd-mark-dark.png" alt="" aria-hidden="true" className="hidden h-8 w-8 object-contain dark:block" />
           </div>
           <div className="min-w-0">
             <h1 className="text-base font-black leading-tight tracking-tight text-white sm:text-lg">

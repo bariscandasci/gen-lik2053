@@ -924,6 +924,14 @@ function CommandCenter() {
           Deprem Tehlike Haritası (AFAD PGA)
         </a>{" "}
         · Harita: Esri · Arazi: AWS / Mapzen · BM SKH 11 & 13 · İlham: COP31 Antalya ·{" "}
+        <span className="inline-flex items-center gap-1 whitespace-nowrap align-middle">
+          Geliştirici: {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/bcd-mark-light.png" alt="" aria-hidden="true" className="h-4 w-4 object-contain dark:hidden" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/bcd-mark-dark.png" alt="" aria-hidden="true" className="hidden h-4 w-4 object-contain dark:inline-block" />
+          <b>BCD Technologies</b>
+        </span>{" "}
+        ·{" "}
         <Link href="/kaynaklar" className="font-semibold text-emerald-400 hover:underline">
           Tüm kaynaklar ve varsayımlar →
         </Link>
